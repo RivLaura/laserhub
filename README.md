@@ -12,6 +12,8 @@ Plataforma colaborativa para compartir experiencias de grabado láser y consulta
 - MySQL
 - Spatie Laravel Permission
 - Pest
+- Docker
+- Laravel Sail
 
 ## Estrategia de ramas
 
@@ -65,45 +67,521 @@ SCRUM-18: preparar estructura inicial del proyecto
 SCRUM-45: implementar registro de usuarios
 ```
 
-## Instalación básica
+---
 
-Clonar el repositorio:
+# Entorno de desarrollo con Docker
+
+El proyecto Comunidad Láser utiliza Docker mediante Laravel Sail para mantener un entorno de desarrollo uniforme y reproducible entre los integrantes del equipo.
+
+La configuración actual utiliza:
+
+- PHP 8.4
+- MySQL 8.4
+- Laravel Sail
+- Docker
+
+Laravel Sail puede utilizarse tanto en Linux como en Windows.
+
+En Windows se ejecutará mediante WSL 2, mientras que en Linux Mint podrá utilizarse directamente desde el sistema operativo.
+
+## Requisitos previos
+
+Los requisitos dependen del sistema operativo utilizado por cada integrante.
+
+### Windows
+
+En Windows se deberá contar con:
+
+- Git
+- WSL 2
+- Ubuntu 24.04 LTS dentro de WSL
+- Docker Desktop
+- Integración de Docker Desktop con Ubuntu 24.04 habilitada
+
+Para verificar WSL:
+
+```powershell
+wsl -l -v
+```
+
+La distribución deberá aparecer utilizando WSL versión 2.
+
+Ejemplo:
+
+```text
+NAME            STATE      VERSION
+Ubuntu-24.04    Running    2
+```
+
+Para verificar Docker desde Windows:
+
+```powershell
+docker --version
+docker compose version
+```
+
+También deberá comprobarse que Docker se encuentre disponible dentro de Ubuntu:
+
+```powershell
+wsl -d Ubuntu-24.04 -- docker --version
+```
+
+Si Docker no se encuentra disponible dentro de Ubuntu, deberá habilitarse la integración desde Docker Desktop:
+
+```text
+Docker Desktop
+→ Settings
+→ Resources
+→ WSL Integration
+→ Ubuntu-24.04
+```
+
+Una vez habilitada la integración, aplicar los cambios y reiniciar Docker Desktop.
+
+### Linux Mint
+
+En Linux Mint no es necesario instalar WSL ni una distribución Ubuntu adicional.
+
+Docker deberá encontrarse instalado y funcionando directamente en Linux.
+
+Verificar Docker:
+
+```bash
+docker --version
+```
+
+Verificar Docker Compose:
+
+```bash
+docker compose version
+```
+
+También se recomienda comprobar que Docker pueda ejecutar contenedores correctamente:
+
+```bash
+docker run hello-world
+```
+
+Laravel Sail podrá ejecutarse directamente desde la terminal de Linux Mint.
+
+> Nota: Linux Mint es una distribución derivada de Ubuntu. La instalación de Docker deberá realizarse teniendo en cuenta la versión de Linux Mint y la versión de Ubuntu sobre la cual está basada.
+
+## Diferencia entre Windows y Linux
+
+La diferencia principal se encuentra en la preparación del entorno.
+
+En Windows:
+
+```text
+Windows
+└── WSL 2
+    └── Ubuntu 24.04
+        └── Docker Desktop
+            └── Laravel Sail
+```
+
+En Linux Mint:
+
+```text
+Linux Mint
+└── Docker
+    └── Laravel Sail
+```
+
+Una vez que Docker se encuentre funcionando, los comandos de Laravel Sail utilizados dentro del proyecto serán prácticamente los mismos para todos los integrantes.
+
+---
+
+# Preparación inicial del proyecto
+
+## 1. Clonar el repositorio
+
+Clonar el proyecto:
 
 ```bash
 git clone https://github.com/RivLaura/comunidad-laser.git
+```
+
+Ingresar al directorio:
+
+```bash
 cd comunidad-laser
 ```
 
-Instalar dependencias:
+Como el desarrollo del equipo se integra en `develop`, cambiar a dicha rama:
 
 ```bash
-composer install
-npm install
+git checkout develop
 ```
 
-Crear el archivo de entorno:
+Actualizarla:
+
+```bash
+git pull origin develop
+```
+
+## 2. Crear el archivo de entorno
+
+Crear `.env` utilizando `.env.example`:
 
 ```bash
 cp .env.example .env
 ```
 
-Generar la clave de Laravel:
+El archivo `.env` contiene la configuración local de cada integrante y no debe incorporarse al repositorio.
+
+La configuración compartida se mantiene en `.env.example`.
+
+## 3. Instalar las dependencias PHP
+
+Para evitar depender de una versión de PHP o Composer instalada localmente, la instalación inicial de dependencias se realiza utilizando Docker.
+
+Desde la raíz del proyecto ejecutar:
 
 ```bash
-php artisan key:generate
+docker run --rm \
+    -u "$(id -u):$(id -g)" \
+    -v "$(pwd):/var/www/html" \
+    -w /var/www/html \
+    laravelsail/php84-composer:latest \
+    composer install --ignore-platform-reqs
 ```
 
-Configurar MySQL en el archivo `.env`.
+Este comando utiliza una imagen de Laravel Sail con PHP 8.4 y Composer.
 
-Ejecutar las migraciones y datos iniciales:
+Al finalizar se generará el directorio:
+
+```text
+vendor/
+```
+
+y quedará disponible Laravel Sail mediante:
 
 ```bash
-php artisan migrate
-php artisan db:seed
+./vendor/bin/sail
 ```
 
-Iniciar el entorno de desarrollo:
+A partir de este momento se recomienda ejecutar PHP, Composer, Artisan y NPM mediante Laravel Sail.
+
+---
+
+# Iniciar el entorno Docker
+
+Desde la raíz del proyecto ejecutar:
 
 ```bash
-composer run dev
+./vendor/bin/sail up -d
 ```
+
+La primera ejecución puede demorar debido a que Docker deberá descargar o construir las imágenes necesarias.
+
+Para comprobar el estado de los servicios:
+
+```bash
+./vendor/bin/sail ps
+```
+
+Los servicios principales deberán aparecer activos.
+
+MySQL deberá alcanzar el estado:
+
+```text
+healthy
+```
+
+---
+
+# Generar la clave de Laravel
+
+Con los contenedores iniciados ejecutar:
+
+```bash
+./vendor/bin/sail artisan key:generate
+```
+
+Esto generará automáticamente el valor de:
+
+```env
+APP_KEY=
+```
+
+dentro del archivo `.env` local.
+
+---
+
+# Configuración de MySQL
+
+La configuración utilizada por Laravel dentro del entorno Docker es:
+
+```env
+DB_CONNECTION=mysql
+DB_HOST=mysql
+DB_PORT=3306
+DB_DATABASE=comunidad-laser
+DB_USERNAME=sail
+DB_PASSWORD=password
+```
+
+Laravel se comunica con el contenedor MySQL utilizando:
+
+```text
+mysql:3306
+```
+
+Para evitar conflictos con instalaciones locales de MySQL, el servicio Docker se publica hacia el sistema anfitrión mediante:
+
+```env
+FORWARD_DB_PORT=3307
+```
+
+Por lo tanto:
+
+```text
+Laravel → mysql:3306
+
+Sistema anfitrión → localhost:3307
+```
+
+Es importante no cambiar:
+
+```env
+DB_PORT=3306
+```
+
+porque ese es el puerto utilizado internamente entre los contenedores.
+
+Si el puerto `3307` también estuviera ocupado en una computadora particular, podrá modificarse únicamente `FORWARD_DB_PORT` en su archivo `.env`.
+
+Por ejemplo:
+
+```env
+FORWARD_DB_PORT=3308
+```
+
+---
+
+# Ejecutar las migraciones
+
+Con los contenedores iniciados:
+
+```bash
+./vendor/bin/sail artisan migrate
+```
+
+Para verificar el estado de las migraciones:
+
+```bash
+./vendor/bin/sail artisan migrate:status
+```
+
+Las migraciones deberán aparecer con estado:
+
+```text
+Ran
+```
+
+---
+
+# Roles y permisos iniciales
+
+El proyecto utiliza Spatie Laravel Permission.
+
+Para cargar los roles y permisos iniciales:
+
+```bash
+./vendor/bin/sail artisan db:seed --class=RolePermissionSeeder
+```
+
+Los roles iniciales son:
+
+- `administrador`
+- `usuario`
+
+---
+
+# Dependencias del frontend
+
+Instalar las dependencias JavaScript:
+
+```bash
+./vendor/bin/sail npm install
+```
+
+Para iniciar Vite durante el desarrollo:
+
+```bash
+./vendor/bin/sail npm run dev
+```
+
+Este proceso debe mantenerse ejecutándose mientras se trabaja con los recursos frontend.
+
+Puede utilizarse una terminal adicional para ejecutar otros comandos de Laravel Sail.
+
+---
+
+# Acceso a la aplicación
+
+Con los contenedores iniciados, la aplicación estará disponible en:
+
+```text
+http://localhost
+```
+
+El nombre configurado para la aplicación es:
+
+```env
+APP_NAME="Comunidad Laser"
+```
+
+Al contener espacios, el valor debe mantenerse entre comillas.
+
+---
+
+# Comandos habituales
+
+## Iniciar los contenedores
+
+```bash
+./vendor/bin/sail up -d
+```
+
+## Consultar el estado
+
+```bash
+./vendor/bin/sail ps
+```
+
+## Detener los contenedores
+
+```bash
+./vendor/bin/sail down
+```
+
+## Ejecutar comandos Artisan
+
+```bash
+./vendor/bin/sail artisan <comando>
+```
+
+Ejemplo:
+
+```bash
+./vendor/bin/sail artisan migrate
+```
+
+## Ejecutar Composer
+
+```bash
+./vendor/bin/sail composer <comando>
+```
+
+Ejemplo:
+
+```bash
+./vendor/bin/sail composer install
+```
+
+## Ejecutar NPM
+
+```bash
+./vendor/bin/sail npm <comando>
+```
+
+Ejemplo:
+
+```bash
+./vendor/bin/sail npm run dev
+```
+
+## Abrir Laravel Tinker
+
+```bash
+./vendor/bin/sail artisan tinker
+```
+
+---
+
+# Solución de problemas frecuentes
+
+## Docker no está disponible dentro de Ubuntu en Windows
+
+Comprobar:
+
+```powershell
+wsl -d Ubuntu-24.04 -- docker --version
+```
+
+Si Docker no responde, revisar:
+
+```text
+Docker Desktop
+→ Settings
+→ Resources
+→ WSL Integration
+```
+
+y habilitar `Ubuntu-24.04`.
+
+## El puerto 3306 ya está ocupado
+
+No cambiar:
+
+```env
+DB_PORT=3306
+```
+
+Utilizar otro puerto del sistema anfitrión mediante:
+
+```env
+FORWARD_DB_PORT=3307
+```
+
+Luego reiniciar los contenedores:
+
+```bash
+./vendor/bin/sail down
+./vendor/bin/sail up -d
+```
+
+## Se modificaron variables de configuración
+
+Si se realiza algún cambio relevante en `.env`, limpiar la configuración de Laravel:
+
+```bash
+./vendor/bin/sail artisan config:clear
+```
+
+También puede limpiarse la caché:
+
+```bash
+./vendor/bin/sail artisan cache:clear
+```
+
+## Verificar los logs de Laravel
+
+```bash
+./vendor/bin/sail logs laravel.test
+```
+
+También pueden consultarse los logs propios de Laravel:
+
+```bash
+tail -n 100 storage/logs/laravel.log
+```
+
+---
+
+# Consideraciones importantes
+
+- No versionar el archivo `.env`.
+- No guardar credenciales privadas en el repositorio.
+- Los valores compartidos del entorno deben mantenerse en `.env.example`.
+- La configuración de Docker se encuentra en `compose.yaml`.
+- En Windows se utiliza Docker Desktop integrado con WSL 2.
+- En Linux Mint no es necesario utilizar WSL.
+- PHP 8.4 se ejecuta dentro del entorno Docker.
+- MySQL 8.4 se ejecuta dentro del entorno Docker.
+- Laravel utiliza MySQL internamente mediante `mysql:3306`.
+- El puerto `FORWARD_DB_PORT` corresponde únicamente al acceso desde el sistema anfitrión.
+- Los comandos del proyecto deberán ejecutarse preferentemente mediante Laravel Sail.
+- Una vez configurado Docker, todos los integrantes trabajan sobre las mismas versiones principales del entorno.
