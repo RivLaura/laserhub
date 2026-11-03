@@ -114,3 +114,27 @@ test('verification email is not resent to verified users', function () {
 
     Notification::assertNothingSent();
 });
+
+test('unverified users cannot access the dashboard', function () {
+    $user = User::factory()->unverified()->create();
+
+    $response = $this->actingAs($user)->get(route('dashboard'));
+
+    $response->assertRedirect(route('verification.notice'));
+});
+
+test('unverified users cannot access security settings', function () {
+    $user = User::factory()->unverified()->create();
+
+    $response = $this->actingAs($user)->get(route('security.edit'));
+
+    $response->assertRedirect(route('verification.notice'));
+});
+
+test('unverified users can access profile settings', function () {
+    $user = User::factory()->unverified()->create();
+
+    $response = $this->actingAs($user)->get(route('profile.edit'));
+
+    $response->assertOk();
+});
