@@ -55,4 +55,7 @@ test('users can logout', function () {
     $response->assertRedirect(route('home'));
 
     $this->assertGuest();
+
+    $this->get(route('dashboard'))
+        ->assertRedirect(route('login'));
 });
