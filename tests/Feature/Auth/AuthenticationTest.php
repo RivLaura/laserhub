@@ -36,6 +36,17 @@ test('users can not authenticate with invalid password', function () {
     $this->assertGuest();
 });
 
+test('unregistered users cannot authenticate', function () {
+    $response = $this->post(route('login.store'), [
+        'email' => 'not-registered@example.com',
+        'password' => 'password',
+    ]);
+
+    $response->assertSessionHasErrorsIn('email');
+
+    $this->assertGuest();
+});
+
 test('users can logout', function () {
     $user = User::factory()->create();
 
