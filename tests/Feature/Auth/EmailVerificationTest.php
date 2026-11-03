@@ -2,7 +2,9 @@
 
 use App\Models\User;
 use Illuminate\Auth\Events\Verified;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Laravel\Fortify\Features;
 
@@ -87,4 +89,28 @@ test('verified users can access verified routes', function () {
     $response = $this->actingAs($user)->get(route('appearance.edit'));
 
     $response->assertOk();
+});
+
+test('verification email can be resent', function () {
+    $user = User::factory()->unverified()->create();
+
+    Notification::fake();
+
+    $response = $this->actingAs($user)->post(route('verification.send'));
+
+    Notification::assertSentTo($user, VerifyEmail::class);
+
+    $response->assertSessionHas('status', 'verification-link-sent');
+});
+
+test('verification email is not resent to verified users', function () {
+    $user = User::factory()->create([
+        'email_verified_at' => now(),
+    ]);
+
+    Notification::fake();
+
+    $this->actingAs($user)->post(route('verification.send'));
+
+    Notification::assertNothingSent();
 });
