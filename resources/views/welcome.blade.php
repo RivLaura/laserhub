@@ -115,8 +115,10 @@
                     </h2>
 
                     <p class="mx-auto mt-5 max-w-3xl text-lg leading-relaxed text-gray-400">
-                        Un espacio pensado para compartir conocimientos,
-                        experiencias y recursos sobre el mundo del grabado láser.
+                        Comunidad Láser es una plataforma para que los
+                        integrantes de una comunidad compartan experiencias,
+                        conocimientos y recursos relacionados con el uso de
+                        tecnologías láser.
                     </p>
 
                 </div>
@@ -130,8 +132,9 @@
                         </h3>
 
                         <p class="mt-4 leading-relaxed text-gray-400">
-                            Un espacio para compartir trabajos, conocimientos
-                            y experiencias relacionadas con el grabado láser.
+                            Un espacio para conocer proyectos, procesos y
+                            aprendizajes relacionados con el uso de
+                            tecnologías láser.
                         </p>
 
                     </article>
@@ -139,12 +142,13 @@
                     <article class="rounded-xl border border-white/10 bg-[#191a1f] p-7">
 
                         <h3 class="text-xl font-semibold text-orange-400">
-                            Organizar conocimientos
+                            Intercambiar conocimientos
                         </h3>
 
                         <p class="mt-4 leading-relaxed text-gray-400">
-                            Reunir información y recursos que permitan
-                            consultar conocimientos de la comunidad.
+                            Un espacio para compartir y consultar ideas,
+                            técnicas y conocimientos relacionados con las
+                            tecnologías láser.
                         </p>
 
                     </article>
@@ -152,12 +156,12 @@
                     <article class="rounded-xl border border-white/10 bg-[#191a1f] p-7">
 
                         <h3 class="text-xl font-semibold text-orange-400">
-                            Conectar personas
+                            Acceder a recursos
                         </h3>
 
                         <p class="mt-4 leading-relaxed text-gray-400">
-                            Facilitar el intercambio de ideas y el aprendizaje
-                            entre personas interesadas en el grabado láser.
+                            Un espacio destinado a reunir materiales y
+                            recursos relacionados con las tecnologías láser.
                         </p>
 
                     </article>
