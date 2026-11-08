@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Software extends Model
 {
@@ -23,5 +24,10 @@ class Software extends Model
         return [
             'active' => 'boolean',
         ];
+    }
+
+    public function experienceRevisions(): HasMany
+    {
+        return $this->hasMany(ExperienceRevision::class);
     }
 }
