@@ -2,14 +2,11 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Moderation extends Model
 {
-    use HasFactory;
-
     protected $fillable = [
         'experience_revision_id',
         'moderator_id',
@@ -27,11 +24,17 @@ class Moderation extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<ExperienceRevision, $this>
+     */
     public function experienceRevision(): BelongsTo
     {
         return $this->belongsTo(ExperienceRevision::class);
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function moderator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'moderator_id');

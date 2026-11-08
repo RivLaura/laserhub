@@ -2,14 +2,11 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class HatchParameter extends Model
 {
-    use HasFactory;
-
     protected $fillable = [
         'hatch_configuration_id',
         'name',
@@ -26,6 +23,9 @@ class HatchParameter extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<HatchConfiguration, $this>
+     */
     public function hatchConfiguration(): BelongsTo
     {
         return $this->belongsTo(HatchConfiguration::class);

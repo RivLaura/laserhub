@@ -11,8 +11,8 @@ use App\Models\Software;
 use App\Models\TechnicalParameter;
 use App\Models\User;
 use App\Models\WorkType;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 

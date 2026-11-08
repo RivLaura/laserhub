@@ -2,14 +2,11 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class LaserTechnology extends Model
 {
-    use HasFactory;
-
     protected $fillable = [
         'name',
         'description',
@@ -23,11 +20,17 @@ class LaserTechnology extends Model
         ];
     }
 
+    /**
+     * @return HasMany<Machine, $this>
+     */
     public function machines(): HasMany
     {
         return $this->hasMany(Machine::class);
     }
 
+    /**
+     * @return HasMany<ExperienceRevision, $this>
+     */
     public function experienceRevisions(): HasMany
     {
         return $this->hasMany(ExperienceRevision::class);
