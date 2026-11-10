@@ -9,6 +9,7 @@ use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
@@ -81,7 +82,7 @@ test('it persists technical information in the experience revision', function ()
     ]);
 });
 
-test('it derives laser technology from the selected machine', function () {
+test('it rejects a laser technology that does not match the selected machine', function () {
     $user = User::factory()->create();
 
     $material = Material::create([
@@ -127,22 +128,24 @@ test('it derives laser technology from the selected machine', function () {
         'result' => 'Resultado inicial',
     ]);
 
-    $updatedRevision = app(UpdateTechnicalInformation::class)->execute($revision, [
-        'material_id' => $material->id,
-        'work_type_id' => $workType->id,
-        'machine_id' => $machine->id,
-        'laser_technology_id' => $differentTechnology->id,
-    ]);
+    try {
+        app(UpdateTechnicalInformation::class)->execute($revision, [
+            'material_id' => $material->id,
+            'work_type_id' => $workType->id,
+            'machine_id' => $machine->id,
+            'laser_technology_id' => $differentTechnology->id,
+        ]);
 
-    expect($updatedRevision->machine_id)->toBe($machine->id)
-        ->and($updatedRevision->laser_technology_id)->toBe($machineTechnology->id)
-        ->and($updatedRevision->laser_technology_id)->not->toBe($differentTechnology->id);
+        $this->fail('Se esperaba una excepción de validación.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())
+            ->toHaveKey('laser_technology_id')
+            ->and($exception->errors()['laser_technology_id'][0])
+            ->toBe('La tecnología láser seleccionada no corresponde a la tecnología de la máquina.');
+    }
 
-    $this->assertDatabaseHas('experience_revisions', [
-        'id' => $revision->id,
-        'machine_id' => $machine->id,
-        'laser_technology_id' => $machineTechnology->id,
-    ]);
+    expect($revision->refresh()->machine_id)->toBeNull()
+        ->and($revision->laser_technology_id)->toBeNull();
 });
 
 test('updating one revision does not modify another revision of the same experience', function () {
@@ -150,6 +153,11 @@ test('updating one revision does not modify another revision of the same experie
 
     $material = Material::create([
         'name' => 'MDF',
+        'active' => true,
+    ]);
+
+    $laserTechnology = LaserTechnology::create([
+        'name' => 'CO2',
         'active' => true,
     ]);
 
@@ -191,10 +199,103 @@ test('updating one revision does not modify another revision of the same experie
         'material_thickness' => 5,
         'material_thickness_unit' => 'mm',
         'work_type_id' => $workType->id,
+        'laser_technology_id' => $laserTechnology->id,
     ]);
 
     expect($firstRevision->refresh()->material_color)->toBe('Natural')
         ->and($firstRevision->material_thickness)->toBeNull()
         ->and($secondRevision->refresh()->material_color)->toBe('Negro')
         ->and($secondRevision->material_thickness)->toBe('5.000');
+});
+
+test('it requires a laser technology when no machine is selected', function () {
+    $user = User::factory()->create();
+
+    $material = Material::create([
+        'name' => 'Acrílico',
+        'active' => true,
+    ]);
+
+    $workType = WorkType::create([
+        'name' => 'Grabado',
+        'active' => true,
+    ]);
+
+    $experience = Experience::create([
+        'user_id' => $user->id,
+        'status' => Experience::STATUS_PENDING,
+    ]);
+
+    $revision = ExperienceRevision::create([
+        'experience_id' => $experience->id,
+        'version_number' => 1,
+        'material_id' => $material->id,
+        'work_type_id' => $workType->id,
+        'title' => 'Prueba sin tecnología',
+        'description' => 'Descripción inicial',
+        'result' => 'Resultado inicial',
+    ]);
+
+    try {
+        app(UpdateTechnicalInformation::class)->execute($revision, [
+            'material_id' => $material->id,
+            'work_type_id' => $workType->id,
+        ]);
+
+        $this->fail('Se esperaba una excepción de validación.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())
+            ->toHaveKey('laser_technology_id')
+            ->and($exception->errors()['laser_technology_id'][0])
+            ->toBe('Debe indicar una tecnología láser cuando no se selecciona una máquina.');
+    }
+});
+
+test('it rejects an invalid material', function () {
+    $user = User::factory()->create();
+
+    $material = Material::create([
+        'name' => 'Madera',
+        'active' => true,
+    ]);
+
+    $workType = WorkType::create([
+        'name' => 'Corte',
+        'active' => true,
+    ]);
+
+    $laserTechnology = LaserTechnology::create([
+        'name' => 'CO2',
+        'active' => true,
+    ]);
+
+    $experience = Experience::create([
+        'user_id' => $user->id,
+        'status' => Experience::STATUS_PENDING,
+    ]);
+
+    $revision = ExperienceRevision::create([
+        'experience_id' => $experience->id,
+        'version_number' => 1,
+        'material_id' => $material->id,
+        'work_type_id' => $workType->id,
+        'title' => 'Prueba material inválido',
+        'description' => 'Descripción inicial',
+        'result' => 'Resultado inicial',
+    ]);
+
+    try {
+        app(UpdateTechnicalInformation::class)->execute($revision, [
+            'material_id' => 999999,
+            'work_type_id' => $workType->id,
+            'laser_technology_id' => $laserTechnology->id,
+        ]);
+
+        $this->fail('Se esperaba una excepción de validación.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())
+            ->toHaveKey('material_id')
+            ->and($exception->errors()['material_id'][0])
+            ->toBe('El material seleccionado no existe.');
+    }
 });
