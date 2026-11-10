@@ -59,7 +59,7 @@ test('it creates an experience with its first revision', function () {
     $this->assertDatabaseHas('experiences', [
         'id' => $experience->id,
         'user_id' => $user->id,
-        'status' => 'pending',
+        'status' => Experience::STATUS_PENDING,
     ]);
 
     $this->assertDatabaseHas('experience_revisions', [
