@@ -30,7 +30,7 @@ class CreateExperience
     {
         return DB::transaction(function () use ($user, $data): Experience {
             $experience = $user->experiences()->create([
-                'status' => 'pending',
+                'status' => Experience::STATUS_PENDING,
             ]);
 
             $experience->revisions()->create([
