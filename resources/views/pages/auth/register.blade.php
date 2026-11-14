@@ -2,10 +2,10 @@
     <div class="flex flex-col gap-6">
 
         <div class="flex w-full flex-col text-center">
-            <h1 class="text-3xl font-bold text-white">
+            <h1 class="text-3xl font-bold text-[#172554]">
                 {{ __('Crear una cuenta') }}
             </h1>
-            <p class="mt-2 text-gray-300">
+            <p class="mt-2 text-slate-600">
                 {{ __('Completá tus datos para crear tu cuenta.') }}
             </p>
         </div>
@@ -77,16 +77,16 @@
                 <button
                     type="submit"
                     data-test="register-user-button"
-                    class="w-full rounded-lg bg-orange-500 px-7 py-3 font-semibold text-white transition hover:bg-orange-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500">
+                    class="w-full rounded-lg bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] px-7 py-3 font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                     {{ __('Crear cuenta') }}
                 </button>
             </div>
         </form>
 
-        <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-gray-300">
+        <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-slate-600">
             <span>{{ __('¿Ya tenés una cuenta?') }}</span>
             <a href="{{ route('login') }}" wire:navigate
-                class="font-medium text-orange-500 transition hover:text-orange-400">
+                class="font-medium text-[#3156A3] transition hover:text-[#8050C7]">
                 {{ __('Iniciá sesión') }}
             </a>
         </div>
