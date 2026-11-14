@@ -10,10 +10,10 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body class="min-h-screen bg-[#101114] text-white">
+<body class="min-h-screen bg-white text-[#172554] antialiased">
 
     <!-- HEADER -->
-    <header class="border-b border-white/10 bg-[#15161a]">
+    <header class="border-b border-slate-200 bg-white">
         <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
 
             <!-- LOGO -->
@@ -21,30 +21,36 @@
                 <img
                     src="{{ asset('images/comunidad-laser-simbolo.png') }}"
                     alt="Logo Comunidad Láser"
+                    width="40"
+                    height="40"
                     class="h-10 w-10 object-contain">
 
                 <span class="text-xl font-bold">
-                    Comunidad <span class="text-orange-500">Láser</span>
+                    Comunidad <span class="bg-linear-to-r from-[#3156A3] to-[#8050C7] bg-clip-text text-transparent">Láser</span>
                 </span>
             </a>
 
             <!-- NAVEGACIÓN -->
             <nav aria-label="Navegación principal"
-                class="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm text-gray-300">
+                class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium text-[#334155]">
 
-                <a href="#inicio" class="transition hover:text-orange-400">
+                <a href="#inicio"
+                    class="rounded-sm transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                     Inicio
                 </a>
 
-                <a href="#informacion" class="transition hover:text-orange-400">
+                <a href="#informacion"
+                    class="rounded-sm transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                     Información
                 </a>
 
-                <a href="#experiencias" class="transition hover:text-orange-400">
+                <a href="#experiencias"
+                    class="rounded-sm transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                     Experiencias
                 </a>
 
-                <a href="#materiales" class="transition hover:text-orange-400">
+                <a href="#materiales"
+                    class="rounded-sm transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                     Materiales
                 </a>
 
@@ -54,12 +60,12 @@
             <div class="flex items-center gap-3">
 
                 <a href="/login"
-                    class="rounded-lg border border-white/20 px-4 py-2 text-sm font-medium transition hover:bg-white/10">
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-[#172554] transition hover:border-[#3156A3] hover:text-[#3156A3]">
                     Iniciar sesión
                 </a>
 
                 <a href="/register"
-                    class="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-600">
+                    class="rounded-lg bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                     Registrarse
                 </a>
 
@@ -73,30 +79,131 @@
     <main>
 
         <!-- HERO -->
-        <section id="inicio" class="px-6 py-8 text-center md:py-10">
+        <section id="inicio" class="relative overflow-hidden px-6 py-10 md:py-16">
 
-            <div class="mx-auto max-w-4xl">
+            <!-- Detalles decorativos azul-violeta -->
+            <div aria-hidden="true" class="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#8050C7]/10 blur-3xl"></div>
+            <div aria-hidden="true" class="pointer-events-none absolute -left-32 top-1/3 h-72 w-72 rounded-full bg-[#3156A3]/10 blur-3xl"></div>
 
-                <span class="inline-block rounded-full border border-orange-500/30 bg-orange-500/10 px-6 py-2 text-lg font-semibold text-orange-400">
-                    Bienvenido a Comunidad Láser
-                </span>
+            <div class="relative mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-2">
 
-                <h1 class="mt-6 text-4xl font-bold leading-tight tracking-tight md:text-6xl">
-                    Un espacio para
-                    <span class="text-orange-500">compartir</span>
-                    y conectar.
-                </h1>
+                <!-- Columna izquierda: presentación -->
+                <div>
+                    <h1 class="text-4xl font-bold leading-tight tracking-tight md:text-6xl">
+                        Comunidad
+                        <span class="bg-linear-to-r from-[#3156A3] to-[#8050C7] bg-clip-text text-transparent">Láser</span>
+                    </h1>
 
-                <p class="mx-auto mt-6 max-w-3xl text-lg leading-relaxed text-gray-400 md:text-xl">
-                    Una plataforma colaborativa para reunir, organizar y consultar
-                    conocimientos, experiencias y recursos relacionados con el
-                    grabado láser.
-                </p>
+                    <p class="mt-4 text-xl font-semibold text-[#334155] md:text-2xl">
+                        Un espacio para crear, compartir y aprender juntos
+                    </p>
 
-                <a href="#informacion"
-                    class="mt-6 inline-block rounded-lg bg-orange-500 px-7 py-3 font-semibold text-white transition hover:bg-orange-600">
-                    Conocer la plataforma
-                </a>
+                    <p class="mt-3 text-lg leading-relaxed text-[#334155]">
+                        Conectamos personas apasionadas por el láser, la tecnología y la creatividad.
+                    </p>
+
+                    <div class="mt-8 flex flex-wrap items-center gap-4">
+
+                        <a href="/register"
+                            class="rounded-lg bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] px-7 py-3 font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                            Unite a la comunidad
+                        </a>
+
+                        <a href="#informacion"
+                            class="rounded-lg border border-[#3156A3] px-6 py-3 font-semibold text-[#3156A3] transition hover:bg-[#3156A3]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                            Conocer más
+                        </a>
+
+                    </div>
+                </div>
+
+                <!-- Columna derecha: imagen de máquina láser -->
+                <div class="relative">
+                    <div class="relative rounded-2xl bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] p-1 shadow-xl">
+                        <img
+                            src="{{ asset('images/maquina-laser-comunidad.png') }}"
+                            alt="Máquina láser grabando un diseño sobre una placa de madera"
+                            width="1536"
+                            height="1024"
+                            decoding="async"
+                            class="h-64 w-full rounded-xl object-cover sm:h-80 lg:h-105">
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- TARJETAS DE BENEFICIOS -->
+        <section class="mx-auto max-w-6xl px-6 py-14">
+
+            <div class="grid gap-6 md:grid-cols-3">
+
+                <article class="rounded-xl border border-slate-200 bg-white p-7 shadow-sm transition hover:shadow-md">
+
+                    <span aria-hidden="true"
+                        class="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-[#3156A3]/10 text-[#3156A3]">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5">
+                            <circle cx="18" cy="5" r="3" />
+                            <circle cx="6" cy="12" r="3" />
+                            <circle cx="18" cy="19" r="3" />
+                            <path d="m8.59 13.51 6.83 3.98m-.01-10.98-6.82 3.98" />
+                        </svg>
+                    </span>
+
+                    <h3 class="mt-4 text-lg font-bold text-[#172554]">
+                        Compartí
+                    </h3>
+
+                    <p class="mt-2 leading-relaxed text-[#334155]">
+                        Compartí tus proyectos y experiencias.
+                    </p>
+
+                </article>
+
+                <article class="rounded-xl border border-slate-200 bg-white p-7 shadow-sm transition hover:shadow-md">
+
+                    <span aria-hidden="true"
+                        class="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-[#8050C7]/10 text-[#8050C7]">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5">
+                            <path d="M12 7v14" />
+                            <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+                        </svg>
+                    </span>
+
+                    <h3 class="mt-4 text-lg font-bold text-[#172554]">
+                        Aprendé
+                    </h3>
+
+                    <p class="mt-2 leading-relaxed text-[#334155]">
+                        Descubrí nuevas técnicas y conocimientos.
+                    </p>
+
+                </article>
+
+                <article class="rounded-xl border border-slate-200 bg-white p-7 shadow-sm transition hover:shadow-md">
+
+                    <span aria-hidden="true"
+                        class="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] text-white">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5">
+                            <path d="M16 7h6v6" />
+                            <path d="m22 7-8.5 8.5-5-5L2 17" />
+                        </svg>
+                    </span>
+
+                    <h3 class="mt-4 text-lg font-bold text-[#172554]">
+                        Crecé
+                    </h3>
+
+                    <p class="mt-2 leading-relaxed text-[#334155]">
+                        Formá parte de una comunidad que te acompaña.
+                    </p>
+
+                </article>
 
             </div>
 
@@ -104,64 +211,61 @@
 
 
         <!-- INFORMACIÓN GENERAL -->
-        <section id="informacion" class="border-t border-white/10 px-6 pt-14 pb-20 md:pt-20 md:pb-28">
+        <section id="informacion" class="border-t border-slate-200 bg-slate-50 px-6 py-16 md:py-20">
 
-            <div class="mx-auto max-w-7xl">
+            <div class="mx-auto max-w-6xl">
 
-                <div class="mb-14 text-center">
+                <div class="mb-12 text-center">
 
-                    <h2 class="text-3xl font-bold md:text-4xl">
+                    <h2 class="text-3xl font-bold text-[#172554] md:text-4xl">
                         ¿Qué es Comunidad Láser?
                     </h2>
 
-                    <p class="mx-auto mt-5 max-w-3xl text-lg leading-relaxed text-gray-400">
-                        Comunidad Láser es una plataforma para que los
-                        integrantes de una comunidad compartan experiencias,
-                        conocimientos y recursos relacionados con el uso de
-                        tecnologías láser.
+                    <p class="mx-auto mt-4 max-w-3xl text-lg leading-relaxed text-[#334155]">
+                        Comunidad Láser es una plataforma para que los integrantes de una
+                        comunidad compartan experiencias, conocimientos y recursos relacionados
+                        con el uso de tecnologías láser.
                     </p>
 
                 </div>
 
                 <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
 
-                    <article class="rounded-xl border border-white/10 bg-[#191a1f] p-7">
+                    <article class="rounded-xl border border-slate-200 bg-white p-7 shadow-sm">
 
-                        <h3 class="text-xl font-semibold text-orange-400">
+                        <h3 class="text-xl font-semibold text-[#3156A3]">
                             Compartir experiencias
                         </h3>
 
-                        <p class="mt-4 leading-relaxed text-gray-400">
-                            Un espacio para conocer proyectos, procesos y
-                            aprendizajes relacionados con el uso de
-                            tecnologías láser.
+                        <p class="mt-4 leading-relaxed text-[#334155]">
+                            Un espacio para conocer proyectos, procesos y aprendizajes
+                            relacionados con el uso de tecnologías láser.
                         </p>
 
                     </article>
 
-                    <article class="rounded-xl border border-white/10 bg-[#191a1f] p-7">
+                    <article class="rounded-xl border border-slate-200 bg-white p-7 shadow-sm">
 
-                        <h3 class="text-xl font-semibold text-orange-400">
+                        <h3 class="text-xl font-semibold text-[#8050C7]">
                             Intercambiar conocimientos
                         </h3>
 
-                        <p class="mt-4 leading-relaxed text-gray-400">
-                            Un espacio para compartir y consultar ideas,
-                            técnicas y conocimientos relacionados con las
-                            tecnologías láser.
+                        <p class="mt-4 leading-relaxed text-[#334155]">
+                            Un espacio para compartir y consultar ideas, técnicas y
+                            conocimientos relacionados con las tecnologías láser.
                         </p>
 
                     </article>
 
-                    <article class="rounded-xl border border-white/10 bg-[#191a1f] p-7">
+                    <article class="rounded-xl border border-slate-200 bg-white p-7 shadow-sm">
 
-                        <h3 class="text-xl font-semibold text-orange-400">
+                        <h3 class="bg-linear-to-r from-[#3156A3] to-[#8050C7] bg-clip-text text-xl font-semibold text-transparent">
                             Acceder a recursos
                         </h3>
 
-                        <p class="mt-4 leading-relaxed text-gray-400">
-                            Un espacio destinado a reunir materiales y
-                            recursos relacionados con las tecnologías láser.
+                        <p class="mt-4 leading-relaxed text-[#334155]">
+                            Un espacio destinado a reunir materiales y recursos
+                            relacionados con las tecnologías láser.
                         </p>
 
                     </article>
@@ -174,26 +278,26 @@
 
 
         <!-- EXPERIENCIAS -->
-        <section id="experiencias" class="border-t border-white/10 px-6 py-20 md:py-28">
+        <section id="experiencias" class="border-t border-slate-200 px-6 py-16 md:py-20">
 
-            <div class="mx-auto max-w-7xl">
+            <div class="mx-auto max-w-6xl">
 
                 <div class="text-center">
 
-                    <h2 class="text-3xl font-bold md:text-4xl">
+                    <h2 class="text-3xl font-bold text-[#172554] md:text-4xl">
                         Experiencias de la comunidad
                     </h2>
 
-                    <p class="mx-auto mt-5 max-w-2xl text-lg text-gray-400">
+                    <p class="mx-auto mt-4 max-w-2xl text-lg text-[#334155]">
                         Un espacio para descubrir y compartir experiencias
                         relacionadas con el grabado láser.
                     </p>
 
                 </div>
 
-                <div class="mt-12 rounded-xl border border-dashed border-white/20 bg-[#191a1f] px-6 py-14 text-center">
+                <div class="mt-10 rounded-xl border-2 border-dashed border-[#3156A3]/40 bg-slate-50 px-6 py-14 text-center">
 
-                    <p class="text-gray-400">
+                    <p class="text-[#334155]">
                         Próximamente encontrarás aquí las experiencias
                         compartidas por la comunidad.
                     </p>
@@ -206,26 +310,26 @@
 
 
         <!-- MATERIALES -->
-        <section id="materiales" class="border-t border-white/10 px-6 py-20 md:py-28">
+        <section id="materiales" class="border-t border-slate-200 bg-slate-50 px-6 py-16 md:py-20">
 
-            <div class="mx-auto max-w-7xl">
+            <div class="mx-auto max-w-6xl">
 
                 <div class="text-center">
 
-                    <h2 class="text-3xl font-bold md:text-4xl">
+                    <h2 class="text-3xl font-bold text-[#172554] md:text-4xl">
                         Recursos y materiales
                     </h2>
 
-                    <p class="mx-auto mt-5 max-w-2xl text-lg text-gray-400">
+                    <p class="mx-auto mt-4 max-w-2xl text-lg text-[#334155]">
                         Un espacio destinado a reunir materiales y recursos
                         útiles para la comunidad.
                     </p>
 
                 </div>
 
-                <div class="mt-12 rounded-xl border border-dashed border-white/20 bg-[#191a1f] px-6 py-14 text-center">
+                <div class="mt-10 rounded-xl border-2 border-dashed border-[#8050C7]/40 bg-white px-6 py-14 text-center">
 
-                    <p class="text-gray-400">
+                    <p class="text-[#334155]">
                         Próximamente encontrarás aquí recursos y materiales
                         compartidos por la comunidad.
                     </p>
@@ -238,21 +342,21 @@
 
 
         <!-- INVITACIÓN -->
-        <section class="border-t border-white/10 px-6 py-20 text-center md:py-28">
+        <section class="px-6 py-16">
 
-            <div class="mx-auto max-w-3xl">
+            <div class="mx-auto max-w-3xl rounded-2xl bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] p-10 text-center text-white shadow-lg md:p-12">
 
                 <h2 class="text-3xl font-bold md:text-4xl">
                     Sumate a Comunidad Láser
                 </h2>
 
-                <p class="mt-5 text-lg text-gray-400">
+                <p class="mt-4 text-lg text-white/90">
                     Participá de un espacio colaborativo para compartir
-                    conocimientos y experiencias sobre grabado láser.
+                    conocimientos y experiencias sobre tecnologías láser.
                 </p>
 
                 <a href="/register"
-                    class="mt-8 inline-block rounded-lg bg-orange-500 px-7 py-3 font-semibold text-white transition hover:bg-orange-600">
+                    class="mt-8 inline-block rounded-lg bg-white px-7 py-3 font-semibold text-[#3156A3] shadow-sm transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                     Crear una cuenta
                 </a>
 
@@ -264,7 +368,7 @@
 
 
     <!-- FOOTER -->
-    <footer class="border-t border-white/10 bg-[#15161a] px-6 py-8">
+    <footer class="border-t border-slate-200 bg-slate-50 px-6 py-8">
 
         <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 md:flex-row">
 
@@ -273,17 +377,33 @@
                 <img
                     src="{{ asset('images/comunidad-laser-simbolo.png') }}"
                     alt=""
+                    width="36"
+                    height="36"
                     class="h-9 w-9 object-contain">
 
                 <span class="text-lg font-semibold">
-                    Comunidad <span class="text-orange-500">Láser</span>
+                    Comunidad <span class="bg-linear-to-r from-[#3156A3] to-[#8050C7] bg-clip-text text-transparent">Láser</span>
                 </span>
 
             </a>
 
-            <p class="text-center text-sm text-gray-500">
+            <p class="text-center text-sm text-[#334155]">
                 Comunidad Láser - Espacio colaborativo sobre grabado láser.
             </p>
+
+            <div class="flex items-center gap-4 text-sm font-medium">
+
+                <a href="/login"
+                    class="rounded-sm text-[#334155] transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                    Iniciar sesión
+                </a>
+
+                <a href="/register"
+                    class="rounded-sm font-semibold text-[#3156A3] transition hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                    Registrarse
+                </a>
+
+            </div>
 
         </div>
 

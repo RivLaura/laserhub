@@ -2,10 +2,10 @@
     <div class="flex flex-col gap-6">
 
         <div class="flex w-full flex-col text-center">
-            <h1 class="text-3xl font-bold text-white">
+            <h1 class="text-3xl font-bold text-[#172554]">
                 {{ __('Iniciar sesión') }}
             </h1>
-            <p class="mt-2 text-gray-300">
+            <p class="mt-2 text-slate-600">
                 {{ __('Ingresá tu correo electrónico y contraseña para acceder a tu cuenta') }}
             </p>
         </div>
@@ -42,7 +42,7 @@
 
                 @if (Route::has('password.request'))
                     <a href="{{ route('password.request') }}" wire:navigate
-                        class="absolute top-0 end-0 text-sm font-medium text-orange-500 transition hover:text-orange-400">
+                        class="absolute top-0 end-0 text-sm font-medium text-[#3156A3] transition hover:text-[#8050C7]">
                         {{ __('¿Olvidaste tu contraseña?') }}
                     </a>
                 @endif
@@ -55,67 +55,37 @@
                 <button
                     type="submit"
                     data-test="login-button"
-                    class="w-full rounded-lg bg-orange-500 px-7 py-3 font-semibold text-white transition hover:bg-orange-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500">
+                    class="w-full rounded-lg bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] px-7 py-3 font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                     {{ __('Ingresar') }}
                 </button>
             </div>
         </form>
 
-        <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-gray-300">
+        <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-slate-600">
             <span>{{ __('¿Todavía no tenés una cuenta?') }}</span>
             <a href="{{ route('register') }}" wire:navigate
-                class="font-medium text-orange-500 transition hover:text-orange-400">
+                class="font-medium text-[#3156A3] transition hover:text-[#8050C7]">
                 {{ __('Registrate') }}
             </a>
         </div>
+
     </div>
 
     @php
         /*
-         | Ajuste de contraste de SCRUM-57.
+         | Contraste y foco sobre tarjeta blanca (SCRUM-190).
          |
-         | Root cause: el JS de Flux (@fluxAppearance) aplica el esquema "system";
-         | cuando el sistema operativo del usuario está en modo claro, remueve la
-         | clase `dark` del <html> y las utilidades dark:* de Flux quedan inactivas.
-         | El resultado sobre la tarjeta oscura (#15161a): etiquetas zinc-800
-         | (#262626) y texto tipeado zinc-700 (#404040), casi invisibles.
-         |
-         | Las reglas siguientes quedan fuera de cualquier @layer (CSS sin capa),
-         | por lo que prevalecen sobre las utilidades de Tailwind y flux.css en
-         | los dos modos, y usan los mismos ganchos que usa resources/css/app.css
-         | ([data-flux-label], input[data-flux-control]).
+         | El acento de Flux ahora lo fija el layout (--color-accent azul #3156A3),
+         | que gobierna el anillo de foco de app.css (ring-accent) y los controles.
+         | La utilidad shadow-xs de Flux pisa la box-shadow del anillo de foco
+         | (mismo root cause documentado en SCRUM-57), así que el foco se refuerza
+         | con outline azul usando los mismos ganchos del CSS de app.css.
          */
     @endphp
     <style>
-        .auth-fields {
-            /* Acento claro coherente con el tema dark del proyecto:
-               anillo de foco visible y casilla marcada legible. */
-            --color-accent: var(--color-gray-100);
-            --color-accent-foreground: var(--color-gray-900);
-        }
-
-        /* Etiquetas de campos (incluye la de la casilla «Recordarme»). */
-        .auth-fields [data-flux-label] {
-            color: var(--color-gray-200);
-        }
-
-        /* Texto ingresado en los campos. */
-        .auth-fields input[data-flux-control] {
-            color: var(--color-gray-100);
-        }
-
-        /* Texto indicativo (placeholder). */
-        .auth-fields input[data-flux-control]::placeholder {
-            color: var(--color-gray-400);
-        }
-
-        /* Foco visible.
-           app.css define el anillo en @layer base, pero la utilidad shadow-xs
-           (capa utilities) pisa la box-shadow del anillo y outline-hidden lo
-           deja en transparente: el foco quedaba invisible en los dos modos. */
         .auth-fields input:focus[data-flux-control],
         .auth-fields ui-checkbox:focus-visible {
-            outline: 2px solid var(--color-orange-500);
+            outline: 2px solid #3156A3;
             outline-offset: 2px;
         }
     </style>
