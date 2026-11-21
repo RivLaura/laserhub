@@ -156,3 +156,36 @@ test('rejecting does not modify revision history', function () {
         ->and($revision->fresh()->version_number)->toBe(1)
         ->and($revision->fresh()->title)->toBe('Experiencia pendiente');
 });
+
+test('rejecting stores the moderation decision for the exact revision', function () {
+    $revision = createPendingRevisionForRejectionTest();
+    $moderator = createAdministratorForRejectionTest();
+
+    app(RejectExperienceRevision::class)->execute(
+        $moderator,
+        $revision,
+        'Información técnica incorrecta.'
+    );
+
+    $moderation = $revision->moderations()->first();
+
+    expect($moderation)->not->toBeNull()
+        ->and($moderation->experience_revision_id)->toBe($revision->id)
+        ->and($moderation->moderator_id)->toBe($moderator->id)
+        ->and($moderation->decision)->toBe(Experience::STATUS_REJECTED);
+});
+
+test('failed rejection does not create a moderation record', function () {
+    $revision = createPendingRevisionForRejectionTest();
+    $moderator = createAdministratorForRejectionTest();
+
+    expect(
+        fn () => app(RejectExperienceRevision::class)->execute(
+            $moderator,
+            $revision,
+            '   '
+        )
+    )->toThrow(ValidationException::class);
+
+    expect($revision->moderations()->count())->toBe(0);
+});
