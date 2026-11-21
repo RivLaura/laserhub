@@ -63,7 +63,6 @@ class ApproveExperienceRevision
                 $revision,
                 $moderator,
                 Experience::STATUS_APPROVED,
-                now(),
                 null,
                 $observation !== null ? trim($observation) : null
             );

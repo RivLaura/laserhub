@@ -71,7 +71,6 @@ class RejectExperienceRevision
                 $revision,
                 $moderator,
                 Experience::STATUS_REJECTED,
-                now(),
                 trim($reason),
                 $observation !== null ? trim($observation) : null
             );

@@ -46,19 +46,22 @@ function createRevisionForModerationRecordTest(
 test('it creates a moderation record linked to the exact revision and moderator', function () {
     $revision = createRevisionForModerationRecordTest();
     $moderator = User::factory()->create();
+
     $reviewedAt = Carbon::parse('2026-11-21 10:00:00');
+    Carbon::setTestNow($reviewedAt);
 
     $moderation = app(CreateModerationRecord::class)->execute(
         $revision,
         $moderator,
-        'approved',
-        $reviewedAt
+        'approved'
     );
 
     expect($moderation->experience_revision_id)->toBe($revision->id)
         ->and($moderation->moderator_id)->toBe($moderator->id)
         ->and($moderation->decision)->toBe('approved')
         ->and($moderation->reviewed_at->equalTo($reviewedAt))->toBeTrue();
+
+    Carbon::setTestNow();
 });
 
 test('moderation belongs to the exact evaluated revision', function () {
@@ -68,8 +71,7 @@ test('moderation belongs to the exact evaluated revision', function () {
     $moderation = app(CreateModerationRecord::class)->execute(
         $revision,
         $moderator,
-        'approved',
-        now()
+        'approved'
     );
 
     expect($moderation->experienceRevision->is($revision))->toBeTrue()
@@ -83,8 +85,7 @@ test('moderation belongs to the responsible moderator', function () {
     $moderation = app(CreateModerationRecord::class)->execute(
         $revision,
         $moderator,
-        'approved',
-        now()
+        'approved'
     );
 
     expect($moderation->moderator->is($moderator))->toBeTrue()
@@ -95,24 +96,34 @@ test('each moderation is stored as an independent record without overwriting pre
     $revision = createRevisionForModerationRecordTest();
     $moderator = User::factory()->create();
 
+    Carbon::setTestNow(Carbon::parse('2026-11-21 10:00:00'));
+
     $firstModeration = app(CreateModerationRecord::class)->execute(
         $revision,
         $moderator,
-        'rejected',
-        now()
+        'rejected'
     );
+
+    Carbon::setTestNow(Carbon::parse('2026-11-21 11:00:00'));
 
     $secondModeration = app(CreateModerationRecord::class)->execute(
         $revision,
         $moderator,
-        'approved',
-        now()->addHour()
+        'approved'
     );
 
     expect($firstModeration->id)->not->toBe($secondModeration->id)
         ->and($firstModeration->fresh()->decision)->toBe('rejected')
         ->and($secondModeration->fresh()->decision)->toBe('approved')
+        ->and($firstModeration->reviewed_at->equalTo(
+            Carbon::parse('2026-11-21 10:00:00')
+        ))->toBeTrue()
+        ->and($secondModeration->reviewed_at->equalTo(
+            Carbon::parse('2026-11-21 11:00:00')
+        ))->toBeTrue()
         ->and($revision->moderations()->count())->toBe(2);
+
+    Carbon::setTestNow();
 });
 
 test('moderations of different revisions remain independent', function () {
@@ -157,15 +168,13 @@ test('moderations of different revisions remain independent', function () {
     app(CreateModerationRecord::class)->execute(
         $revisionOne,
         $moderator,
-        'rejected',
-        now()
+        'rejected'
     );
 
     app(CreateModerationRecord::class)->execute(
         $revisionTwo,
         $moderator,
-        'approved',
-        now()->addHour()
+        'approved'
     );
 
     expect($revisionOne->moderations()->count())->toBe(1)
@@ -182,7 +191,6 @@ test('it stores reason and observation when provided', function () {
         $revision,
         $moderator,
         'rejected',
-        now(),
         'Motivo de rechazo.',
         'Observación adicional.'
     );
