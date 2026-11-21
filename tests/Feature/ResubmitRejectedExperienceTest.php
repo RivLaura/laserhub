@@ -94,7 +94,7 @@ test('owner can prepare corrected revision for resubmission', function () {
 
     expect($result->id)->toBe($correctionRevision->id)
         ->and($experience->fresh()->status)
-        ->toBe(Experience::STATUS_REJECTED)
+        ->toBe(Experience::STATUS_PENDING)
         ->and($rejectedRevision->moderations()->count())->toBe(1)
         ->and($correctionRevision->moderations()->count())->toBe(0);
 });
@@ -124,6 +124,9 @@ test('another user cannot resubmit corrected revision', function () {
             $correctionRevision
         )
     )->toThrow(AuthorizationException::class);
+
+    expect($experience->fresh()->status)
+        ->toBe(Experience::STATUS_REJECTED);
 });
 
 test('non rejected experience cannot use rejected resubmission flow', function () {
@@ -153,6 +156,9 @@ test('non rejected experience cannot use rejected resubmission flow', function (
             $correctionRevision
         )
     )->toThrow(ValidationException::class);
+
+    expect($experience->fresh()->status)
+        ->toBe(Experience::STATUS_PENDING);
 });
 
 test('historical revision cannot be resubmitted', function () {
@@ -179,7 +185,9 @@ test('historical revision cannot be resubmitted', function () {
         )
     )->toThrow(ValidationException::class);
 
-    expect($experience->revisions()->count())->toBe(2);
+    expect($experience->revisions()->count())->toBe(2)
+        ->and($experience->fresh()->status)
+        ->toBe(Experience::STATUS_REJECTED);
 });
 
 test('already moderated revision cannot be resubmitted directly', function () {
@@ -215,6 +223,9 @@ test('already moderated revision cannot be resubmitted directly', function () {
             $correctionRevision
         )
     )->toThrow(ValidationException::class);
+
+    expect($experience->fresh()->status)
+        ->toBe(Experience::STATUS_REJECTED);
 });
 
 test('revision without photo cannot be resubmitted', function () {
@@ -264,5 +275,26 @@ test('resubmission preserves previous moderation history', function () {
     expect($rejectedRevision->moderations()->count())->toBe(1)
         ->and($moderation->decision)->toBe(Experience::STATUS_REJECTED)
         ->and($moderation->reason)->toBe('Debe corregir la configuración.')
-        ->and($correctionRevision->moderations()->count())->toBe(0);
+        ->and($correctionRevision->moderations()->count())->toBe(0)
+        ->and($experience->fresh()->status)
+        ->toBe(Experience::STATUS_PENDING);
+});
+
+test('failed resubmission keeps experience rejected', function () {
+    [
+        $user,
+        $experience,
+        $rejectedRevision,
+        $correctionRevision,
+    ] = createRejectedCorrectionForResubmitTest();
+
+    expect(
+        fn () => app(ResubmitRejectedExperience::class)->execute(
+            $user,
+            $correctionRevision
+        )
+    )->toThrow(ValidationException::class);
+
+    expect($experience->fresh()->status)
+        ->toBe(Experience::STATUS_REJECTED);
 });

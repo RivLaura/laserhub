@@ -55,6 +55,10 @@ class ResubmitRejectedExperience
             ]);
         }
 
+        $experience->update([
+            'status' => Experience::STATUS_PENDING,
+        ]);
+
         return $revision;
     }
 }
