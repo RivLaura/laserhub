@@ -6,10 +6,15 @@ use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ApproveExperienceRevision
 {
+    public function __construct(
+        private CreateModerationRecord $createModerationRecord
+    ) {}
+
     /**
      * @throws AuthorizationException
      * @throws ValidationException
@@ -43,8 +48,17 @@ class ApproveExperienceRevision
             ]);
         }
 
-        $experience->update([
-            'status' => Experience::STATUS_APPROVED,
-        ]);
+        DB::transaction(function () use ($experience, $revision, $moderator): void {
+            $experience->update([
+                'status' => Experience::STATUS_APPROVED,
+            ]);
+
+            $this->createModerationRecord->execute(
+                $revision,
+                $moderator,
+                Experience::STATUS_APPROVED,
+                now()
+            );
+        });
     }
 }
