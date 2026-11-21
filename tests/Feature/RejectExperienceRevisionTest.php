@@ -6,10 +6,16 @@ use App\Models\ExperienceRevision;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->seed(RolePermissionSeeder::class);
+});
 
 function createPendingRevisionForRejectionTest(): ExperienceRevision
 {
@@ -41,10 +47,20 @@ function createPendingRevisionForRejectionTest(): ExperienceRevision
     ]);
 }
 
-test('it rejects the current pending revision when a reason is provided', function () {
+function createAdministratorForRejectionTest(): User
+{
+    $moderator = User::factory()->create();
+    $moderator->assignRole('administrador');
+
+    return $moderator;
+}
+
+test('administrator can reject the current pending revision when a reason is provided', function () {
     $revision = createPendingRevisionForRejectionTest();
+    $moderator = createAdministratorForRejectionTest();
 
     app(RejectExperienceRevision::class)->execute(
+        $moderator,
         $revision,
         'La información técnica necesita correcciones.'
     );
@@ -53,8 +69,27 @@ test('it rejects the current pending revision when a reason is provided', functi
         ->toBe(Experience::STATUS_REJECTED);
 });
 
+test('user without moderation permission cannot reject an experience', function () {
+    $revision = createPendingRevisionForRejectionTest();
+
+    $user = User::factory()->create();
+    $user->assignRole('usuario');
+
+    expect(
+        fn () => app(RejectExperienceRevision::class)->execute(
+            $user,
+            $revision,
+            'Intento de rechazo'
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($revision->experience->fresh()->status)
+        ->toBe(Experience::STATUS_PENDING);
+});
+
 test('it cannot reject an experience that is not pending', function () {
     $revision = createPendingRevisionForRejectionTest();
+    $moderator = createAdministratorForRejectionTest();
 
     $revision->experience->update([
         'status' => Experience::STATUS_APPROVED,
@@ -62,6 +97,7 @@ test('it cannot reject an experience that is not pending', function () {
 
     expect(
         fn () => app(RejectExperienceRevision::class)->execute(
+            $moderator,
             $revision,
             'Motivo válido'
         )
@@ -70,6 +106,7 @@ test('it cannot reject an experience that is not pending', function () {
 
 test('it cannot reject an old revision', function () {
     $revision = createPendingRevisionForRejectionTest();
+    $moderator = createAdministratorForRejectionTest();
 
     $revision->experience->revisions()->create([
         'version_number' => 2,
@@ -82,6 +119,7 @@ test('it cannot reject an old revision', function () {
 
     expect(
         fn () => app(RejectExperienceRevision::class)->execute(
+            $moderator,
             $revision,
             'Motivo válido'
         )
@@ -90,9 +128,11 @@ test('it cannot reject an old revision', function () {
 
 test('it requires a rejection reason', function () {
     $revision = createPendingRevisionForRejectionTest();
+    $moderator = createAdministratorForRejectionTest();
 
     expect(
         fn () => app(RejectExperienceRevision::class)->execute(
+            $moderator,
             $revision,
             '   '
         )
@@ -104,8 +144,10 @@ test('it requires a rejection reason', function () {
 
 test('rejecting does not modify revision history', function () {
     $revision = createPendingRevisionForRejectionTest();
+    $moderator = createAdministratorForRejectionTest();
 
     app(RejectExperienceRevision::class)->execute(
+        $moderator,
         $revision,
         'Información incompleta.'
     );

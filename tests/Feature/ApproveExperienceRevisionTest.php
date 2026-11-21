@@ -6,10 +6,16 @@ use App\Models\ExperienceRevision;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->seed(RolePermissionSeeder::class);
+});
 
 function createPendingRevisionForApprovalTest(): ExperienceRevision
 {
@@ -41,29 +47,63 @@ function createPendingRevisionForApprovalTest(): ExperienceRevision
     ]);
 }
 
-test('it approves the current pending revision', function () {
-    $revision = createPendingRevisionForApprovalTest();
+function createAdministratorForApprovalTest(): User
+{
+    $moderator = User::factory()->create();
+    $moderator->assignRole('administrador');
 
-    app(ApproveExperienceRevision::class)->execute($revision);
+    return $moderator;
+}
+
+test('administrator can approve the current pending revision', function () {
+    $revision = createPendingRevisionForApprovalTest();
+    $moderator = createAdministratorForApprovalTest();
+
+    app(ApproveExperienceRevision::class)->execute(
+        $moderator,
+        $revision
+    );
 
     expect($revision->experience->fresh()->status)
         ->toBe(Experience::STATUS_APPROVED);
 });
 
+test('user without moderation permission cannot approve an experience', function () {
+    $revision = createPendingRevisionForApprovalTest();
+
+    $user = User::factory()->create();
+    $user->assignRole('usuario');
+
+    expect(
+        fn () => app(ApproveExperienceRevision::class)->execute(
+            $user,
+            $revision
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($revision->experience->fresh()->status)
+        ->toBe(Experience::STATUS_PENDING);
+});
+
 test('it cannot approve an experience that is not pending', function () {
     $revision = createPendingRevisionForApprovalTest();
+    $moderator = createAdministratorForApprovalTest();
 
     $revision->experience->update([
         'status' => Experience::STATUS_REJECTED,
     ]);
 
     expect(
-        fn () => app(ApproveExperienceRevision::class)->execute($revision)
+        fn () => app(ApproveExperienceRevision::class)->execute(
+            $moderator,
+            $revision
+        )
     )->toThrow(ValidationException::class);
 });
 
 test('it cannot approve an old revision', function () {
     $revision = createPendingRevisionForApprovalTest();
+    $moderator = createAdministratorForApprovalTest();
 
     $revision->experience->revisions()->create([
         'version_number' => 2,
@@ -75,14 +115,21 @@ test('it cannot approve an old revision', function () {
     ]);
 
     expect(
-        fn () => app(ApproveExperienceRevision::class)->execute($revision)
+        fn () => app(ApproveExperienceRevision::class)->execute(
+            $moderator,
+            $revision
+        )
     )->toThrow(ValidationException::class);
 });
 
 test('approving does not modify revision history', function () {
     $revision = createPendingRevisionForApprovalTest();
+    $moderator = createAdministratorForApprovalTest();
 
-    app(ApproveExperienceRevision::class)->execute($revision);
+    app(ApproveExperienceRevision::class)->execute(
+        $moderator,
+        $revision
+    );
 
     expect($revision->experience->revisions()->count())->toBe(1)
         ->and($revision->fresh()->version_number)->toBe(1)

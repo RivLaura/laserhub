@@ -4,15 +4,26 @@ namespace App\Actions\Moderations;
 
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 
 class ApproveExperienceRevision
 {
     /**
+     * @throws AuthorizationException
      * @throws ValidationException
      */
-    public function execute(ExperienceRevision $revision): void
-    {
+    public function execute(
+        User $moderator,
+        ExperienceRevision $revision
+    ): void {
+        if (! $moderator->can('experiences.moderate')) {
+            throw new AuthorizationException(
+                'No está autorizado para moderar experiencias.'
+            );
+        }
+
         $experience = $revision->experience;
 
         if ($experience->status !== Experience::STATUS_PENDING) {
