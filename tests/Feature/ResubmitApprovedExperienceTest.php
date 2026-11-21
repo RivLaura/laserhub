@@ -1,0 +1,260 @@
+<?php
+
+use App\Actions\Experiences\ResubmitApprovedExperience;
+use App\Models\Experience;
+use App\Models\ExperienceRevision;
+use App\Models\Material;
+use App\Models\User;
+use App\Models\WorkType;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+
+uses(RefreshDatabase::class);
+
+function createApprovedRevisionForResubmitTest(): array
+{
+    $user = User::factory()->create();
+
+    $material = Material::create([
+        'name' => 'MDF',
+        'active' => true,
+    ]);
+
+    $workType = WorkType::create([
+        'name' => 'Grabado',
+        'active' => true,
+    ]);
+
+    $experience = Experience::create([
+        'user_id' => $user->id,
+        'status' => Experience::STATUS_APPROVED,
+    ]);
+
+    $revision = ExperienceRevision::create([
+        'experience_id' => $experience->id,
+        'version_number' => 1,
+        'material_id' => $material->id,
+        'material_color' => 'Natural',
+        'material_variant' => 'Premium',
+        'material_thickness' => 3,
+        'material_thickness_unit' => 'mm',
+        'work_type_id' => $workType->id,
+        'title' => 'Experiencia original',
+        'description' => 'Descripción original',
+        'result' => 'Resultado original',
+        'observations' => 'Observación original',
+        'design_characteristics' => 'Diseño original',
+    ]);
+
+    return [$user, $experience, $revision];
+}
+
+test('technical change creates a new revision and sets experience to pending', function () {
+    [$user, $experience, $revision] = createApprovedRevisionForResubmitTest();
+
+    $newRevision = app(ResubmitApprovedExperience::class)->execute(
+        $user,
+        $revision,
+        [
+            'material_color' => 'Negro',
+        ]
+    );
+
+    $experience->refresh();
+    $revision->refresh();
+
+    expect($newRevision->id)->not->toBe($revision->id)
+        ->and($newRevision->version_number)->toBe(2)
+        ->and($newRevision->material_color)->toBe('Negro')
+        ->and($experience->status)->toBe(Experience::STATUS_PENDING)
+        ->and($revision->material_color)->toBe('Natural');
+});
+
+test('descriptive change creates a new revision', function () {
+    [$user, $experience, $revision] = createApprovedRevisionForResubmitTest();
+
+    $newRevision = app(ResubmitApprovedExperience::class)->execute(
+        $user,
+        $revision,
+        [
+            'title' => 'Título actualizado',
+        ]
+    );
+
+    $experience->refresh();
+
+    expect($newRevision->version_number)->toBe(2)
+        ->and($newRevision->title)->toBe('Título actualizado')
+        ->and($newRevision->description)->toBe('Descripción original')
+        ->and($experience->status)->toBe(Experience::STATUS_PENDING);
+});
+
+test('original revision remains unchanged', function () {
+    [$user, $experience, $revision] = createApprovedRevisionForResubmitTest();
+
+    app(ResubmitApprovedExperience::class)->execute(
+        $user,
+        $revision,
+        [
+            'description' => 'Descripción modificada',
+            'material_color' => 'Negro',
+        ]
+    );
+
+    $revision->refresh();
+
+    expect($revision->version_number)->toBe(1)
+        ->and($revision->description)->toBe('Descripción original')
+        ->and($revision->material_color)->toBe('Natural');
+});
+
+test('no relevant changes do not create a new revision', function () {
+    [$user, $experience, $revision] = createApprovedRevisionForResubmitTest();
+
+    $result = app(ResubmitApprovedExperience::class)->execute(
+        $user,
+        $revision,
+        [
+            'material_color' => 'Natural',
+            'title' => 'Experiencia original',
+        ]
+    );
+
+    $experience->refresh();
+
+    expect($result->id)->toBe($revision->id)
+        ->and($experience->revisions()->count())->toBe(1)
+        ->and($experience->status)->toBe(Experience::STATUS_APPROVED);
+});
+
+test('another user cannot resubmit the experience', function () {
+    [$owner, $experience, $revision] = createApprovedRevisionForResubmitTest();
+
+    $otherUser = User::factory()->create();
+
+    expect(
+        fn () => app(ResubmitApprovedExperience::class)->execute(
+            $otherUser,
+            $revision,
+            [
+                'title' => 'Intento no autorizado',
+            ]
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($experience->revisions()->count())->toBe(1);
+});
+
+test('non approved experience cannot use this flow', function () {
+    [$user, $experience, $revision] = createApprovedRevisionForResubmitTest();
+
+    $experience->update([
+        'status' => Experience::STATUS_PENDING,
+    ]);
+
+    expect(
+        fn () => app(ResubmitApprovedExperience::class)->execute(
+            $user,
+            $revision,
+            [
+                'title' => 'Nuevo título',
+            ]
+        )
+    )->toThrow(ValidationException::class);
+});
+
+test('technical parameters are copied to the new revision', function () {
+    [$user, $experience, $revision] = createApprovedRevisionForResubmitTest();
+
+    $revision->technicalParameters()->create([
+        'name' => 'Potencia',
+        'value' => '80',
+        'unit' => '%',
+        'value_type' => 'number',
+        'observation' => 'Parámetro original',
+        'display_order' => 1,
+    ]);
+
+    $newRevision = app(ResubmitApprovedExperience::class)->execute(
+        $user,
+        $revision,
+        [
+            'material_color' => 'Negro',
+        ]
+    );
+
+    expect($revision->technicalParameters()->count())->toBe(1)
+        ->and($newRevision->technicalParameters()->count())->toBe(1);
+
+    $copiedParameter = $newRevision->technicalParameters()->first();
+
+    expect($copiedParameter->name)->toBe('Potencia')
+        ->and($copiedParameter->value)->toBe('80')
+        ->and($copiedParameter->unit)->toBe('%')
+        ->and($copiedParameter->observation)->toBe('Parámetro original');
+});
+
+test('hatch configurations and parameters are copied to the new revision', function () {
+    [$user, $experience, $revision] = createApprovedRevisionForResubmitTest();
+
+    $configuration = $revision->hatchConfigurations()->create([
+        'name' => 'Hatch principal',
+        'observation' => 'Configuración original',
+        'display_order' => 1,
+    ]);
+
+    $configuration->hatchParameters()->create([
+        'name' => 'Distancia',
+        'value' => '0.05',
+        'unit' => 'mm',
+        'value_type' => 'number',
+        'display_order' => 1,
+    ]);
+
+    $newRevision = app(ResubmitApprovedExperience::class)->execute(
+        $user,
+        $revision,
+        [
+            'material_color' => 'Negro',
+        ]
+    );
+
+    expect($revision->hatchConfigurations()->count())->toBe(1)
+        ->and($newRevision->hatchConfigurations()->count())->toBe(1);
+
+    $copiedConfiguration = $newRevision
+        ->hatchConfigurations()
+        ->with('hatchParameters')
+        ->first();
+
+    expect($copiedConfiguration->name)->toBe('Hatch principal')
+        ->and($copiedConfiguration->observation)->toBe('Configuración original')
+        ->and($copiedConfiguration->hatchParameters)->toHaveCount(1)
+        ->and($copiedConfiguration->hatchParameters->first()->name)->toBe('Distancia')
+        ->and($copiedConfiguration->hatchParameters->first()->value)->toBe('0.05');
+});
+
+test('photos remain associated only with the original revision', function () {
+    [$user, $experience, $revision] = createApprovedRevisionForResubmitTest();
+
+    $revision->photos()->create([
+        'path' => 'experiences/test/photo.jpg',
+        'file_name' => 'photo.jpg',
+        'mime_type' => 'image/jpeg',
+        'file_size' => 1024,
+        'alt_text' => 'Foto original',
+        'display_order' => 1,
+    ]);
+
+    $newRevision = app(ResubmitApprovedExperience::class)->execute(
+        $user,
+        $revision,
+        [
+            'material_color' => 'Negro',
+        ]
+    );
+
+    expect($revision->photos()->count())->toBe(1)
+        ->and($newRevision->photos()->count())->toBe(0);
+});
