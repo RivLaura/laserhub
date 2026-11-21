@@ -1,10 +1,13 @@
 <?php
 
 use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
 use Laravel\Fortify\Features;
 
 beforeEach(function () {
     $this->skipUnlessFortifyHas(Features::registration());
+
+    $this->seed(RolePermissionSeeder::class);
 });
 
 test('registration screen can be rendered', function () {
@@ -26,6 +29,14 @@ test('new users can register', function () {
         ->assertRedirect(route('dashboard', absolute: false));
 
     $this->assertAuthenticated();
+
+    $user = User::where('email', 'test@example.com')->firstOrFail();
+
+    expect($user->hasRole('usuario'))->toBeTrue()
+        ->and($user->hasRole('administrador'))->toBeFalse()
+        ->and($user->hasVerifiedEmail())->toBeFalse()
+        ->and($user->can('admin.access'))->toBeFalse()
+        ->and($user->can('experiences.moderate'))->toBeFalse();
 });
 
 test('users cannot register with a duplicated email', function () {
@@ -74,4 +85,43 @@ test('users cannot register with invalid data', function () {
     ]);
 
     $this->assertGuest();
+});
+
+test('users cannot assign themselves administrative roles during registration', function () {
+    $response = $this->post(route('register.store'), [
+        'name' => 'John',
+        'last_name' => 'Doe',
+        'email' => 'admin-attempt@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+        'role' => 'administrador',
+        'roles' => ['administrador'],
+        'permissions' => ['admin.access'],
+        'email_verified_at' => now()->toDateTimeString(),
+    ]);
+
+    $response->assertSessionHasNoErrors();
+
+    $user = User::where('email', 'admin-attempt@example.com')
+        ->firstOrFail();
+
+    expect($user->hasRole('usuario'))->toBeTrue()
+        ->and($user->hasRole('administrador'))->toBeFalse()
+        ->and($user->can('admin.access'))->toBeFalse()
+        ->and($user->hasVerifiedEmail())->toBeFalse();
+});
+
+test('newly registered users cannot access verified routes', function () {
+    $this->post(route('register.store'), [
+        'name' => 'John',
+        'last_name' => 'Doe',
+        'email' => 'unverified@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ])->assertSessionHasNoErrors();
+
+    $this->assertAuthenticated();
+
+    $this->get(route('dashboard'))
+        ->assertRedirect(route('verification.notice'));
 });
