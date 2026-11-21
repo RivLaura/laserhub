@@ -189,3 +189,39 @@ test('failed rejection does not create a moderation record', function () {
 
     expect($revision->moderations()->count())->toBe(0);
 });
+
+test('rejecting stores the rejection reason and observation', function () {
+    $revision = createPendingRevisionForRejectionTest();
+    $moderator = createAdministratorForRejectionTest();
+
+    app(RejectExperienceRevision::class)->execute(
+        $moderator,
+        $revision,
+        'Los parámetros técnicos necesitan corrección.',
+        'Revisar potencia y velocidad.'
+    );
+
+    $moderation = $revision->moderations()->first();
+
+    expect($moderation)->not->toBeNull()
+        ->and($moderation->reason)
+        ->toBe('Los parámetros técnicos necesitan corrección.')
+        ->and($moderation->observation)
+        ->toBe('Revisar potencia y velocidad.');
+});
+
+test('rejection observation can be omitted', function () {
+    $revision = createPendingRevisionForRejectionTest();
+    $moderator = createAdministratorForRejectionTest();
+
+    app(RejectExperienceRevision::class)->execute(
+        $moderator,
+        $revision,
+        'Información incompleta.'
+    );
+
+    $moderation = $revision->moderations()->first();
+
+    expect($moderation->reason)->toBe('Información incompleta.')
+        ->and($moderation->observation)->toBeNull();
+});

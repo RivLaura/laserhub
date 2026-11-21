@@ -170,3 +170,21 @@ test('failed approval does not create a moderation record', function () {
 
     expect($revision->moderations()->count())->toBe(0);
 });
+
+test('approving can store an observation without a rejection reason', function () {
+    $revision = createPendingRevisionForApprovalTest();
+    $moderator = createAdministratorForApprovalTest();
+
+    app(ApproveExperienceRevision::class)->execute(
+        $moderator,
+        $revision,
+        'Experiencia correctamente documentada.'
+    );
+
+    $moderation = $revision->moderations()->first();
+
+    expect($moderation)->not->toBeNull()
+        ->and($moderation->reason)->toBeNull()
+        ->and($moderation->observation)
+        ->toBe('Experiencia correctamente documentada.');
+});

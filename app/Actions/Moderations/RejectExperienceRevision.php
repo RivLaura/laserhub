@@ -22,7 +22,8 @@ class RejectExperienceRevision
     public function execute(
         User $moderator,
         ExperienceRevision $revision,
-        string $reason
+        string $reason,
+        ?string $observation = null
     ): void {
         if (! $moderator->can('experiences.moderate')) {
             throw new AuthorizationException(
@@ -55,7 +56,13 @@ class RejectExperienceRevision
             ]);
         }
 
-        DB::transaction(function () use ($experience, $revision, $moderator): void {
+        DB::transaction(function () use (
+            $experience,
+            $revision,
+            $moderator,
+            $reason,
+            $observation
+        ): void {
             $experience->update([
                 'status' => Experience::STATUS_REJECTED,
             ]);
@@ -64,7 +71,9 @@ class RejectExperienceRevision
                 $revision,
                 $moderator,
                 Experience::STATUS_REJECTED,
-                now()
+                now(),
+                trim($reason),
+                $observation !== null ? trim($observation) : null
             );
         });
     }

@@ -21,7 +21,8 @@ class ApproveExperienceRevision
      */
     public function execute(
         User $moderator,
-        ExperienceRevision $revision
+        ExperienceRevision $revision,
+        ?string $observation = null
     ): void {
         if (! $moderator->can('experiences.moderate')) {
             throw new AuthorizationException(
@@ -48,7 +49,12 @@ class ApproveExperienceRevision
             ]);
         }
 
-        DB::transaction(function () use ($experience, $revision, $moderator): void {
+        DB::transaction(function () use (
+            $experience,
+            $revision,
+            $moderator,
+            $observation
+        ): void {
             $experience->update([
                 'status' => Experience::STATUS_APPROVED,
             ]);
@@ -57,7 +63,9 @@ class ApproveExperienceRevision
                 $revision,
                 $moderator,
                 Experience::STATUS_APPROVED,
-                now()
+                now(),
+                null,
+                $observation !== null ? trim($observation) : null
             );
         });
     }

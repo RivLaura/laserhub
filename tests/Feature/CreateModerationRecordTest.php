@@ -173,3 +173,20 @@ test('moderations of different revisions remain independent', function () {
         ->and($revisionOne->moderations()->first()->decision)->toBe('rejected')
         ->and($revisionTwo->moderations()->first()->decision)->toBe('approved');
 });
+
+test('it stores reason and observation when provided', function () {
+    $revision = createRevisionForModerationRecordTest();
+    $moderator = User::factory()->create();
+
+    $moderation = app(CreateModerationRecord::class)->execute(
+        $revision,
+        $moderator,
+        'rejected',
+        now(),
+        'Motivo de rechazo.',
+        'Observación adicional.'
+    );
+
+    expect($moderation->reason)->toBe('Motivo de rechazo.')
+        ->and($moderation->observation)->toBe('Observación adicional.');
+});
