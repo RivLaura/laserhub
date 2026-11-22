@@ -4,6 +4,8 @@ namespace App\Actions\Experiences;
 
 use App\Models\ExperienceRevision;
 use App\Models\Machine;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
@@ -24,8 +26,13 @@ class UpdateTechnicalInformation
      *     design_characteristics?: string|null
      * } $data
      */
-    public function execute(ExperienceRevision $revision, array $data): ExperienceRevision
-    {
+    public function execute(
+        User $user,
+        ExperienceRevision $revision,
+        array $data
+    ): ExperienceRevision {
+        Gate::forUser($user)->authorize('update', $revision);
+
         $validated = Validator::make($data, [
             'material_id' => ['required', 'integer', 'exists:materials,id'],
             'material_color' => ['nullable', 'string', 'max:255'],

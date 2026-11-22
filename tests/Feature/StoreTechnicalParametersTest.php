@@ -6,12 +6,19 @@ use App\Models\ExperienceRevision;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
+beforeEach(function () {
+    $this->seed(RolePermissionSeeder::class);
+});
+
 test('it stores variable technical parameters for a revision', function () {
     $user = User::factory()->create();
+    $user->assignRole('usuario');
 
     $material = Material::create([
         'name' => 'Acrílico',
@@ -38,7 +45,7 @@ test('it stores variable technical parameters for a revision', function () {
         'result' => 'Resultado inicial',
     ]);
 
-    $parameters = app(StoreTechnicalParameters::class)->execute($revision, [
+    $parameters = app(StoreTechnicalParameters::class)->execute($user, $revision, [
         [
             'name' => 'Potencia',
             'value' => 60,
@@ -92,6 +99,7 @@ test('it stores variable technical parameters for a revision', function () {
 
 test('it replaces the parameter set of the same revision', function () {
     $user = User::factory()->create();
+    $user->assignRole('usuario');
 
     $material = Material::create([
         'name' => 'MDF',
@@ -118,7 +126,7 @@ test('it replaces the parameter set of the same revision', function () {
         'result' => 'Resultado inicial',
     ]);
 
-    app(StoreTechnicalParameters::class)->execute($revision, [
+    app(StoreTechnicalParameters::class)->execute($user, $revision, [
         [
             'name' => 'Potencia',
             'value' => 50,
@@ -133,7 +141,7 @@ test('it replaces the parameter set of the same revision', function () {
         ],
     ]);
 
-    app(StoreTechnicalParameters::class)->execute($revision, [
+    app(StoreTechnicalParameters::class)->execute($user, $revision, [
         [
             'name' => 'Frecuencia',
             'value' => 20,
@@ -164,6 +172,7 @@ test('it replaces the parameter set of the same revision', function () {
 
 test('parameters remain independent between revisions', function () {
     $user = User::factory()->create();
+    $user->assignRole('usuario');
 
     $material = Material::create([
         'name' => 'Madera',
@@ -180,6 +189,7 @@ test('parameters remain independent between revisions', function () {
         'status' => Experience::STATUS_PENDING,
     ]);
 
+    // PASO 1: Crear la primera revisión.
     $firstRevision = ExperienceRevision::create([
         'experience_id' => $experience->id,
         'version_number' => 1,
@@ -190,6 +200,17 @@ test('parameters remain independent between revisions', function () {
         'result' => 'Resultado inicial',
     ]);
 
+    // PASO 2: Guardar los parámetros de la versión 1.
+    app(StoreTechnicalParameters::class)->execute($user, $firstRevision, [
+        [
+            'name' => 'Potencia',
+            'value' => 40,
+            'unit' => '%',
+            'value_type' => 'number',
+        ],
+    ]);
+
+    // PASO 3: Crear la segunda revisión.
     $secondRevision = ExperienceRevision::create([
         'experience_id' => $experience->id,
         'version_number' => 2,
@@ -200,16 +221,8 @@ test('parameters remain independent between revisions', function () {
         'result' => 'Resultado inicial',
     ]);
 
-    app(StoreTechnicalParameters::class)->execute($firstRevision, [
-        [
-            'name' => 'Potencia',
-            'value' => 40,
-            'unit' => '%',
-            'value_type' => 'number',
-        ],
-    ]);
-
-    app(StoreTechnicalParameters::class)->execute($secondRevision, [
+    // PASO 4: Guardar los parámetros de la versión 2.
+    app(StoreTechnicalParameters::class)->execute($user, $secondRevision, [
         [
             'name' => 'Potencia',
             'value' => 70,
@@ -224,8 +237,152 @@ test('parameters remain independent between revisions', function () {
         ],
     ]);
 
+    // PASO 5: Comprobar que los datos sean independientes.
     expect($firstRevision->technicalParameters()->count())->toBe(1)
         ->and($secondRevision->technicalParameters()->count())->toBe(2)
         ->and($firstRevision->technicalParameters()->first()->value)->toBe('40')
         ->and($secondRevision->technicalParameters()->where('name', 'Potencia')->first()->value)->toBe('70');
+});
+
+function createRevisionForParametersAuthorizationTest(
+    User $owner
+): ExperienceRevision {
+    $material = Material::create([
+        'name' => 'Material para autorización',
+        'active' => true,
+    ]);
+
+    $workType = WorkType::create([
+        'name' => 'Grabado para autorización',
+        'active' => true,
+    ]);
+
+    $experience = Experience::create([
+        'user_id' => $owner->id,
+        'status' => Experience::STATUS_PENDING,
+    ]);
+
+    return $experience->revisions()->create([
+        'version_number' => 1,
+        'material_id' => $material->id,
+        'work_type_id' => $workType->id,
+        'title' => 'Experiencia de parámetros',
+        'description' => 'Descripción inicial',
+        'result' => 'Resultado inicial',
+    ]);
+}
+
+test('another user cannot replace technical parameters', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+
+    $otherUser = User::factory()->create();
+    $otherUser->assignRole('usuario');
+
+    $revision = createRevisionForParametersAuthorizationTest($owner);
+
+    app(StoreTechnicalParameters::class)->execute(
+        $owner,
+        $revision,
+        [
+            [
+                'name' => 'Potencia',
+                'value' => 60,
+                'unit' => '%',
+                'value_type' => 'number',
+            ],
+        ]
+    );
+
+    expect(
+        fn () => app(StoreTechnicalParameters::class)->execute(
+            $otherUser,
+            $revision,
+            []
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($revision->technicalParameters()->count())->toBe(1)
+        ->and($revision->technicalParameters()->first()->value)
+        ->toBe('60');
+});
+
+test('historical revision parameters cannot be replaced', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+
+    $historical = createRevisionForParametersAuthorizationTest($owner);
+
+    app(StoreTechnicalParameters::class)->execute(
+        $owner,
+        $historical,
+        [
+            [
+                'name' => 'Potencia',
+                'value' => 40,
+                'value_type' => 'number',
+            ],
+        ]
+    );
+
+    $current = $historical->replicate();
+    $current->version_number = 2;
+    $current->save();
+
+    expect(
+        fn () => app(StoreTechnicalParameters::class)->execute(
+            $owner,
+            $historical,
+            []
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($historical->technicalParameters()->count())->toBe(1)
+        ->and($historical->technicalParameters()->first()->value)
+        ->toBe('40');
+});
+
+test('moderated revision parameters cannot be modified', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+
+    $moderator = User::factory()->create();
+    $moderator->assignRole('administrador');
+
+    $revision = createRevisionForParametersAuthorizationTest($owner);
+
+    app(StoreTechnicalParameters::class)->execute(
+        $owner,
+        $revision,
+        [
+            [
+                'name' => 'Velocidad',
+                'value' => 200,
+                'value_type' => 'number',
+            ],
+        ]
+    );
+
+    $revision->experience->update([
+        'status' => Experience::STATUS_REJECTED,
+    ]);
+
+    $revision->moderations()->create([
+        'moderator_id' => $moderator->id,
+        'decision' => Experience::STATUS_REJECTED,
+        'reason' => 'Requiere correcciones.',
+        'reviewed_at' => now(),
+    ]);
+
+    expect(
+        fn () => app(StoreTechnicalParameters::class)->execute(
+            $owner,
+            $revision,
+            []
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($revision->technicalParameters()->count())->toBe(1)
+        ->and($revision->technicalParameters()->first()->value)
+        ->toBe('200');
 });

@@ -7,15 +7,21 @@ use App\Models\Material;
 use App\Models\Moderation;
 use App\Models\User;
 use App\Models\WorkType;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
+beforeEach(function () {
+    $this->seed(RolePermissionSeeder::class);
+});
+
 function createRejectedCorrectionForResubmitTest(): array
 {
     $user = User::factory()->create();
+    $user->assignRole('usuario');
 
     $material = Material::create([
         'name' => 'MDF',
@@ -108,6 +114,7 @@ test('another user cannot resubmit corrected revision', function () {
     ] = createRejectedCorrectionForResubmitTest();
 
     $otherUser = User::factory()->create();
+    $otherUser->assignRole('usuario');
 
     $correctionRevision->photos()->create([
         'path' => 'experiences/test/correction.jpg',
@@ -297,4 +304,72 @@ test('failed resubmission keeps experience rejected', function () {
 
     expect($experience->fresh()->status)
         ->toBe(Experience::STATUS_REJECTED);
+});
+
+test('unverified owner cannot resubmit a rejected experience', function () {
+    [
+        $owner,
+        $experience,
+        $rejectedRevision,
+        $correctionRevision,
+    ] = createRejectedCorrectionForResubmitTest();
+
+    $owner->email_verified_at = null;
+    $owner->save();
+
+    expect(
+        fn () => app(ResubmitRejectedExperience::class)->execute(
+            $owner,
+            $correctionRevision
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($experience->fresh()->status)
+        ->toBe(Experience::STATUS_REJECTED)
+        ->and($experience->revisions()->count())->toBe(2);
+});
+
+test('administrator cannot resubmit another authors rejected experience', function () {
+    [
+        $owner,
+        $experience,
+        $rejectedRevision,
+        $correctionRevision,
+    ] = createRejectedCorrectionForResubmitTest();
+
+    $administrator = User::factory()->create();
+    $administrator->assignRole('administrador');
+
+    expect(
+        fn () => app(ResubmitRejectedExperience::class)->execute(
+            $administrator,
+            $correctionRevision
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($experience->fresh()->status)
+        ->toBe(Experience::STATUS_REJECTED)
+        ->and($experience->revisions()->count())->toBe(2);
+});
+
+test('owner without permissions cannot resubmit rejected experience', function () {
+    [
+        $owner,
+        $experience,
+        $rejectedRevision,
+        $correctionRevision,
+    ] = createRejectedCorrectionForResubmitTest();
+
+    $owner->removeRole('usuario');
+
+    expect(
+        fn () => app(ResubmitRejectedExperience::class)->execute(
+            $owner,
+            $correctionRevision
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($experience->fresh()->status)
+        ->toBe(Experience::STATUS_REJECTED)
+        ->and($experience->revisions()->count())->toBe(2);
 });

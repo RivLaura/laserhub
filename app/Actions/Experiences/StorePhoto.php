@@ -4,7 +4,9 @@ namespace App\Actions\Experiences;
 
 use App\Models\ExperienceRevision;
 use App\Models\Photo;
+use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
@@ -19,11 +21,14 @@ class StorePhoto
      * @throws Throwable
      */
     public function execute(
+        User $user,
         ExperienceRevision $revision,
         UploadedFile $file,
         ?string $altText = null,
         ?int $displayOrder = null
     ): Photo {
+        Gate::forUser($user)->authorize('update', $revision);
+
         $this->validatePhotoUpload->execute($file);
 
         $directory = sprintf(

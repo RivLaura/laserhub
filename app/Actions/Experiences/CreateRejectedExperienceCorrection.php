@@ -7,6 +7,7 @@ use App\Models\ExperienceRevision;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class CreateRejectedExperienceCorrection
@@ -21,11 +22,7 @@ class CreateRejectedExperienceCorrection
     ): ExperienceRevision {
         $experience = $revision->experience;
 
-        if ($experience->user_id !== $user->id) {
-            throw new AuthorizationException(
-                'No está autorizado para modificar esta experiencia.'
-            );
-        }
+        Gate::forUser($user)->authorize('manageOwn', $experience);
 
         if ($experience->status !== Experience::STATUS_REJECTED) {
             throw ValidationException::withMessages([

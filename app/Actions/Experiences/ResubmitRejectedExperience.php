@@ -6,6 +6,7 @@ use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class ResubmitRejectedExperience
@@ -20,11 +21,7 @@ class ResubmitRejectedExperience
     ): ExperienceRevision {
         $experience = $revision->experience;
 
-        if ($experience->user_id !== $user->id) {
-            throw new AuthorizationException(
-                'No está autorizado para reenviar esta experiencia.'
-            );
-        }
+        Gate::forUser($user)->authorize('manageOwn', $experience);
 
         if ($experience->status !== Experience::STATUS_REJECTED) {
             throw ValidationException::withMessages([

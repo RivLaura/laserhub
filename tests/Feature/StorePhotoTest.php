@@ -6,10 +6,16 @@ use App\Models\ExperienceRevision;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+
+beforeEach(function () {
+    $this->seed(RolePermissionSeeder::class);
+});
 
 function createRevisionForPhotoTest(
     User $user,
@@ -46,6 +52,8 @@ it('stores a photo and associates it with the revision', function () {
     $disk = Storage::disk('public');
 
     $user = User::factory()->create();
+    $user->assignRole('usuario');
+
     $revision = createRevisionForPhotoTest($user);
 
     $file = UploadedFile::fake()
@@ -53,6 +61,7 @@ it('stores a photo and associates it with the revision', function () {
         ->size(1024);
 
     $photo = app(StorePhoto::class)->execute(
+        $user,
         $revision,
         $file,
         'Resultado del grabado',
@@ -82,6 +91,7 @@ it('keeps photos independent between revisions', function () {
     $disk = Storage::disk('public');
 
     $user = User::factory()->create();
+    $user->assignRole('usuario');
 
     $material = Material::create([
         'name' => 'Aluminio',
@@ -96,6 +106,7 @@ it('keeps photos independent between revisions', function () {
         'status' => Experience::STATUS_PENDING,
     ]);
 
+    // Crear la primera revisión.
     $revisionOne = ExperienceRevision::create([
         'experience_id' => $experience->id,
         'version_number' => 1,
@@ -106,6 +117,14 @@ it('keeps photos independent between revisions', function () {
         'result' => 'Resultado inicial',
     ]);
 
+    // Guardar la fotografía de la primera revisión.
+    $photoOne = app(StorePhoto::class)->execute(
+        $user,
+        $revisionOne,
+        UploadedFile::fake()->image('version-1.jpg')
+    );
+
+    // Crear la segunda revisión.
     $revisionTwo = ExperienceRevision::create([
         'experience_id' => $experience->id,
         'version_number' => 2,
@@ -116,16 +135,14 @@ it('keeps photos independent between revisions', function () {
         'result' => 'Resultado corregido',
     ]);
 
-    $photoOne = app(StorePhoto::class)->execute(
-        $revisionOne,
-        UploadedFile::fake()->image('version-1.jpg')
-    );
-
+    // Guardar la fotografía de la revisión vigente.
     $photoTwo = app(StorePhoto::class)->execute(
+        $user,
         $revisionTwo,
         UploadedFile::fake()->image('version-2.jpg')
     );
 
+    // Verificar que cada fotografía pertenezca a su versión.
     expect($revisionOne->photos()->count())->toBe(1)
         ->and($revisionTwo->photos()->count())->toBe(1)
         ->and($photoOne->experience_revision_id)->toBe($revisionOne->id)
@@ -143,6 +160,8 @@ it('rejects an invalid file before storing it', function () {
     $disk = Storage::disk('public');
 
     $user = User::factory()->create();
+    $user->assignRole('usuario');
+
     $revision = createRevisionForPhotoTest($user);
 
     $file = UploadedFile::fake()->create(
@@ -151,9 +170,96 @@ it('rejects an invalid file before storing it', function () {
         'application/pdf'
     );
 
-    expect(fn () => app(StorePhoto::class)->execute($revision, $file))
+    expect(fn () => app(StorePhoto::class)->execute($user, $revision, $file))
         ->toThrow(ValidationException::class);
 
     expect($revision->photos()->count())->toBe(0)
         ->and($disk->allFiles())->toBeEmpty();
+});
+
+it('prevents another user from uploading photos to an experience', function () {
+    Storage::fake('public');
+
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+
+    $otherUser = User::factory()->create();
+    $otherUser->assignRole('usuario');
+
+    $revision = createRevisionForPhotoTest($owner);
+
+    $file = UploadedFile::fake()->image('unauthorized.jpg');
+
+    expect(
+        fn () => app(StorePhoto::class)->execute(
+            $otherUser,
+            $revision,
+            $file
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($revision->photos()->count())->toBe(0)
+        ->and(Storage::disk('public')->allFiles())->toBeEmpty();
+});
+
+it('prevents uploading photos to historical revisions', function () {
+    Storage::fake('public');
+
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+
+    $historical = createRevisionForPhotoTest($owner);
+
+    $current = $historical->replicate();
+    $current->version_number = 2;
+    $current->save();
+
+    $file = UploadedFile::fake()->image('historical.jpg');
+
+    expect(
+        fn () => app(StorePhoto::class)->execute(
+            $owner,
+            $historical,
+            $file
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($historical->photos()->count())->toBe(0)
+        ->and(Storage::disk('public')->allFiles())->toBeEmpty();
+});
+
+it('prevents uploading photos to moderated revisions', function () {
+    Storage::fake('public');
+
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+
+    $moderator = User::factory()->create();
+    $moderator->assignRole('administrador');
+
+    $revision = createRevisionForPhotoTest($owner);
+
+    $revision->experience->update([
+        'status' => Experience::STATUS_REJECTED,
+    ]);
+
+    $revision->moderations()->create([
+        'moderator_id' => $moderator->id,
+        'decision' => Experience::STATUS_REJECTED,
+        'reason' => 'La fotografía debe corregirse.',
+        'reviewed_at' => now(),
+    ]);
+
+    $file = UploadedFile::fake()->image('moderated.jpg');
+
+    expect(
+        fn () => app(StorePhoto::class)->execute(
+            $owner,
+            $revision,
+            $file
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($revision->photos()->count())->toBe(0)
+        ->and(Storage::disk('public')->allFiles())->toBeEmpty();
 });
