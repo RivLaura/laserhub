@@ -36,7 +36,7 @@ function createPendingRevisionForRejectionTest(): ExperienceRevision
         'status' => Experience::STATUS_PENDING,
     ]);
 
-    return ExperienceRevision::create([
+    $revision = ExperienceRevision::create([
         'experience_id' => $experience->id,
         'version_number' => 1,
         'material_id' => $material->id,
@@ -45,6 +45,11 @@ function createPendingRevisionForRejectionTest(): ExperienceRevision
         'description' => 'Descripción de prueba',
         'result' => 'Resultado de prueba',
     ]);
+
+    $revision->submitted_at = now();
+    $revision->save();
+
+    return $revision;
 }
 
 function createAdministratorForRejectionTest(): User
@@ -265,4 +270,75 @@ test('moderation permission without administrator role cannot reject', function 
         ->toBe(Experience::STATUS_PENDING)
         ->and($revision->moderations()->count())
         ->toBe(0);
+});
+
+test('administrator cannot reject a revision that was not submitted', function () {
+    $revision = createPendingRevisionForRejectionTest();
+    $moderator = createAdministratorForRejectionTest();
+
+    $revision->submitted_at = null;
+    $revision->save();
+
+    expect(
+        fn () => app(RejectExperienceRevision::class)->execute(
+            $moderator,
+            $revision,
+            'Motivo de prueba'
+        )
+    )->toThrow(ValidationException::class);
+
+    expect($revision->experience->fresh()->status)
+        ->toBe(Experience::STATUS_PENDING)
+        ->and($revision->moderations()->count())
+        ->toBe(0);
+});
+
+test('administrator cannot reject the same revision twice', function () {
+    $revision = createPendingRevisionForRejectionTest();
+    $moderator = createAdministratorForRejectionTest();
+
+    app(RejectExperienceRevision::class)->execute(
+        $moderator,
+        $revision,
+        'Debe corregir los parámetros técnicos.'
+    );
+
+    expect(
+        fn () => app(RejectExperienceRevision::class)->execute(
+            $moderator,
+            $revision,
+            'Segundo intento de rechazo.'
+        )
+    )->toThrow(ValidationException::class);
+
+    expect($revision->experience->fresh()->status)
+        ->toBe(Experience::STATUS_REJECTED)
+        ->and($revision->moderations()->count())
+        ->toBe(1);
+});
+
+test('rejection cannot overwrite an existing moderation decision', function () {
+    $revision = createPendingRevisionForRejectionTest();
+    $moderator = createAdministratorForRejectionTest();
+
+    $revision->moderations()->create([
+        'moderator_id' => $moderator->id,
+        'decision' => Experience::STATUS_APPROVED,
+        'reviewed_at' => now(),
+    ]);
+
+    expect(
+        fn () => app(RejectExperienceRevision::class)->execute(
+            $moderator,
+            $revision,
+            'Intento de rechazo posterior.'
+        )
+    )->toThrow(ValidationException::class);
+
+    expect($revision->experience->fresh()->status)
+        ->toBe(Experience::STATUS_PENDING)
+        ->and($revision->moderations()->count())
+        ->toBe(1)
+        ->and($revision->moderations()->first()->decision)
+        ->toBe(Experience::STATUS_APPROVED);
 });

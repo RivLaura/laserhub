@@ -140,4 +140,11 @@ class ExperiencePolicy
             && $user->hasVerifiedEmail()
             && $user->can('experiences.update-own');
     }
+
+    public function viewModerationQueue(User $user): bool
+    {
+        return $user->hasVerifiedEmail()
+            && $user->hasRole('administrador')
+            && $user->can('experiences.moderate');
+    }
 }

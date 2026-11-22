@@ -2,6 +2,7 @@
 
 namespace App\Actions\Moderations;
 
+use App\Actions\Experiences\RevisionPhotoValidator;
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\User;
@@ -13,7 +14,8 @@ use Illuminate\Validation\ValidationException;
 class ApproveExperienceRevision
 {
     public function __construct(
-        private CreateModerationRecord $createModerationRecord
+        private CreateModerationRecord $createModerationRecord,
+        private readonly RevisionPhotoValidator $photoValidator
     ) {}
 
     /**
@@ -25,39 +27,62 @@ class ApproveExperienceRevision
         ExperienceRevision $revision,
         ?string $observation = null
     ): void {
-        $experience = $revision->experience;
-
-        Gate::forUser($moderator)->authorize('moderate', $experience);
-
-        if ($experience->status !== Experience::STATUS_PENDING) {
-            throw ValidationException::withMessages([
-                'experience' => 'Solo una experiencia pendiente puede ser aprobada.',
-            ]);
-        }
-
-        $latestRevisionId = $experience
-            ->revisions()
-            ->orderByDesc('version_number')
-            ->value('id');
-
-        if ($latestRevisionId !== $revision->id) {
-            throw ValidationException::withMessages([
-                'revision' => 'Solo la revisión vigente puede ser aprobada.',
-            ]);
-        }
-
         DB::transaction(function () use (
-            $experience,
-            $revision,
             $moderator,
+            $revision,
             $observation
         ): void {
-            $experience->update([
-                'status' => Experience::STATUS_APPROVED,
-            ]);
+            $experience = Experience::query()
+                ->whereKey($revision->experience_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            Gate::forUser($moderator)->authorize(
+                'moderate',
+                $experience
+            );
+
+            if ($experience->status !== Experience::STATUS_PENDING) {
+                throw ValidationException::withMessages([
+                    'experience' => 'Solo una experiencia pendiente puede ser aprobada.',
+                ]);
+            }
+
+            $latestRevisionId = $experience
+                ->revisions()
+                ->orderByDesc('version_number')
+                ->value('id');
+
+            if ((int) $latestRevisionId !== $revision->id) {
+                throw ValidationException::withMessages([
+                    'revision' => 'Solo la revisión vigente puede ser aprobada.',
+                ]);
+            }
+
+            $currentRevision = $experience->revisions()
+                ->whereKey($revision->id)
+                ->firstOrFail();
+
+            if ($currentRevision->submitted_at === null) {
+                throw ValidationException::withMessages([
+                    'revision' => 'La revisión debe enviarse a moderación antes de ser aprobada.',
+                ]);
+            }
+
+            if ($currentRevision->moderations()->exists()) {
+                throw ValidationException::withMessages([
+                    'revision' => 'Esta revisión ya tiene una decisión de moderación.',
+                ]);
+            }
+
+            if (! $this->photoValidator->hasValidPhoto($currentRevision)) {
+                throw ValidationException::withMessages([
+                    'photos' => 'La revisión debe tener al menos una fotografía válida y disponible para ser aprobada.',
+                ]);
+            }
 
             $this->createModerationRecord->execute(
-                $revision,
+                $currentRevision,
                 $moderator,
                 Experience::STATUS_APPROVED,
                 null,

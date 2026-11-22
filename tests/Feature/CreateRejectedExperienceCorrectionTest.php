@@ -296,3 +296,23 @@ test('administrator cannot correct another authors experience', function () {
 
     expect($experience->revisions()->count())->toBe(1);
 });
+
+test('same rejected revision cannot generate two corrections', function () {
+    [$owner, $experience, $revision] =
+        createRejectedRevisionForCorrectionTest();
+
+    $firstCorrection = app(CreateRejectedExperienceCorrection::class)
+        ->execute($owner, $revision);
+
+    expect($firstCorrection->version_number)->toBe(2)
+        ->and($firstCorrection->submitted_at)->toBeNull();
+
+    expect(
+        fn () => app(CreateRejectedExperienceCorrection::class)
+            ->execute($owner, $revision)
+    )->toThrow(ValidationException::class);
+
+    expect($experience->revisions()->count())->toBe(2)
+        ->and($revision->fresh()->version_number)->toBe(1)
+        ->and($firstCorrection->fresh()->version_number)->toBe(2);
+});

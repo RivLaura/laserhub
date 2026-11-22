@@ -10,12 +10,22 @@ use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
+
+    Storage::fake('public');
+
+    Storage::disk('public')->putFileAs(
+        'experiences/test',
+        UploadedFile::fake()->image('correction.jpg'),
+        'correction.jpg'
+    );
 });
 
 function createRejectedCorrectionForResubmitTest(): array
@@ -99,6 +109,7 @@ test('owner can prepare corrected revision for resubmission', function () {
     );
 
     expect($result->id)->toBe($correctionRevision->id)
+        ->and($result->submitted_at)->not->toBeNull()
         ->and($experience->fresh()->status)
         ->toBe(Experience::STATUS_PENDING)
         ->and($rejectedRevision->moderations()->count())->toBe(1)

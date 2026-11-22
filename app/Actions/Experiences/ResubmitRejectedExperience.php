@@ -5,16 +5,15 @@ namespace App\Actions\Experiences;
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\User;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class ResubmitRejectedExperience
 {
-    /**
-     * @throws AuthorizationException
-     * @throws ValidationException
-     */
+    public function __construct(
+        private readonly SubmitExperienceRevision $submitExperienceRevision
+    ) {}
+
     public function execute(
         User $user,
         ExperienceRevision $revision
@@ -29,33 +28,9 @@ class ResubmitRejectedExperience
             ]);
         }
 
-        $latestRevisionId = $experience
-            ->revisions()
-            ->orderByDesc('version_number')
-            ->value('id');
-
-        if ($latestRevisionId !== $revision->id) {
-            throw ValidationException::withMessages([
-                'revision' => 'Solo la revisión vigente puede reenviarse a moderación.',
-            ]);
-        }
-
-        if ($revision->moderations()->exists()) {
-            throw ValidationException::withMessages([
-                'revision' => 'La revisión debe corregirse antes de volver a enviarse a moderación.',
-            ]);
-        }
-
-        if (! $revision->photos()->exists()) {
-            throw ValidationException::withMessages([
-                'photos' => 'Debe agregar al menos una fotografía válida antes de enviar la revisión a moderación.',
-            ]);
-        }
-
-        $experience->update([
-            'status' => Experience::STATUS_PENDING,
-        ]);
-
-        return $revision;
+        return $this->submitExperienceRevision->execute(
+            $user,
+            $revision
+        );
     }
 }
