@@ -5,6 +5,7 @@ namespace App\Actions\Experiences;
 use App\Models\ExperienceRevision;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Gate;
 
 class UpdateExperienceRevision
 {
@@ -24,11 +25,7 @@ class UpdateExperienceRevision
         ExperienceRevision $revision,
         array $data
     ): ExperienceRevision {
-        if ($revision->experience->user_id !== $user->id) {
-            throw new AuthorizationException(
-                'No está autorizado para modificar esta experiencia.'
-            );
-        }
+        Gate::forUser($user)->authorize('update', $revision);
 
         $revision->update([
             'title' => $data['title'] ?? $revision->title,

@@ -8,11 +8,17 @@ use App\Models\User;
 use App\Models\WorkType;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Database\Seeders\RolePermissionSeeder;
 
 uses(RefreshDatabase::class);
 
+beforeEach(function () {
+    $this->seed(RolePermissionSeeder::class);
+});
+
 test('owner can soft delete their experience', function () {
     $user = User::factory()->create();
+    $user->assignRole('usuario');
 
     $experience = Experience::create([
         'user_id' => $user->id,
@@ -62,6 +68,7 @@ test('user cannot delete an experience that belongs to another user', function (
 
 test('soft deleting an experience keeps its revisions', function () {
     $user = User::factory()->create();
+    $user->assignRole('usuario');
 
     $material = Material::create([
         'name' => 'MDF',
@@ -98,5 +105,47 @@ test('soft deleting an experience keeps its revisions', function () {
         'id' => $revision->id,
         'experience_id' => $experience->id,
         'version_number' => 1,
+    ]);
+});
+
+
+test('unverified users and owners without permission cannot delete', function () {
+    $unverified = User::factory()->unverified()->create();
+    $unverified->assignRole('usuario');
+
+    $withoutRole = User::factory()->create();
+
+    $firstExperience = Experience::create([
+        'user_id' => $unverified->id,
+        'status' => Experience::STATUS_PENDING,
+    ]);
+
+    $secondExperience = Experience::create([
+        'user_id' => $withoutRole->id,
+        'status' => Experience::STATUS_PENDING,
+    ]);
+
+    expect(
+        fn () => app(DeleteExperience::class)->execute(
+            $unverified,
+            $firstExperience
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect(
+        fn () => app(DeleteExperience::class)->execute(
+            $withoutRole,
+            $secondExperience
+        )
+    )->toThrow(AuthorizationException::class);
+
+    $this->assertDatabaseHas('experiences', [
+        'id' => $firstExperience->id,
+        'deleted_at' => null,
+    ]);
+
+    $this->assertDatabaseHas('experiences', [
+        'id' => $secondExperience->id,
+        'deleted_at' => null,
     ]);
 });

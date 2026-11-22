@@ -225,3 +225,45 @@ test('rejection observation can be omitted', function () {
     expect($moderation->reason)->toBe('Información incompleta.')
         ->and($moderation->observation)->toBeNull();
 });
+
+test('unverified administrator cannot reject an experience', function () {
+    $revision = createPendingRevisionForRejectionTest();
+
+    $administrator = User::factory()->unverified()->create();
+    $administrator->assignRole('administrador');
+
+    expect(
+        fn () => app(RejectExperienceRevision::class)->execute(
+            $administrator,
+            $revision,
+            'Intento de rechazo'
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($revision->experience->fresh()->status)
+        ->toBe(Experience::STATUS_PENDING)
+        ->and($revision->moderations()->count())
+        ->toBe(0);
+});
+
+
+test('moderation permission without administrator role cannot reject', function () {
+    $revision = createPendingRevisionForRejectionTest();
+
+    $user = User::factory()->create();
+    $user->assignRole('usuario');
+    $user->givePermissionTo('experiences.moderate');
+
+    expect(
+        fn () => app(RejectExperienceRevision::class)->execute(
+            $user,
+            $revision,
+            'Intento de rechazo no autorizado'
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($revision->experience->fresh()->status)
+        ->toBe(Experience::STATUS_PENDING)
+        ->and($revision->moderations()->count())
+        ->toBe(0);
+});

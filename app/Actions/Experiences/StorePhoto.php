@@ -8,6 +8,8 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 
 class StorePhoto
 {
@@ -19,11 +21,14 @@ class StorePhoto
      * @throws Throwable
      */
     public function execute(
+        User $user,
         ExperienceRevision $revision,
         UploadedFile $file,
         ?string $altText = null,
         ?int $displayOrder = null
     ): Photo {
+        Gate::forUser($user)->authorize('update', $revision);
+
         $this->validatePhotoUpload->execute($file);
 
         $directory = sprintf(

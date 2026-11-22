@@ -6,6 +6,8 @@ use App\Models\ExperienceRevision;
 use App\Models\Machine;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 
 class UpdateTechnicalInformation
 {
@@ -24,8 +26,13 @@ class UpdateTechnicalInformation
      *     design_characteristics?: string|null
      * } $data
      */
-    public function execute(ExperienceRevision $revision, array $data): ExperienceRevision
-    {
+    public function execute(
+        User $user,
+        ExperienceRevision $revision,
+        array $data
+    ): ExperienceRevision {
+        Gate::forUser($user)->authorize('update', $revision);
+
         $validated = Validator::make($data, [
             'material_id' => ['required', 'integer', 'exists:materials,id'],
             'material_color' => ['nullable', 'string', 'max:255'],

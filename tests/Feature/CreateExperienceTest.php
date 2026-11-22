@@ -9,11 +9,19 @@ use App\Models\User;
 use App\Models\WorkType;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 
 uses(RefreshDatabase::class);
 
+beforeEach(function () {
+    $this->seed(RolePermissionSeeder::class);
+});
+
 test('it creates an experience with its first revision', function () {
     $user = User::factory()->create();
+
+    $user->assignRole('usuario');
 
     $material = Material::create([
         'name' => 'Acrílico',
@@ -72,6 +80,8 @@ test('it creates an experience with its first revision', function () {
 test('it rolls back the experience when the first revision cannot be created', function () {
     $user = User::factory()->create();
 
+    $user->assignRole('usuario');
+
     $material = Material::create([
         'name' => 'Madera',
         'active' => true,
@@ -93,4 +103,34 @@ test('it rolls back the experience when the first revision cannot be created', f
 
     expect(Experience::query()->count())->toBe(0)
         ->and(ExperienceRevision::query()->count())->toBe(0);
+});
+
+
+test('users without permission cannot create experiences', function () {
+    $user = User::factory()->create();
+
+    expect(
+        fn () => app(CreateExperience::class)->execute(
+            $user,
+            []
+        )
+    )->toThrow(AuthorizationException::class);
+
+    $this->assertDatabaseCount('experiences', 0);
+    $this->assertDatabaseCount('experience_revisions', 0);
+});
+
+test('unverified users cannot create experiences', function () {
+    $user = User::factory()->unverified()->create();
+    $user->assignRole('usuario');
+
+    expect(
+        fn () => app(CreateExperience::class)->execute(
+            $user,
+            []
+        )
+    )->toThrow(AuthorizationException::class);
+
+    $this->assertDatabaseCount('experiences', 0);
+    $this->assertDatabaseCount('experience_revisions', 0);
 });

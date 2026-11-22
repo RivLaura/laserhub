@@ -6,6 +6,8 @@ use App\Models\ExperienceRevision;
 use App\Models\HatchConfiguration;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 
 class StoreHatchConfigurations
 {
@@ -25,9 +27,12 @@ class StoreHatchConfigurations
      * @return Collection<int, HatchConfiguration>
      */
     public function execute(
+        User $user,
         ExperienceRevision $revision,
         array $configurations
     ): Collection {
+        Gate::forUser($user)->authorize('update', $revision);
+
         return DB::transaction(function () use ($revision, $configurations): Collection {
             foreach ($revision->hatchConfigurations()->get() as $configuration) {
                 $configuration->hatchParameters()->delete();

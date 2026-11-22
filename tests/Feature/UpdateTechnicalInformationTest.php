@@ -10,11 +10,18 @@ use App\Models\User;
 use App\Models\WorkType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 
 uses(RefreshDatabase::class);
 
+beforeEach(function () {
+    $this->seed(RolePermissionSeeder::class);
+});
+
 test('it persists technical information in the experience revision', function () {
     $user = User::factory()->create();
+    $user->assignRole('usuario');
 
     $material = Material::create([
         'name' => 'Acrílico',
@@ -46,7 +53,7 @@ test('it persists technical information in the experience revision', function ()
         'result' => 'Resultado inicial',
     ]);
 
-    $updatedRevision = app(UpdateTechnicalInformation::class)->execute($revision, [
+    $updatedRevision = app(UpdateTechnicalInformation::class)->execute($user, $revision, [
         'material_id' => $material->id,
         'material_color' => 'Rojo',
         'material_variant' => 'Transparente',
@@ -84,6 +91,7 @@ test('it persists technical information in the experience revision', function ()
 
 test('it rejects a laser technology that does not match the selected machine', function () {
     $user = User::factory()->create();
+    $user->assignRole('usuario');
 
     $material = Material::create([
         'name' => 'Madera',
@@ -129,7 +137,7 @@ test('it rejects a laser technology that does not match the selected machine', f
     ]);
 
     try {
-        app(UpdateTechnicalInformation::class)->execute($revision, [
+        app(UpdateTechnicalInformation::class)->execute($user, $revision, [
             'material_id' => $material->id,
             'work_type_id' => $workType->id,
             'machine_id' => $machine->id,
@@ -150,6 +158,7 @@ test('it rejects a laser technology that does not match the selected machine', f
 
 test('updating one revision does not modify another revision of the same experience', function () {
     $user = User::factory()->create();
+    $user->assignRole('usuario');
 
     $material = Material::create([
         'name' => 'MDF',
@@ -193,7 +202,7 @@ test('updating one revision does not modify another revision of the same experie
         'result' => 'Resultado inicial',
     ]);
 
-    app(UpdateTechnicalInformation::class)->execute($secondRevision, [
+    app(UpdateTechnicalInformation::class)->execute($user, $secondRevision, [
         'material_id' => $material->id,
         'material_color' => 'Negro',
         'material_thickness' => 5,
@@ -210,6 +219,7 @@ test('updating one revision does not modify another revision of the same experie
 
 test('it requires a laser technology when no machine is selected', function () {
     $user = User::factory()->create();
+    $user->assignRole('usuario');
 
     $material = Material::create([
         'name' => 'Acrílico',
@@ -237,7 +247,7 @@ test('it requires a laser technology when no machine is selected', function () {
     ]);
 
     try {
-        app(UpdateTechnicalInformation::class)->execute($revision, [
+        app(UpdateTechnicalInformation::class)->execute($user, $revision, [
             'material_id' => $material->id,
             'work_type_id' => $workType->id,
         ]);
@@ -253,6 +263,7 @@ test('it requires a laser technology when no machine is selected', function () {
 
 test('it rejects an invalid material', function () {
     $user = User::factory()->create();
+    $user->assignRole('usuario');
 
     $material = Material::create([
         'name' => 'Madera',
@@ -285,7 +296,7 @@ test('it rejects an invalid material', function () {
     ]);
 
     try {
-        app(UpdateTechnicalInformation::class)->execute($revision, [
+        app(UpdateTechnicalInformation::class)->execute($user, $revision, [
             'material_id' => 999999,
             'work_type_id' => $workType->id,
             'laser_technology_id' => $laserTechnology->id,
@@ -298,4 +309,74 @@ test('it rejects an invalid material', function () {
             ->and($exception->errors()['material_id'][0])
             ->toBe('El material seleccionado no existe.');
     }
+});
+
+
+function createRevisionForTechnicalAuthorizationTest(
+    User $owner
+): ExperienceRevision {
+    $material = Material::create([
+        'name' => 'Material para autorización técnica',
+        'active' => true,
+    ]);
+
+    $workType = WorkType::create([
+        'name' => 'Trabajo para autorización técnica',
+        'active' => true,
+    ]);
+
+    $experience = Experience::create([
+        'user_id' => $owner->id,
+        'status' => Experience::STATUS_PENDING,
+    ]);
+
+    return $experience->revisions()->create([
+        'version_number' => 1,
+        'material_id' => $material->id,
+        'work_type_id' => $workType->id,
+        'title' => 'Experiencia técnica',
+        'description' => 'Descripción inicial',
+        'result' => 'Resultado inicial',
+    ]);
+}
+
+test('another user cannot update technical information', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+
+    $otherUser = User::factory()->create();
+    $otherUser->assignRole('usuario');
+
+    $revision = createRevisionForTechnicalAuthorizationTest($owner);
+
+    expect(
+        fn () => app(UpdateTechnicalInformation::class)->execute(
+            $otherUser,
+            $revision,
+            ['material_color' => 'Cambio indebido']
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($revision->fresh()->material_color)->toBeNull();
+});
+
+test('historical revision technical information cannot be modified', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+
+    $historicalRevision = createRevisionForTechnicalAuthorizationTest($owner);
+
+    $currentRevision = $historicalRevision->replicate();
+    $currentRevision->version_number = 2;
+    $currentRevision->save();
+
+    expect(
+        fn () => app(UpdateTechnicalInformation::class)->execute(
+            $owner,
+            $historicalRevision,
+            ['material_color' => 'Modificación histórica']
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($historicalRevision->fresh()->material_color)->toBeNull();
 });

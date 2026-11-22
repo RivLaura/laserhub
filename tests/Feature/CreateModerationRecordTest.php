@@ -8,8 +8,15 @@ use App\Models\User;
 use App\Models\WorkType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->seed(RolePermissionSeeder::class);
+});
 
 function createRevisionForModerationRecordTest(
     ?User $author = null,
@@ -46,6 +53,7 @@ function createRevisionForModerationRecordTest(
 test('it creates a moderation record linked to the exact revision and moderator', function () {
     $revision = createRevisionForModerationRecordTest();
     $moderator = User::factory()->create();
+    $moderator->assignRole('administrador');
 
     $reviewedAt = Carbon::parse('2026-11-21 10:00:00');
     Carbon::setTestNow($reviewedAt);
@@ -67,6 +75,7 @@ test('it creates a moderation record linked to the exact revision and moderator'
 test('moderation belongs to the exact evaluated revision', function () {
     $revision = createRevisionForModerationRecordTest();
     $moderator = User::factory()->create();
+    $moderator->assignRole('administrador');
 
     $moderation = app(CreateModerationRecord::class)->execute(
         $revision,
@@ -81,6 +90,7 @@ test('moderation belongs to the exact evaluated revision', function () {
 test('moderation belongs to the responsible moderator', function () {
     $revision = createRevisionForModerationRecordTest();
     $moderator = User::factory()->create();
+    $moderator->assignRole('administrador');
 
     $moderation = app(CreateModerationRecord::class)->execute(
         $revision,
@@ -95,6 +105,7 @@ test('moderation belongs to the responsible moderator', function () {
 test('each moderation is stored as an independent record without overwriting previous records', function () {
     $revision = createRevisionForModerationRecordTest();
     $moderator = User::factory()->create();
+    $moderator->assignRole('administrador');
 
     Carbon::setTestNow(Carbon::parse('2026-11-21 10:00:00'));
 
@@ -129,6 +140,7 @@ test('each moderation is stored as an independent record without overwriting pre
 test('moderations of different revisions remain independent', function () {
     $author = User::factory()->create();
     $moderator = User::factory()->create();
+    $moderator->assignRole('administrador');
 
     $material = Material::create([
         'name' => 'Acrílico',
@@ -186,6 +198,7 @@ test('moderations of different revisions remain independent', function () {
 test('it stores reason and observation when provided', function () {
     $revision = createRevisionForModerationRecordTest();
     $moderator = User::factory()->create();
+    $moderator->assignRole('administrador');
 
     $moderation = app(CreateModerationRecord::class)->execute(
         $revision,
@@ -197,4 +210,115 @@ test('it stores reason and observation when provided', function () {
 
     expect($moderation->reason)->toBe('Motivo de rechazo.')
         ->and($moderation->observation)->toBe('Observación adicional.');
+});
+
+
+test('regular user cannot create moderation records directly', function () {
+    $revision = createRevisionForModerationRecordTest();
+
+    $user = User::factory()->create();
+    $user->assignRole('usuario');
+
+    expect(
+        fn () => app(CreateModerationRecord::class)->execute(
+            $revision,
+            $user,
+            Experience::STATUS_APPROVED
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($revision->moderations()->count())->toBe(0);
+});
+
+
+test('unverified administrator cannot create moderation records', function () {
+    $revision = createRevisionForModerationRecordTest();
+
+    $administrator = User::factory()->unverified()->create();
+
+    expect(
+        fn () => app(CreateModerationRecord::class)->execute(
+            $revision,
+            $administrator,
+            Experience::STATUS_REJECTED,
+            'Intento de rechazo'
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($revision->moderations()->count())->toBe(0);
+});
+
+
+test('moderation permission without administrator role cannot create records', function () {
+    $revision = createRevisionForModerationRecordTest();
+
+    $user = User::factory()->create();
+    $user->assignRole('usuario');
+    $user->givePermissionTo('experiences.moderate');
+
+    expect(
+        fn () => app(CreateModerationRecord::class)->execute(
+            $revision,
+            $user,
+            Experience::STATUS_APPROVED
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($revision->moderations()->count())->toBe(0);
+});
+
+
+test('administrator cannot create moderation records for deleted experiences', function () {
+    $revision = createRevisionForModerationRecordTest();
+
+    $administrator = User::factory()->create();
+    $administrator->assignRole('administrador');
+
+    $revision->experience->delete();
+
+    expect(
+        fn () => app(CreateModerationRecord::class)->execute(
+            $revision,
+            $administrator,
+            Experience::STATUS_APPROVED
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($revision->moderations()->count())->toBe(0);
+});
+
+
+test('invalid moderation decision cannot be stored', function () {
+    $revision = createRevisionForModerationRecordTest();
+
+    $administrator = User::factory()->create();
+    $administrator->assignRole('administrador');
+
+    expect(
+        fn () => app(CreateModerationRecord::class)->execute(
+            $revision,
+            $administrator,
+            'cancelled'
+        )
+    )->toThrow(ValidationException::class);
+
+    expect($revision->moderations()->count())->toBe(0);
+});
+
+
+test('empty moderation decision cannot be stored', function () {
+    $revision = createRevisionForModerationRecordTest();
+
+    $administrator = User::factory()->create();
+    $administrator->assignRole('administrador');
+
+    expect(
+        fn () => app(CreateModerationRecord::class)->execute(
+            $revision,
+            $administrator,
+            ''
+        )
+    )->toThrow(ValidationException::class);
+
+    expect($revision->moderations()->count())->toBe(0);
 });

@@ -5,9 +5,13 @@ namespace App\Actions\Moderations;
 use App\Models\ExperienceRevision;
 use App\Models\Moderation;
 use App\Models\User;
+use Illuminate\Support\Facades\Gate;
+use App\Models\Experience;
+use Illuminate\Validation\ValidationException;
 
 class CreateModerationRecord
 {
+
     public function execute(
         ExperienceRevision $revision,
         User $moderator,
@@ -15,6 +19,21 @@ class CreateModerationRecord
         ?string $reason = null,
         ?string $observation = null
     ): Moderation {
+        Gate::forUser($moderator)->authorize(
+            'moderate',
+            $revision->experience
+        );
+
+        // Validar que la decisión sea permitida.
+        if (! in_array($decision, [
+            Experience::STATUS_APPROVED,
+            Experience::STATUS_REJECTED,
+        ], true)) {
+            throw ValidationException::withMessages([
+                'decision' => 'La decisión de moderación no es válida.',
+            ]);
+        }
+
         return Moderation::create([
             'experience_revision_id' => $revision->id,
             'moderator_id' => $moderator->id,

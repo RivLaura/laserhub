@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Gate;
 
 class ResubmitApprovedExperience
 {
@@ -28,15 +29,22 @@ class ResubmitApprovedExperience
     ): ExperienceRevision {
         $experience = $revision->experience;
 
-        if ($experience->user_id !== $user->id) {
-            throw new AuthorizationException(
-                'No está autorizado para modificar esta experiencia.'
-            );
-        }
+        Gate::forUser($user)->authorize('manageOwn', $experience);
 
         if ($experience->status !== Experience::STATUS_APPROVED) {
             throw ValidationException::withMessages([
                 'experience' => 'Solo una experiencia aprobada puede reenviarse mediante este flujo.',
+            ]);
+        }
+
+        $latestRevisionId = $experience
+            ->revisions()
+            ->orderByDesc('version_number')
+            ->value('id');
+
+        if ($latestRevisionId !== $revision->id) {
+            throw ValidationException::withMessages([
+                'revision' => 'Solo la revisión vigente aprobada puede utilizarse para generar una nueva versión.',
             ]);
         }
 

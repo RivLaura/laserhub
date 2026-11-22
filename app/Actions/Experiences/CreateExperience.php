@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Actions\Experiences;
+use Illuminate\Support\Facades\Gate;
 
 use App\Models\Experience;
 use App\Models\User;
@@ -28,6 +29,8 @@ class CreateExperience
      */
     public function execute(User $user, array $data): Experience
     {
+        Gate::forUser($user)->authorize('create', Experience::class);
+
         return DB::transaction(function () use ($user, $data): Experience {
             $experience = $user->experiences()->create([
                 'status' => Experience::STATUS_PENDING,

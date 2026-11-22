@@ -8,11 +8,18 @@ use App\Models\User;
 use App\Models\WorkType;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Database\Seeders\RolePermissionSeeder;
 
 uses(RefreshDatabase::class);
 
+beforeEach(function () {
+    $this->seed(RolePermissionSeeder::class);
+});
+
 test('owner can update their experience revision', function () {
     $user = User::factory()->create();
+
+    $user->assignRole('usuario');
 
     $material = Material::create([
         'name' => 'Acrílico',
@@ -71,6 +78,9 @@ test('user cannot update an experience that belongs to another user', function (
     $owner = User::factory()->create();
     $otherUser = User::factory()->create();
 
+    $owner->assignRole('usuario');
+    $otherUser->assignRole('usuario');
+
     $material = Material::create([
         'name' => 'MDF',
         'active' => true,
@@ -118,6 +128,8 @@ test('user cannot update an experience that belongs to another user', function (
 
 test('updating one revision does not modify another revision', function () {
     $user = User::factory()->create();
+
+    $user->assignRole('usuario');
 
     $material = Material::create([
         'name' => 'Madera',
@@ -174,6 +186,7 @@ test('updating one revision does not modify another revision', function () {
 
 test('nullable fields can be cleared explicitly', function () {
     $user = User::factory()->create();
+    $user->assignRole('usuario');
 
     $material = Material::create([
         'name' => 'Acrílico',
@@ -215,4 +228,104 @@ test('nullable fields can be cleared explicitly', function () {
         ->and($updatedRevision->design_characteristics)->toBeNull()
         ->and($updatedRevision->title)->toBe('Experiencia')
         ->and($updatedRevision->description)->toBe('Descripción');
+});
+
+
+function createRevisionForActionAuthorizationTest(
+    User $owner
+): ExperienceRevision {
+    $material = Material::create([
+        'name' => 'Material autorización',
+        'active' => true,
+    ]);
+
+    $workType = WorkType::create([
+        'name' => 'Trabajo autorización',
+        'active' => true,
+    ]);
+
+    $experience = Experience::create([
+        'user_id' => $owner->id,
+        'status' => Experience::STATUS_PENDING,
+    ]);
+
+    return $experience->revisions()->create([
+        'version_number' => 1,
+        'material_id' => $material->id,
+        'work_type_id' => $workType->id,
+        'title' => 'Versión original',
+        'description' => 'Descripción original',
+        'result' => 'Resultado original',
+    ]);
+}
+
+test('historical revision cannot be modified through the action', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+
+    $historical = createRevisionForActionAuthorizationTest($owner);
+
+    $current = $historical->replicate();
+    $current->version_number = 2;
+    $current->save();
+
+    expect(
+        fn () => app(UpdateExperienceRevision::class)->execute(
+            $owner,
+            $historical,
+            ['title' => 'Cambio no permitido']
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($historical->fresh()->title)
+        ->toBe('Versión original');
+});
+
+test('moderated revision cannot be modified through the action', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+
+    $moderator = User::factory()->create();
+    $moderator->assignRole('administrador');
+
+    $revision = createRevisionForActionAuthorizationTest($owner);
+
+    $revision->experience->update([
+        'status' => Experience::STATUS_REJECTED,
+    ]);
+
+    $revision->moderations()->create([
+        'moderator_id' => $moderator->id,
+        'decision' => Experience::STATUS_REJECTED,
+        'reason' => 'Requiere correcciones.',
+        'reviewed_at' => now(),
+    ]);
+
+    expect(
+        fn () => app(UpdateExperienceRevision::class)->execute(
+            $owner,
+            $revision,
+            ['title' => 'Modificación indebida']
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($revision->fresh()->title)
+        ->toBe('Versión original');
+});
+
+test('owner without permission cannot modify revision', function () {
+    $owner = User::factory()->create();
+
+    $revision = createRevisionForActionAuthorizationTest($owner);
+
+    expect(
+        fn () => app(UpdateExperienceRevision::class)->execute(
+            $owner,
+            $revision,
+            ['title' => 'Cambio sin permisos']
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($revision->fresh()->title)
+        ->toBe('Versión original');
 });

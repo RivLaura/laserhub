@@ -6,6 +6,8 @@ use App\Models\ExperienceRevision;
 use App\Models\TechnicalParameter;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 
 class StoreTechnicalParameters
 {
@@ -21,9 +23,12 @@ class StoreTechnicalParameters
      * @return Collection<int, TechnicalParameter>
      */
     public function execute(
+        User $user,
         ExperienceRevision $revision,
         array $parameters
     ): Collection {
+        Gate::forUser($user)->authorize('update', $revision);
+
         return DB::transaction(function () use ($revision, $parameters): Collection {
             $revision->technicalParameters()->delete();
 

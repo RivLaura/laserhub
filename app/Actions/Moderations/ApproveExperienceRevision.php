@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Gate;
 
 class ApproveExperienceRevision
 {
@@ -24,13 +25,9 @@ class ApproveExperienceRevision
         ExperienceRevision $revision,
         ?string $observation = null
     ): void {
-        if (! $moderator->can('experiences.moderate')) {
-            throw new AuthorizationException(
-                'No está autorizado para moderar experiencias.'
-            );
-        }
-
         $experience = $revision->experience;
+
+        Gate::forUser($moderator)->authorize('moderate', $experience);
 
         if ($experience->status !== Experience::STATUS_PENDING) {
             throw ValidationException::withMessages([

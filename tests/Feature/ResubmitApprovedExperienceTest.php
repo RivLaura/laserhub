@@ -9,12 +9,18 @@ use App\Models\WorkType;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Database\Seeders\RolePermissionSeeder;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->seed(RolePermissionSeeder::class);
+});
 
 function createApprovedRevisionForResubmitTest(): array
 {
     $user = User::factory()->create();
+    $user->assignRole('usuario');
 
     $material = Material::create([
         'name' => 'MDF',
@@ -257,4 +263,66 @@ test('photos remain associated only with the original revision', function () {
 
     expect($revision->photos()->count())->toBe(1)
         ->and($newRevision->photos()->count())->toBe(0);
+});
+
+
+test('unverified owner cannot resubmit an approved experience', function () {
+    [$owner, $experience, $revision] =
+        createApprovedRevisionForResubmitTest();
+
+    $owner->email_verified_at = null;
+    $owner->save();
+
+    expect(
+        fn () => app(ResubmitApprovedExperience::class)->execute(
+            $owner,
+            $revision,
+            ['title' => 'Cambio no autorizado']
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($experience->revisions()->count())->toBe(1)
+        ->and($experience->fresh()->status)
+        ->toBe(Experience::STATUS_APPROVED);
+});
+
+test('administrator cannot resubmit another authors approved experience', function () {
+    [$owner, $experience, $revision] =
+        createApprovedRevisionForResubmitTest();
+
+    $administrator = User::factory()->create();
+    $administrator->assignRole('administrador');
+
+    expect(
+        fn () => app(ResubmitApprovedExperience::class)->execute(
+            $administrator,
+            $revision,
+            ['title' => 'Modificación administrativa indebida']
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($experience->revisions()->count())->toBe(1);
+});
+
+test('historical approved revision cannot generate another version', function () {
+    [$owner, $experience, $historical] =
+        createApprovedRevisionForResubmitTest();
+
+    $current = $historical->replicate();
+    $current->version_number = 2;
+    $current->save();
+
+    expect(
+        fn () => app(ResubmitApprovedExperience::class)->execute(
+            $owner,
+            $historical,
+            ['title' => 'Cambio desde versión histórica']
+        )
+    )->toThrow(ValidationException::class);
+
+    expect($experience->revisions()->count())->toBe(2)
+        ->and($historical->fresh()->title)
+        ->toBe('Experiencia original')
+        ->and($experience->fresh()->status)
+        ->toBe(Experience::STATUS_APPROVED);
 });

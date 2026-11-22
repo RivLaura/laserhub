@@ -10,12 +10,19 @@ use App\Models\WorkType;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Database\Seeders\RolePermissionSeeder;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->seed(RolePermissionSeeder::class);
+});
 
 function createRejectedRevisionForCorrectionTest(): array
 {
     $user = User::factory()->create();
+    $user->assignRole('usuario');
+
 
     $material = Material::create([
         'name' => 'MDF',
@@ -255,4 +262,39 @@ test('historical revision cannot be used to create another correction', function
 
     expect($experience->revisions()->count())->toBe(2)
         ->and($secondRevision->version_number)->toBe(2);
+});
+
+
+test('unverified owner cannot create a correction revision', function () {
+    [$owner, $experience, $revision] =
+        createRejectedRevisionForCorrectionTest();
+
+    $owner->email_verified_at = null;
+    $owner->save();
+
+    expect(
+        fn () => app(CreateRejectedExperienceCorrection::class)->execute(
+            $owner,
+            $revision
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($experience->revisions()->count())->toBe(1);
+});
+
+test('administrator cannot correct another authors experience', function () {
+    [$owner, $experience, $revision] =
+        createRejectedRevisionForCorrectionTest();
+
+    $administrator = User::factory()->create();
+    $administrator->assignRole('administrador');
+
+    expect(
+        fn () => app(CreateRejectedExperienceCorrection::class)->execute(
+            $administrator,
+            $revision
+        )
+    )->toThrow(AuthorizationException::class);
+
+    expect($experience->revisions()->count())->toBe(1);
 });
