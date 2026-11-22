@@ -8,14 +8,20 @@ use App\Models\User;
 use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
+
+    Storage::fake('public');
 });
 
 function createRevisionForModerationRecordTest(
@@ -24,22 +30,22 @@ function createRevisionForModerationRecordTest(
 ): ExperienceRevision {
     $author ??= User::factory()->create();
 
-    $material = Material::create([
-        'name' => 'MDF',
-        'active' => true,
-    ]);
+    $material = Material::firstOrCreate(
+        ['name' => 'MDF'],
+        ['active' => true]
+    );
 
-    $workType = WorkType::create([
-        'name' => 'Grabado',
-        'active' => true,
-    ]);
+    $workType = WorkType::firstOrCreate(
+        ['name' => 'Grabado'],
+        ['active' => true]
+    );
 
     $experience = Experience::create([
         'user_id' => $author->id,
         'status' => Experience::STATUS_PENDING,
     ]);
 
-    return ExperienceRevision::create([
+    $revision = ExperienceRevision::create([
         'experience_id' => $experience->id,
         'version_number' => $versionNumber,
         'material_id' => $material->id,
@@ -48,6 +54,28 @@ function createRevisionForModerationRecordTest(
         'description' => 'Descripción de prueba',
         'result' => 'Resultado de prueba',
     ]);
+
+    $revision->submitted_at = now();
+    $revision->save();
+
+    $file = UploadedFile::fake()->image('resultado.jpg');
+
+    $path = Storage::disk('public')->putFileAs(
+        "experiences/{$experience->id}/revisions/{$revision->id}",
+        $file,
+        'resultado.jpg'
+    );
+
+    $revision->photos()->create([
+        'path' => $path,
+        'file_name' => 'resultado.jpg',
+        'mime_type' => 'image/jpeg',
+        'file_size' => $file->getSize(),
+        'alt_text' => 'Resultado del trabajo',
+        'display_order' => 1,
+    ]);
+
+    return $revision;
 }
 
 test('it creates a moderation record linked to the exact revision and moderator', function () {
@@ -102,97 +130,58 @@ test('moderation belongs to the responsible moderator', function () {
         ->and($moderator->moderations()->count())->toBe(1);
 });
 
-test('each moderation is stored as an independent record without overwriting previous records', function () {
+test('a revision cannot receive two moderation decisions', function () {
     $revision = createRevisionForModerationRecordTest();
+
     $moderator = User::factory()->create();
     $moderator->assignRole('administrador');
-
-    Carbon::setTestNow(Carbon::parse('2026-11-21 10:00:00'));
 
     $firstModeration = app(CreateModerationRecord::class)->execute(
         $revision,
         $moderator,
-        'rejected'
+        Experience::STATUS_REJECTED,
+        'Debe corregir la experiencia.'
     );
 
-    Carbon::setTestNow(Carbon::parse('2026-11-21 11:00:00'));
+    expect(
+        fn () => app(CreateModerationRecord::class)->execute(
+            $revision,
+            $moderator,
+            Experience::STATUS_APPROVED
+        )
+    )->toThrow(ValidationException::class);
 
-    $secondModeration = app(CreateModerationRecord::class)->execute(
-        $revision,
-        $moderator,
-        'approved'
-    );
-
-    expect($firstModeration->id)->not->toBe($secondModeration->id)
-        ->and($firstModeration->fresh()->decision)->toBe('rejected')
-        ->and($secondModeration->fresh()->decision)->toBe('approved')
-        ->and($firstModeration->reviewed_at->equalTo(
-            Carbon::parse('2026-11-21 10:00:00')
-        ))->toBeTrue()
-        ->and($secondModeration->reviewed_at->equalTo(
-            Carbon::parse('2026-11-21 11:00:00')
-        ))->toBeTrue()
-        ->and($revision->moderations()->count())->toBe(2);
-
-    Carbon::setTestNow();
+    expect($revision->moderations()->count())->toBe(1)
+        ->and($firstModeration->fresh()->decision)
+        ->toBe(Experience::STATUS_REJECTED);
 });
 
-test('moderations of different revisions remain independent', function () {
-    $author = User::factory()->create();
+test('moderations of different experiences remain independent', function () {
+    $firstRevision = createRevisionForModerationRecordTest();
+    $secondRevision = createRevisionForModerationRecordTest();
+
     $moderator = User::factory()->create();
     $moderator->assignRole('administrador');
 
-    $material = Material::create([
-        'name' => 'Acrílico',
-        'active' => true,
-    ]);
-
-    $workType = WorkType::create([
-        'name' => 'Corte',
-        'active' => true,
-    ]);
-
-    $experience = Experience::create([
-        'user_id' => $author->id,
-        'status' => Experience::STATUS_PENDING,
-    ]);
-
-    $revisionOne = ExperienceRevision::create([
-        'experience_id' => $experience->id,
-        'version_number' => 1,
-        'material_id' => $material->id,
-        'work_type_id' => $workType->id,
-        'title' => 'Versión 1',
-        'description' => 'Primera versión',
-        'result' => 'Resultado inicial',
-    ]);
-
-    $revisionTwo = ExperienceRevision::create([
-        'experience_id' => $experience->id,
-        'version_number' => 2,
-        'material_id' => $material->id,
-        'work_type_id' => $workType->id,
-        'title' => 'Versión 2',
-        'description' => 'Segunda versión',
-        'result' => 'Resultado corregido',
-    ]);
-
     app(CreateModerationRecord::class)->execute(
-        $revisionOne,
+        $firstRevision,
         $moderator,
-        'rejected'
+        Experience::STATUS_REJECTED,
+        'Debe corregir la experiencia.'
     );
 
     app(CreateModerationRecord::class)->execute(
-        $revisionTwo,
+        $secondRevision,
         $moderator,
-        'approved'
+        Experience::STATUS_APPROVED
     );
 
-    expect($revisionOne->moderations()->count())->toBe(1)
-        ->and($revisionTwo->moderations()->count())->toBe(1)
-        ->and($revisionOne->moderations()->first()->decision)->toBe('rejected')
-        ->and($revisionTwo->moderations()->first()->decision)->toBe('approved');
+    expect($firstRevision->moderations()->count())->toBe(1)
+        ->and($secondRevision->moderations()->count())->toBe(1)
+        ->and($firstRevision->experience->fresh()->status)
+        ->toBe(Experience::STATUS_REJECTED)
+        ->and($secondRevision->experience->fresh()->status)
+        ->toBe(Experience::STATUS_APPROVED);
 });
 
 test('it stores reason and observation when provided', function () {
@@ -315,4 +304,79 @@ test('empty moderation decision cannot be stored', function () {
     )->toThrow(ValidationException::class);
 
     expect($revision->moderations()->count())->toBe(0);
+});
+
+test('database prevents duplicate moderation records for the same revision', function () {
+    $revision = createRevisionForModerationRecordTest();
+
+    $moderator = User::factory()->create();
+    $moderator->assignRole('administrador');
+
+    DB::table('moderations')->insert([
+        'experience_revision_id' => $revision->id,
+        'moderator_id' => $moderator->id,
+        'decision' => Experience::STATUS_APPROVED,
+        'reviewed_at' => now(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    expect(
+        fn () => DB::table('moderations')->insert([
+            'experience_revision_id' => $revision->id,
+            'moderator_id' => $moderator->id,
+            'decision' => Experience::STATUS_REJECTED,
+            'reason' => 'Intento de segunda moderación.',
+            'reviewed_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ])
+    )->toThrow(QueryException::class);
+
+    expect($revision->moderations()->count())->toBe(1);
+});
+
+test('direct moderation cannot evaluate an unsubmitted revision', function () {
+    $revision = createRevisionForModerationRecordTest();
+    $revision->submitted_at = null;
+    $revision->save();
+
+    $moderator = User::factory()->create();
+    $moderator->assignRole('administrador');
+
+    expect($revision->submitted_at)->toBeNull();
+
+    expect(
+        fn () => app(CreateModerationRecord::class)->execute(
+            $revision,
+            $moderator,
+            Experience::STATUS_APPROVED
+        )
+    )->toThrow(ValidationException::class);
+
+    expect($revision->moderations()->count())->toBe(0)
+        ->and($revision->experience->fresh()->status)
+        ->toBe(Experience::STATUS_PENDING);
+});
+
+test('direct rejection must update the experience status', function () {
+    $revision = createRevisionForModerationRecordTest();
+
+    $revision->submitted_at = now();
+    $revision->save();
+
+    $moderator = User::factory()->create();
+    $moderator->assignRole('administrador');
+
+    app(CreateModerationRecord::class)->execute(
+        $revision,
+        $moderator,
+        Experience::STATUS_REJECTED,
+        'La experiencia requiere correcciones.'
+    );
+
+    expect($revision->experience->fresh()->status)
+        ->toBe(Experience::STATUS_REJECTED)
+        ->and($revision->moderations()->count())
+        ->toBe(1);
 });

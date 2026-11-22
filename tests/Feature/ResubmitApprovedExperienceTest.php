@@ -325,3 +325,39 @@ test('historical approved revision cannot generate another version', function ()
         ->and($experience->fresh()->status)
         ->toBe(Experience::STATUS_APPROVED);
 });
+
+test('same approved revision cannot generate two new versions', function () {
+    [$owner, $experience, $revision] =
+        createApprovedRevisionForResubmitTest();
+
+    $revision->submitted_at = now();
+    $revision->save();
+
+    $newRevision = app(ResubmitApprovedExperience::class)
+        ->execute(
+            $owner,
+            $revision,
+            ['title' => 'Experiencia actualizada']
+        );
+
+    expect($newRevision->version_number)->toBe(2)
+        ->and($newRevision->submitted_at)->toBeNull()
+        ->and($revision->fresh()->submitted_at)->not->toBeNull()
+        ->and($experience->fresh()->status)
+        ->toBe(Experience::STATUS_PENDING);
+
+    expect(
+        fn () => app(ResubmitApprovedExperience::class)
+            ->execute(
+                $owner,
+                $revision,
+                ['title' => 'Otro cambio']
+            )
+    )->toThrow(ValidationException::class);
+
+    expect($experience->revisions()->count())->toBe(2)
+        ->and($revision->fresh()->title)
+        ->toBe('Experiencia original')
+        ->and($newRevision->fresh()->title)
+        ->toBe('Experiencia actualizada');
+});

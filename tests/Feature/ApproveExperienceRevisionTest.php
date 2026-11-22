@@ -9,12 +9,16 @@ use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
+
+    Storage::fake('public');
 });
 
 function createPendingRevisionForApprovalTest(): ExperienceRevision
@@ -36,7 +40,7 @@ function createPendingRevisionForApprovalTest(): ExperienceRevision
         'status' => Experience::STATUS_PENDING,
     ]);
 
-    return ExperienceRevision::create([
+    $revision = ExperienceRevision::create([
         'experience_id' => $experience->id,
         'version_number' => 1,
         'material_id' => $material->id,
@@ -45,6 +49,28 @@ function createPendingRevisionForApprovalTest(): ExperienceRevision
         'description' => 'Descripción de prueba',
         'result' => 'Resultado de prueba',
     ]);
+
+    $revision->submitted_at = now();
+    $revision->save();
+
+    $file = UploadedFile::fake()->image('resultado.jpg');
+
+    $path = Storage::disk('public')->putFileAs(
+        'experiences/test',
+        $file,
+        'resultado.jpg'
+    );
+
+    $revision->photos()->create([
+        'path' => $path,
+        'file_name' => 'resultado.jpg',
+        'mime_type' => 'image/jpeg',
+        'file_size' => $file->getSize(),
+        'alt_text' => 'Resultado del trabajo',
+        'display_order' => 1,
+    ]);
+
+    return $revision;
 }
 
 function createAdministratorForApprovalTest(): User
@@ -221,6 +247,114 @@ test('moderation permission without administrator role cannot approve', function
             $revision
         )
     )->toThrow(AuthorizationException::class);
+
+    expect($revision->experience->fresh()->status)
+        ->toBe(Experience::STATUS_PENDING)
+        ->and($revision->moderations()->count())
+        ->toBe(0);
+});
+
+test('administrator cannot approve a revision that was not submitted', function () {
+    $revision = createPendingRevisionForApprovalTest();
+    $moderator = createAdministratorForApprovalTest();
+
+    $revision->submitted_at = null;
+    $revision->save();
+
+    expect(
+        fn () => app(ApproveExperienceRevision::class)->execute(
+            $moderator,
+            $revision
+        )
+    )->toThrow(ValidationException::class);
+
+    expect($revision->experience->fresh()->status)
+        ->toBe(Experience::STATUS_PENDING)
+        ->and($revision->moderations()->count())
+        ->toBe(0);
+});
+
+test('administrator cannot approve the same revision twice', function () {
+    $revision = createPendingRevisionForApprovalTest();
+    $moderator = createAdministratorForApprovalTest();
+
+    app(ApproveExperienceRevision::class)->execute(
+        $moderator,
+        $revision
+    );
+
+    expect(
+        fn () => app(ApproveExperienceRevision::class)->execute(
+            $moderator,
+            $revision
+        )
+    )->toThrow(ValidationException::class);
+
+    expect($revision->experience->fresh()->status)
+        ->toBe(Experience::STATUS_APPROVED)
+        ->and($revision->moderations()->count())
+        ->toBe(1);
+});
+
+test('approval cannot overwrite an existing moderation decision', function () {
+    $revision = createPendingRevisionForApprovalTest();
+    $moderator = createAdministratorForApprovalTest();
+
+    $revision->moderations()->create([
+        'moderator_id' => $moderator->id,
+        'decision' => Experience::STATUS_REJECTED,
+        'reason' => 'Se requiere una corrección.',
+        'reviewed_at' => now(),
+    ]);
+
+    expect(
+        fn () => app(ApproveExperienceRevision::class)->execute(
+            $moderator,
+            $revision
+        )
+    )->toThrow(ValidationException::class);
+
+    expect($revision->experience->fresh()->status)
+        ->toBe(Experience::STATUS_PENDING)
+        ->and($revision->moderations()->count())
+        ->toBe(1)
+        ->and($revision->moderations()->first()->decision)
+        ->toBe(Experience::STATUS_REJECTED);
+});
+
+test('administrator cannot approve a submitted revision without photos', function () {
+    $revision = createPendingRevisionForApprovalTest();
+    $moderator = createAdministratorForApprovalTest();
+
+    $revision->photos()->delete();
+
+    expect(
+        fn () => app(ApproveExperienceRevision::class)->execute(
+            $moderator,
+            $revision
+        )
+    )->toThrow(ValidationException::class);
+
+    expect($revision->experience->fresh()->status)
+        ->toBe(Experience::STATUS_PENDING)
+        ->and($revision->moderations()->count())
+        ->toBe(0);
+});
+
+test('administrator cannot approve when the photo file is missing', function () {
+    $revision = createPendingRevisionForApprovalTest();
+    $moderator = createAdministratorForApprovalTest();
+
+    $photo = $revision->photos()->first();
+
+    Storage::disk('public')->delete($photo->path);
+
+    expect(
+        fn () => app(ApproveExperienceRevision::class)->execute(
+            $moderator,
+            $revision
+        )
+    )->toThrow(ValidationException::class);
 
     expect($revision->experience->fresh()->status)
         ->toBe(Experience::STATUS_PENDING)

@@ -209,3 +209,22 @@ test('unverified administrator cannot view pending revisions', function () {
 
     expect($administrator->can('view', $revision))->toBeFalse();
 });
+
+test('submitted revision cannot be modified while awaiting moderation', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+
+    $revision = createRevisionForPolicyTest($owner);
+
+    // Antes del envío, la revisión es editable.
+    expect(Gate::forUser($owner)
+        ->allows('update', $revision))->toBeTrue();
+
+    // Simulamos que fue presentada a moderación.
+    $revision->submitted_at = now();
+    $revision->save();
+
+    // Después del envío, ya no puede modificarse.
+    expect(Gate::forUser($owner)
+        ->allows('update', $revision->fresh()))->toBeFalse();
+});

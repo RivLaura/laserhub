@@ -20,55 +20,68 @@ class CreateRejectedExperienceCorrection
         User $user,
         ExperienceRevision $revision
     ): ExperienceRevision {
-        $experience = $revision->experience;
-
-        Gate::forUser($user)->authorize('manageOwn', $experience);
-
-        if ($experience->status !== Experience::STATUS_REJECTED) {
-            throw ValidationException::withMessages([
-                'experience' => 'Solo una experiencia rechazada puede corregirse mediante este flujo.',
-            ]);
-        }
-
-        $latestRevisionId = $experience
-            ->revisions()
-            ->orderByDesc('version_number')
-            ->value('id');
-
-        if ($latestRevisionId !== $revision->id) {
-            throw ValidationException::withMessages([
-                'revision' => 'Solo la revisión vigente rechazada puede utilizarse para generar una corrección.',
-            ]);
-        }
-
         return DB::transaction(function () use (
-            $experience,
+            $user,
             $revision
         ): ExperienceRevision {
-            $nextVersion = ((int) $experience
-                ->revisions()
-                ->max('version_number')) + 1;
+            $experience = Experience::query()
+                ->whereKey($revision->experience_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            Gate::forUser($user)->authorize(
+                'manageOwn',
+                $experience
+            );
+
+            if ($experience->status !== Experience::STATUS_REJECTED) {
+                throw ValidationException::withMessages([
+                    'experience' => 'Solo una experiencia rechazada puede corregirse mediante este flujo.',
+                ]);
+            }
+
+            $latestRevision = $experience->revisions()
+                ->orderByDesc('version_number')
+                ->first();
+
+            if (
+                $latestRevision === null
+                || $latestRevision->id !== $revision->id
+            ) {
+                throw ValidationException::withMessages([
+                    'revision' => 'Solo la revisión vigente rechazada puede utilizarse para generar una corrección.',
+                ]);
+            }
+
+            $nextVersion = $latestRevision->version_number + 1;
 
             $newRevision = $experience->revisions()->create([
                 'version_number' => $nextVersion,
-                'material_id' => $revision->material_id,
-                'material_color' => $revision->material_color,
-                'material_variant' => $revision->material_variant,
-                'material_thickness' => $revision->material_thickness,
-                'material_thickness_unit' => $revision->material_thickness_unit,
-                'work_type_id' => $revision->work_type_id,
-                'laser_technology_id' => $revision->laser_technology_id,
-                'machine_id' => $revision->machine_id,
-                'software_id' => $revision->software_id,
-                'title' => $revision->title,
-                'description' => $revision->description,
-                'result' => $revision->result,
-                'observations' => $revision->observations,
-                'design_characteristics' => $revision->design_characteristics,
+                'material_id' => $latestRevision->material_id,
+                'material_color' => $latestRevision->material_color,
+                'material_variant' => $latestRevision->material_variant,
+                'material_thickness' => $latestRevision->material_thickness,
+                'material_thickness_unit' => $latestRevision->material_thickness_unit,
+                'work_type_id' => $latestRevision->work_type_id,
+                'laser_technology_id' => $latestRevision->laser_technology_id,
+                'machine_id' => $latestRevision->machine_id,
+                'software_id' => $latestRevision->software_id,
+                'title' => $latestRevision->title,
+                'description' => $latestRevision->description,
+                'result' => $latestRevision->result,
+                'observations' => $latestRevision->observations,
+                'design_characteristics' => $latestRevision->design_characteristics,
             ]);
 
-            $this->copyTechnicalParameters($revision, $newRevision);
-            $this->copyHatchConfigurations($revision, $newRevision);
+            $this->copyTechnicalParameters(
+                $latestRevision,
+                $newRevision
+            );
+
+            $this->copyHatchConfigurations(
+                $latestRevision,
+                $newRevision
+            );
 
             return $newRevision->refresh();
         });

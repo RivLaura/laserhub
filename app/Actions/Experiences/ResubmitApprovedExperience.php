@@ -27,78 +27,91 @@ class ResubmitApprovedExperience
         ExperienceRevision $revision,
         array $data
     ): ExperienceRevision {
-        $experience = $revision->experience;
-
-        Gate::forUser($user)->authorize('manageOwn', $experience);
-
-        if ($experience->status !== Experience::STATUS_APPROVED) {
-            throw ValidationException::withMessages([
-                'experience' => 'Solo una experiencia aprobada puede reenviarse mediante este flujo.',
-            ]);
-        }
-
-        $latestRevisionId = $experience
-            ->revisions()
-            ->orderByDesc('version_number')
-            ->value('id');
-
-        if ($latestRevisionId !== $revision->id) {
-            throw ValidationException::withMessages([
-                'revision' => 'Solo la revisión vigente aprobada puede utilizarse para generar una nueva versión.',
-            ]);
-        }
-
-        if (! $this->hasRelevantChanges($revision, $data)) {
-            return $revision;
-        }
-
         return DB::transaction(function () use (
-            $experience,
+            $user,
             $revision,
             $data
         ): ExperienceRevision {
-            $nextVersion = ((int) $experience
-                ->revisions()
-                ->max('version_number')) + 1;
+            $experience = Experience::query()
+                ->whereKey($revision->experience_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            Gate::forUser($user)->authorize(
+                'manageOwn',
+                $experience
+            );
+
+            if ($experience->status !== Experience::STATUS_APPROVED) {
+                throw ValidationException::withMessages([
+                    'experience' => 'Solo una experiencia aprobada puede reenviarse mediante este flujo.',
+                ]);
+            }
+
+            $latestRevision = $experience->revisions()
+                ->orderByDesc('version_number')
+                ->first();
+
+            if (
+                $latestRevision === null
+                || $latestRevision->id !== $revision->id
+            ) {
+                throw ValidationException::withMessages([
+                    'revision' => 'Solo la revisión vigente aprobada puede utilizarse para generar una nueva versión.',
+                ]);
+            }
+
+            if (! $this->hasRelevantChanges($latestRevision, $data)) {
+                return $latestRevision;
+            }
+
+            $nextVersion = $latestRevision->version_number + 1;
 
             $newRevision = $experience->revisions()->create([
                 'version_number' => $nextVersion,
-                'material_id' => $data['material_id'] ?? $revision->material_id,
+                'material_id' => $data['material_id'] ?? $latestRevision->material_id,
                 'material_color' => array_key_exists('material_color', $data)
                     ? $data['material_color']
-                    : $revision->material_color,
+                    : $latestRevision->material_color,
                 'material_variant' => array_key_exists('material_variant', $data)
                     ? $data['material_variant']
-                    : $revision->material_variant,
+                    : $latestRevision->material_variant,
                 'material_thickness' => array_key_exists('material_thickness', $data)
                     ? $data['material_thickness']
-                    : $revision->material_thickness,
+                    : $latestRevision->material_thickness,
                 'material_thickness_unit' => array_key_exists('material_thickness_unit', $data)
                     ? $data['material_thickness_unit']
-                    : $revision->material_thickness_unit,
-                'work_type_id' => $data['work_type_id'] ?? $revision->work_type_id,
+                    : $latestRevision->material_thickness_unit,
+                'work_type_id' => $data['work_type_id'] ?? $latestRevision->work_type_id,
                 'laser_technology_id' => array_key_exists('laser_technology_id', $data)
                     ? $data['laser_technology_id']
-                    : $revision->laser_technology_id,
+                    : $latestRevision->laser_technology_id,
                 'machine_id' => array_key_exists('machine_id', $data)
                     ? $data['machine_id']
-                    : $revision->machine_id,
+                    : $latestRevision->machine_id,
                 'software_id' => array_key_exists('software_id', $data)
                     ? $data['software_id']
-                    : $revision->software_id,
-                'title' => $data['title'] ?? $revision->title,
-                'description' => $data['description'] ?? $revision->description,
-                'result' => $data['result'] ?? $revision->result,
+                    : $latestRevision->software_id,
+                'title' => $data['title'] ?? $latestRevision->title,
+                'description' => $data['description'] ?? $latestRevision->description,
+                'result' => $data['result'] ?? $latestRevision->result,
                 'observations' => array_key_exists('observations', $data)
                     ? $data['observations']
-                    : $revision->observations,
+                    : $latestRevision->observations,
                 'design_characteristics' => array_key_exists('design_characteristics', $data)
                     ? $data['design_characteristics']
-                    : $revision->design_characteristics,
+                    : $latestRevision->design_characteristics,
             ]);
 
-            $this->copyTechnicalParameters($revision, $newRevision);
-            $this->copyHatchConfigurations($revision, $newRevision);
+            $this->copyTechnicalParameters(
+                $latestRevision,
+                $newRevision
+            );
+
+            $this->copyHatchConfigurations(
+                $latestRevision,
+                $newRevision
+            );
 
             $experience->update([
                 'status' => Experience::STATUS_PENDING,

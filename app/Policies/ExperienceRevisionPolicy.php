@@ -61,6 +61,7 @@ class ExperienceRevisionPolicy
 
         return $user->can('update', $experience)
             && $this->isLatestRevision($revision)
+            && $revision->submitted_at === null
             && ! $revision->moderations()->exists();
     }
 

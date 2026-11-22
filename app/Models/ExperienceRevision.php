@@ -25,12 +25,14 @@ class ExperienceRevision extends Model
         'result',
         'observations',
         'design_characteristics',
+        'submitted_at',
     ];
 
     protected function casts(): array
     {
         return [
             'material_thickness' => 'decimal:3',
+            'submitted_at' => 'datetime',
         ];
     }
 

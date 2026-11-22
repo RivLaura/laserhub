@@ -26,51 +26,69 @@ class RejectExperienceRevision
         string $reason,
         ?string $observation = null
     ): void {
-        $experience = $revision->experience;
-
-        Gate::forUser($moderator)->authorize('moderate', $experience);
-
-        if ($experience->status !== Experience::STATUS_PENDING) {
-            throw ValidationException::withMessages([
-                'experience' => 'Solo una experiencia pendiente puede ser rechazada.',
-            ]);
-        }
-
-        $latestRevisionId = $experience
-            ->revisions()
-            ->orderByDesc('version_number')
-            ->value('id');
-
-        if ($latestRevisionId !== $revision->id) {
-            throw ValidationException::withMessages([
-                'revision' => 'Solo la revisión vigente puede ser rechazada.',
-            ]);
-        }
-
-        if (trim($reason) === '') {
-            throw ValidationException::withMessages([
-                'reason' => 'Debe indicar el motivo del rechazo.',
-            ]);
-        }
-
         DB::transaction(function () use (
-            $experience,
-            $revision,
             $moderator,
+            $revision,
             $reason,
             $observation
         ): void {
-            $experience->update([
-                'status' => Experience::STATUS_REJECTED,
-            ]);
+            $experience = Experience::query()
+                ->whereKey($revision->experience_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            Gate::forUser($moderator)->authorize(
+                'moderate',
+                $experience
+            );
+
+            if ($experience->status !== Experience::STATUS_PENDING) {
+                throw ValidationException::withMessages([
+                    'experience' => 'Solo una experiencia pendiente puede ser rechazada.',
+                ]);
+            }
+
+            $latestRevisionId = $experience
+                ->revisions()
+                ->orderByDesc('version_number')
+                ->value('id');
+
+            if ((int) $latestRevisionId !== $revision->id) {
+                throw ValidationException::withMessages([
+                    'revision' => 'Solo la revisión vigente puede ser rechazada.',
+                ]);
+            }
+
+            $currentRevision = $experience->revisions()
+                ->whereKey($revision->id)
+                ->firstOrFail();
+
+            if ($currentRevision->submitted_at === null) {
+                throw ValidationException::withMessages([
+                    'revision' => 'La revisión debe enviarse a moderación antes de ser rechazada.',
+                ]);
+            }
+
+            if ($currentRevision->moderations()->exists()) {
+                throw ValidationException::withMessages([
+                    'revision' => 'Esta revisión ya tiene una decisión de moderación.',
+                ]);
+            }
+
+            if (trim($reason) === '') {
+                throw ValidationException::withMessages([
+                    'reason' => 'Debe indicar el motivo del rechazo.',
+                ]);
+            }
 
             $this->createModerationRecord->execute(
-                $revision,
+                $currentRevision,
                 $moderator,
                 Experience::STATUS_REJECTED,
                 trim($reason),
                 $observation !== null ? trim($observation) : null
             );
+
         });
     }
 }
