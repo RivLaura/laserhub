@@ -6,9 +6,9 @@ use App\Models\ExperienceRevision;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Database\Seeders\RolePermissionSeeder;
 
 uses(RefreshDatabase::class);
 
@@ -107,7 +107,6 @@ test('soft deleting an experience keeps its revisions', function () {
         'version_number' => 1,
     ]);
 });
-
 
 test('unverified users and owners without permission cannot delete', function () {
     $unverified = User::factory()->unverified()->create();

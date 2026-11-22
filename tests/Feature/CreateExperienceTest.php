@@ -7,10 +7,10 @@ use App\Models\LaserTechnology;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
-use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
@@ -104,7 +104,6 @@ test('it rolls back the experience when the first revision cannot be created', f
     expect(Experience::query()->count())->toBe(0)
         ->and(ExperienceRevision::query()->count())->toBe(0);
 });
-
 
 test('users without permission cannot create experiences', function () {
     $user = User::factory()->create();

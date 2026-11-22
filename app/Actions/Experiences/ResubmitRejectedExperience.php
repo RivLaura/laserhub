@@ -6,8 +6,8 @@ use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class ResubmitRejectedExperience
 {

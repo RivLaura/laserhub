@@ -6,10 +6,10 @@ use App\Models\ExperienceRevision;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Carbon;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
@@ -212,7 +212,6 @@ test('it stores reason and observation when provided', function () {
         ->and($moderation->observation)->toBe('Observación adicional.');
 });
 
-
 test('regular user cannot create moderation records directly', function () {
     $revision = createRevisionForModerationRecordTest();
 
@@ -229,7 +228,6 @@ test('regular user cannot create moderation records directly', function () {
 
     expect($revision->moderations()->count())->toBe(0);
 });
-
 
 test('unverified administrator cannot create moderation records', function () {
     $revision = createRevisionForModerationRecordTest();
@@ -248,7 +246,6 @@ test('unverified administrator cannot create moderation records', function () {
     expect($revision->moderations()->count())->toBe(0);
 });
 
-
 test('moderation permission without administrator role cannot create records', function () {
     $revision = createRevisionForModerationRecordTest();
 
@@ -266,7 +263,6 @@ test('moderation permission without administrator role cannot create records', f
 
     expect($revision->moderations()->count())->toBe(0);
 });
-
 
 test('administrator cannot create moderation records for deleted experiences', function () {
     $revision = createRevisionForModerationRecordTest();
@@ -287,7 +283,6 @@ test('administrator cannot create moderation records for deleted experiences', f
     expect($revision->moderations()->count())->toBe(0);
 });
 
-
 test('invalid moderation decision cannot be stored', function () {
     $revision = createRevisionForModerationRecordTest();
 
@@ -304,7 +299,6 @@ test('invalid moderation decision cannot be stored', function () {
 
     expect($revision->moderations()->count())->toBe(0);
 });
-
 
 test('empty moderation decision cannot be stored', function () {
     $revision = createRevisionForModerationRecordTest();

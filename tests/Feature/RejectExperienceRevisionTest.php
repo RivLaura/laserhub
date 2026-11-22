@@ -246,7 +246,6 @@ test('unverified administrator cannot reject an experience', function () {
         ->toBe(0);
 });
 
-
 test('moderation permission without administrator role cannot reject', function () {
     $revision = createPendingRevisionForRejectionTest();
 

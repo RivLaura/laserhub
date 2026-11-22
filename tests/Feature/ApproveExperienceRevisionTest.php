@@ -189,7 +189,6 @@ test('approving can store an observation without a rejection reason', function (
         ->toBe('Experiencia correctamente documentada.');
 });
 
-
 test('unverified administrator cannot approve an experience', function () {
     $revision = createPendingRevisionForApprovalTest();
 

@@ -8,10 +8,10 @@ use App\Models\Machine;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Validation\ValidationException;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
@@ -310,7 +310,6 @@ test('it rejects an invalid material', function () {
             ->toBe('El material seleccionado no existe.');
     }
 });
-
 
 function createRevisionForTechnicalAuthorizationTest(
     User $owner

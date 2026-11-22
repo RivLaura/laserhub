@@ -7,10 +7,10 @@ use App\Models\Material;
 use App\Models\Moderation;
 use App\Models\User;
 use App\Models\WorkType;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
-use Database\Seeders\RolePermissionSeeder;
 
 uses(RefreshDatabase::class);
 
@@ -22,7 +22,6 @@ function createRejectedRevisionForCorrectionTest(): array
 {
     $user = User::factory()->create();
     $user->assignRole('usuario');
-
 
     $material = Material::create([
         'name' => 'MDF',
@@ -263,7 +262,6 @@ test('historical revision cannot be used to create another correction', function
     expect($experience->revisions()->count())->toBe(2)
         ->and($secondRevision->version_number)->toBe(2);
 });
-
 
 test('unverified owner cannot create a correction revision', function () {
     [$owner, $experience, $revision] =

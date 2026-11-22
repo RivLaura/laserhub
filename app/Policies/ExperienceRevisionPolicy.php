@@ -45,8 +45,8 @@ class ExperienceRevisionPolicy
         return $experience->status === Experience::STATUS_APPROVED
             && $this->isLatestRevision($revision)
             && $revision->moderations()
-            ->where('decision', Experience::STATUS_APPROVED)
-            ->exists();
+                ->where('decision', Experience::STATUS_APPROVED)
+                ->exists();
     }
 
     /**

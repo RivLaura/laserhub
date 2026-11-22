@@ -2,16 +2,15 @@
 
 namespace App\Actions\Moderations;
 
+use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\Moderation;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
-use App\Models\Experience;
 use Illuminate\Validation\ValidationException;
 
 class CreateModerationRecord
 {
-
     public function execute(
         ExperienceRevision $revision,
         User $moderator,

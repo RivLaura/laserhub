@@ -163,7 +163,6 @@ test('correction and resubmission require ownership and matching status', functi
             ->allows('resubmitApproved', $approved))->toBeFalse();
 });
 
-
 test('unverified administrator cannot view pending experiences', function () {
     $author = User::factory()->create();
 

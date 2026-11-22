@@ -6,9 +6,9 @@ use App\Models\ExperienceRevision;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
@@ -187,7 +187,6 @@ test('it replaces hatch configurations of the same revision', function () {
     ]);
 });
 
-
 test('hatch configurations remain independent between revisions', function () {
     $user = User::factory()->create();
     $user->assignRole('usuario');
@@ -266,7 +265,6 @@ test('hatch configurations remain independent between revisions', function () {
         ->and($secondRevision->hatchConfigurations()->first()->name)->toBe('Hatch V2');
 });
 
-
 function createRevisionForHatchAuthorizationTest(
     User $owner
 ): ExperienceRevision {
@@ -294,7 +292,6 @@ function createRevisionForHatchAuthorizationTest(
         'result' => 'Resultado inicial',
     ]);
 }
-
 
 test('another user cannot replace hatch configurations', function () {
     $owner = User::factory()->create();

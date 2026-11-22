@@ -6,9 +6,9 @@ use App\Models\ExperienceRevision;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Database\Seeders\RolePermissionSeeder;
 
 uses(RefreshDatabase::class);
 
@@ -229,7 +229,6 @@ test('nullable fields can be cleared explicitly', function () {
         ->and($updatedRevision->title)->toBe('Experiencia')
         ->and($updatedRevision->description)->toBe('Descripción');
 });
-
 
 function createRevisionForActionAuthorizationTest(
     User $owner

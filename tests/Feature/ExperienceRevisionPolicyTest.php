@@ -177,7 +177,6 @@ test('only current approved revision is visible to other registered users', func
         ->allows('view', $revision))->toBeFalse();
 });
 
-
 test('unverified administrator cannot view pending revisions', function () {
     $author = User::factory()->create();
 

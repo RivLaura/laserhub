@@ -6,12 +6,12 @@ use App\Models\ExperienceRevision;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
-use Database\Seeders\RolePermissionSeeder;
-use Illuminate\Auth\Access\AuthorizationException;
 
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
@@ -84,7 +84,6 @@ it('stores a photo and associates it with the revision', function () {
     ]);
 });
 
-
 it('keeps photos independent between revisions', function () {
     Storage::fake('public');
 
@@ -154,7 +153,6 @@ it('keeps photos independent between revisions', function () {
     $disk->assertExists($photoTwo->path);
 });
 
-
 it('rejects an invalid file before storing it', function () {
     Storage::fake('public');
 
@@ -178,7 +176,6 @@ it('rejects an invalid file before storing it', function () {
     expect($revision->photos()->count())->toBe(0)
         ->and($disk->allFiles())->toBeEmpty();
 });
-
 
 it('prevents another user from uploading photos to an experience', function () {
     Storage::fake('public');
@@ -205,7 +202,6 @@ it('prevents another user from uploading photos to an experience', function () {
         ->and(Storage::disk('public')->allFiles())->toBeEmpty();
 });
 
-
 it('prevents uploading photos to historical revisions', function () {
     Storage::fake('public');
 
@@ -231,7 +227,6 @@ it('prevents uploading photos to historical revisions', function () {
     expect($historical->photos()->count())->toBe(0)
         ->and(Storage::disk('public')->allFiles())->toBeEmpty();
 });
-
 
 it('prevents uploading photos to moderated revisions', function () {
     Storage::fake('public');

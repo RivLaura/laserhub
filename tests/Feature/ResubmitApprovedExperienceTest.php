@@ -6,10 +6,10 @@ use App\Models\ExperienceRevision;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
-use Database\Seeders\RolePermissionSeeder;
 
 uses(RefreshDatabase::class);
 
@@ -264,7 +264,6 @@ test('photos remain associated only with the original revision', function () {
     expect($revision->photos()->count())->toBe(1)
         ->and($newRevision->photos()->count())->toBe(0);
 });
-
 
 test('unverified owner cannot resubmit an approved experience', function () {
     [$owner, $experience, $revision] =
