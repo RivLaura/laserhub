@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\Gate;
 
 class ListPendingModerationRevisions
 {
+    /**
+     * @return LengthAwarePaginator<int, ExperienceRevision>
+     */
     public function execute(
         User $moderator,
         int $perPage = 15
