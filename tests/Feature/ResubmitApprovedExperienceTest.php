@@ -3,6 +3,8 @@
 use App\Actions\Experiences\ResubmitApprovedExperience;
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
+use App\Models\LaserTechnology;
+use App\Models\Machine;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
@@ -360,4 +362,159 @@ test('same approved revision cannot generate two new versions', function () {
         ->toBe('Experiencia original')
         ->and($newRevision->fresh()->title)
         ->toBe('Experiencia actualizada');
+});
+
+test('approved resubmission rejects an inactive material', function () {
+    [$user, $experience, $revision] =
+        createApprovedRevisionForResubmitTest();
+
+    $inactiveMaterial = Material::create([
+        'name' => 'Material desactivado',
+        'active' => false,
+    ]);
+
+    try {
+        app(ResubmitApprovedExperience::class)->execute(
+            $user,
+            $revision,
+            ['material_id' => $inactiveMaterial->id]
+        );
+
+        $this->fail('Se esperaba un error de validación.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())
+            ->toHaveKey('material_id');
+    }
+
+    expect($experience->revisions()->count())->toBe(1)
+        ->and($experience->fresh()->status)
+        ->toBe(Experience::STATUS_APPROVED);
+});
+
+test('approved resubmission rejects incompatible machine technology', function () {
+    [$user, $experience, $revision] =
+        createApprovedRevisionForResubmitTest();
+
+    $machineTechnology = LaserTechnology::create([
+        'name' => 'CO2',
+        'active' => true,
+    ]);
+
+    $differentTechnology = LaserTechnology::create([
+        'name' => 'Fibra',
+        'active' => true,
+    ]);
+
+    $machine = Machine::create([
+        'name' => 'Máquina CO2',
+        'laser_technology_id' => $machineTechnology->id,
+        'active' => true,
+    ]);
+
+    try {
+        app(ResubmitApprovedExperience::class)->execute(
+            $user,
+            $revision,
+            [
+                'machine_id' => $machine->id,
+                'laser_technology_id' => $differentTechnology->id,
+            ]
+        );
+
+        $this->fail('Se esperaba un error de validación.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())
+            ->toHaveKey('laser_technology_id');
+    }
+
+    expect($experience->revisions()->count())->toBe(1)
+        ->and($experience->fresh()->status)
+        ->toBe(Experience::STATUS_APPROVED);
+});
+
+test('selecting a machine replaces inherited direct technology', function () {
+    [$user, $experience, $revision] =
+        createApprovedRevisionForResubmitTest();
+
+    $originalTechnology = LaserTechnology::create([
+        'name' => 'Fibra',
+        'active' => true,
+    ]);
+
+    $machineTechnology = LaserTechnology::create([
+        'name' => 'CO2',
+        'active' => true,
+    ]);
+
+    $revision->update([
+        'laser_technology_id' => $originalTechnology->id,
+    ]);
+
+    $machine = Machine::create([
+        'name' => 'Máquina CO2',
+        'laser_technology_id' => $machineTechnology->id,
+        'active' => true,
+    ]);
+
+    $newRevision = app(ResubmitApprovedExperience::class)
+        ->execute($user, $revision, [
+            'machine_id' => $machine->id,
+        ]);
+
+    expect($newRevision->machine_id)->toBe($machine->id)
+        ->and($newRevision->laser_technology_id)->toBeNull()
+        ->and($newRevision->machine->laserTechnology->id)
+        ->toBe($machineTechnology->id)
+        ->and($revision->fresh()->laser_technology_id)
+        ->toBe($originalTechnology->id);
+});
+
+test('resubmission preserves an inherited inactive material', function () {
+    [$user, $experience, $revision] =
+        createApprovedRevisionForResubmitTest();
+
+    $originalMaterialId = $revision->material_id;
+
+    $revision->material->update([
+        'active' => false,
+    ]);
+
+    $newRevision = app(ResubmitApprovedExperience::class)
+        ->execute($user, $revision, [
+            'title' => 'Experiencia con descripción actualizada',
+        ]);
+
+    expect($newRevision->version_number)->toBe(2)
+        ->and($newRevision->material_id)->toBe($originalMaterialId)
+        ->and($revision->fresh()->material_id)
+        ->toBe($originalMaterialId)
+        ->and($experience->fresh()->status)
+        ->toBe(Experience::STATUS_PENDING);
+});
+
+test('approved resubmission rejects invalid material thickness', function () {
+    [$user, $experience, $revision] =
+        createApprovedRevisionForResubmitTest();
+
+    try {
+        app(ResubmitApprovedExperience::class)->execute(
+            $user,
+            $revision,
+            [
+                'material_thickness' => -2,
+                'material_thickness_unit' => 'mm',
+            ]
+        );
+
+        $this->fail('Se esperaba un error de validación.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())
+            ->toHaveKey('material_thickness');
+    }
+
+    expect($experience->revisions()->count())->toBe(1)
+        ->and($revision->fresh()->material_thickness)
+        ->toBe('3.000')
+        ->and($experience->fresh()->status)
+        ->toBe(Experience::STATUS_APPROVED);
 });

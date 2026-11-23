@@ -2,15 +2,21 @@
 
 namespace App\Actions\Experiences;
 
+use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\TechnicalParameter;
 use App\Models\User;
+use App\Validators\TechnicalParametersValidator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class StoreTechnicalParameters
 {
+    public function __construct(
+        private readonly TechnicalParametersValidator $parametersValidator
+    ) {}
+
     /**
      * @param  array<int, array{
      *     name: string,
@@ -19,7 +25,7 @@ class StoreTechnicalParameters
      *     value_type: string,
      *     observation?: string|null,
      *     display_order?: int|null
-     * }> $parameters
+     * }>  $parameters
      * @return Collection<int, TechnicalParameter>
      */
     public function execute(
@@ -27,15 +33,34 @@ class StoreTechnicalParameters
         ExperienceRevision $revision,
         array $parameters
     ): Collection {
-        Gate::forUser($user)->authorize('update', $revision);
+        return DB::transaction(function () use (
+            $user,
+            $revision,
+            $parameters
+        ): Collection {
+            $experience = Experience::query()
+                ->whereKey($revision->experience_id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        return DB::transaction(function () use ($revision, $parameters): Collection {
-            $revision->technicalParameters()->delete();
+            $currentRevision = $experience->revisions()
+                ->whereKey($revision->id)
+                ->firstOrFail();
 
-            foreach ($parameters as $parameter) {
-                $revision->technicalParameters()->create([
+            Gate::forUser($user)->authorize(
+                'update',
+                $currentRevision
+            );
+
+            $validatedParameters = $this->parametersValidator
+                ->validate($parameters);
+
+            $currentRevision->technicalParameters()->delete();
+
+            foreach ($validatedParameters as $parameter) {
+                $currentRevision->technicalParameters()->create([
                     'name' => $parameter['name'],
-                    'value' => (string) $parameter['value'],
+                    'value' => $parameter['value'],
                     'unit' => $parameter['unit'] ?? null,
                     'value_type' => $parameter['value_type'],
                     'observation' => $parameter['observation'] ?? null,
@@ -43,7 +68,7 @@ class StoreTechnicalParameters
                 ]);
             }
 
-            return $revision->technicalParameters()
+            return $currentRevision->technicalParameters()
                 ->orderBy('display_order')
                 ->orderBy('id')
                 ->get();

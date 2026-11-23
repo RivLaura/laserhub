@@ -9,6 +9,7 @@ use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
@@ -385,4 +386,144 @@ test('moderated revision parameters cannot be modified', function () {
     expect($revision->technicalParameters()->count())->toBe(1)
         ->and($revision->technicalParameters()->first()->value)
         ->toBe('200');
+});
+
+test('invalid parameters do not delete previously stored values', function () {
+    $user = User::factory()->create();
+    $user->assignRole('usuario');
+
+    $revision = createRevisionForParametersAuthorizationTest($user);
+
+    app(StoreTechnicalParameters::class)->execute(
+        $user,
+        $revision,
+        [
+            [
+                'name' => 'Potencia',
+                'value' => 60,
+                'unit' => '%',
+                'value_type' => 'number',
+            ],
+        ]
+    );
+
+    try {
+        app(StoreTechnicalParameters::class)->execute(
+            $user,
+            $revision,
+            [
+                [
+                    'name' => 'Velocidad',
+                    'value' => 300,
+                    'unit' => 'mm/s',
+                    'value_type' => 'number',
+                ],
+                [
+                    'name' => 'Frecuencia',
+                    'value' => 'valor inválido',
+                    'value_type' => 'number',
+                ],
+            ]
+        );
+
+        $this->fail('Se esperaba un error de validación.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())
+            ->toHaveKey('parameters.1.value');
+    }
+
+    expect($revision->technicalParameters()->count())->toBe(1);
+
+    $this->assertDatabaseHas('technical_parameters', [
+        'experience_revision_id' => $revision->id,
+        'name' => 'Potencia',
+        'value' => '60',
+        'unit' => '%',
+    ]);
+
+    $this->assertDatabaseMissing('technical_parameters', [
+        'experience_revision_id' => $revision->id,
+        'name' => 'Velocidad',
+    ]);
+});
+
+test('false boolean parameters are stored as zero', function () {
+    $user = User::factory()->create();
+    $user->assignRole('usuario');
+
+    $revision = createRevisionForParametersAuthorizationTest($user);
+
+    $parameters = app(StoreTechnicalParameters::class)->execute(
+        $user,
+        $revision,
+        [
+            [
+                'name' => 'Aire asistido',
+                'value' => false,
+                'value_type' => 'boolean',
+            ],
+        ]
+    );
+
+    expect($parameters)->toHaveCount(1)
+        ->and($parameters[0]->value)->toBe('0')
+        ->and($parameters[0]->value_type)->toBe('boolean');
+
+    $this->assertDatabaseHas('technical_parameters', [
+        'experience_revision_id' => $revision->id,
+        'name' => 'Aire asistido',
+        'value' => '0',
+        'value_type' => 'boolean',
+    ]);
+});
+
+test('submitted revision technical parameters cannot be modified', function () {
+    $user = User::factory()->create();
+    $user->assignRole('usuario');
+
+    $revision = createRevisionForParametersAuthorizationTest($user);
+
+    app(StoreTechnicalParameters::class)->execute(
+        $user,
+        $revision,
+        [
+            [
+                'name' => 'Potencia',
+                'value' => 60,
+                'unit' => '%',
+                'value_type' => 'number',
+            ],
+        ]
+    );
+
+    $revision->update([
+        'submitted_at' => now(),
+    ]);
+
+    expect(
+        fn () => app(StoreTechnicalParameters::class)->execute(
+            $user,
+            $revision,
+            [
+                [
+                    'name' => 'Potencia',
+                    'value' => 80,
+                    'unit' => '%',
+                    'value_type' => 'number',
+                ],
+            ]
+        )
+    )->toThrow(AuthorizationException::class);
+
+    $this->assertDatabaseHas('technical_parameters', [
+        'experience_revision_id' => $revision->id,
+        'name' => 'Potencia',
+        'value' => '60',
+    ]);
+
+    $this->assertDatabaseMissing('technical_parameters', [
+        'experience_revision_id' => $revision->id,
+        'name' => 'Potencia',
+        'value' => '80',
+    ]);
 });
