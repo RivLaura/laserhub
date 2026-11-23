@@ -115,4 +115,12 @@ class ExperienceRevision extends Model
     {
         return $this->hasMany(Moderation::class);
     }
+
+    /**
+     * @return HasMany<ExperienceEmbedding, $this>
+     */
+    public function embeddings(): HasMany
+    {
+        return $this->hasMany(ExperienceEmbedding::class);
+    }
 }
