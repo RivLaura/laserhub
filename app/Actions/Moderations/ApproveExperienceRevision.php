@@ -75,6 +75,16 @@ class ApproveExperienceRevision
                 ]);
             }
 
+            // Revalidar los datos obligatorios antes de aprobar.
+            // La revisión pudo quedar inconsistente después del envío.
+            foreach (['title', 'description', 'result'] as $field) {
+                if (trim((string) $currentRevision->getAttribute($field)) === '') {
+                    throw ValidationException::withMessages([
+                        $field => 'Debe completar los datos obligatorios de la experiencia.',
+                    ]);
+                }
+            }
+
             if (! $this->photoValidator->hasValidPhoto($currentRevision)) {
                 throw ValidationException::withMessages([
                     'photos' => 'La revisión debe tener al menos una fotografía válida y disponible para ser aprobada.',
