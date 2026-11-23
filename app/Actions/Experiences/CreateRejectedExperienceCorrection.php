@@ -53,6 +53,16 @@ class CreateRejectedExperienceCorrection
                 ]);
             }
 
+            if (
+                ! $latestRevision->moderations()
+                    ->where('decision', Experience::STATUS_REJECTED)
+                    ->exists()
+            ) {
+                throw ValidationException::withMessages([
+                    'revision' => 'Solo puede generarse una corrección desde una revisión que haya sido rechazada por moderación.',
+                ]);
+            }
+
             $nextVersion = $latestRevision->version_number + 1;
 
             $newRevision = $experience->revisions()->create([

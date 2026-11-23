@@ -54,6 +54,16 @@ function createRejectedRevisionForCorrectionTest(): array
         'design_characteristics' => 'Diseño original',
     ]);
 
+    $moderator = User::factory()->create();
+
+    Moderation::create([
+        'experience_revision_id' => $revision->id,
+        'moderator_id' => $moderator->id,
+        'decision' => Experience::STATUS_REJECTED,
+        'reason' => 'La experiencia requiere correcciones.',
+        'reviewed_at' => now(),
+    ]);
+
     return [$user, $experience, $revision];
 }
 
@@ -99,13 +109,9 @@ test('previous moderation remains associated only with rejected revision', funct
 
     $moderator = User::factory()->create();
 
-    Moderation::create([
-        'experience_revision_id' => $revision->id,
-        'moderator_id' => $moderator->id,
-        'decision' => Experience::STATUS_REJECTED,
+    $revision->moderations()->firstOrFail()->update([
         'reason' => 'Parámetros incorrectos.',
         'observation' => 'Corregir configuración.',
-        'reviewed_at' => now(),
     ]);
 
     $newRevision = app(CreateRejectedExperienceCorrection::class)->execute(
@@ -315,4 +321,46 @@ test('same rejected revision cannot generate two corrections', function () {
     expect($experience->revisions()->count())->toBe(2)
         ->and($revision->fresh()->version_number)->toBe(1)
         ->and($firstCorrection->fresh()->version_number)->toBe(2);
+});
+
+test('cannot create correction without an actual rejection decision', function () {
+    [$owner, $experience, $revision] =
+        createRejectedRevisionForCorrectionTest();
+
+    // Simular una experiencia con estado rechazado,
+    // pero sin decisión de moderación registrada.
+    $revision->moderations()->delete();
+
+    expect(
+        fn () => app(CreateRejectedExperienceCorrection::class)
+            ->execute($owner, $revision)
+    )->toThrow(ValidationException::class);
+
+    expect($experience->revisions()->count())
+        ->toBe(1);
+});
+
+test('cannot create another correction from an unmoderated draft', function () {
+    [$owner, $experience, $revision] =
+        createRejectedRevisionForCorrectionTest();
+
+    $correction = app(CreateRejectedExperienceCorrection::class)
+        ->execute($owner, $revision);
+
+    expect($correction->version_number)
+        ->toBe(2)
+        ->and($correction->submitted_at)
+        ->toBeNull();
+
+    // La versión 2 todavía es un borrador.
+    // No puede generar otra corrección sin moderación.
+    expect(
+        fn () => app(CreateRejectedExperienceCorrection::class)
+            ->execute($owner, $correction)
+    )->toThrow(ValidationException::class);
+
+    expect($experience->revisions()->count())
+        ->toBe(2)
+        ->and($experience->fresh()->status)
+        ->toBe(Experience::STATUS_REJECTED);
 });

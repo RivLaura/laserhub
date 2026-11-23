@@ -16,19 +16,7 @@ class UpdateTechnicalInformation
     ) {}
 
     /**
-     * @param array{
-     *     material_id: int,
-     *     material_color?: string|null,
-     *     material_variant?: string|null,
-     *     material_thickness?: float|int|string|null,
-     *     material_thickness_unit?: string|null,
-     *     work_type_id: int,
-     *     laser_technology_id?: int|null,
-     *     machine_id?: int|null,
-     *     software_id?: int|null,
-     *     observations?: string|null,
-     *     design_characteristics?: string|null
-     * } $data
+     * @param  array<string, mixed>  $data
      */
     public function execute(
         User $user,
