@@ -36,8 +36,9 @@
 | PATCH | `/my-experiences/{experience}/revisions/{revision}/photos/{photo}` | `experiences.own.revisions.photos.update` | 200 |
 | DELETE | `/my-experiences/{experience}/revisions/{revision}/photos/{photo}` | `experiences.own.revisions.photos.destroy` | 204 |
 | GET | `/experience-photos/{photo}` | `experience-photos.show` | 200, si la política permite acceder |
+| POST | `/my-experiences/{experience}/revisions/{revision}/photos/{photo}/replace` | `experiences.own.revisions.photos.replace` | 200 |
 
-**Total: 16 rutas únicas.** La consulta GET de fotografías pertenece al controlador de acceso privado ya existente; su autorización depende de la visibilidad de la revisión.
+**Total: 17 rutas únicas.** La consulta GET de fotografías pertenece al controlador de acceso privado ya existente; su autorización depende de la visibilidad de la revisión.
 
 ## 3. Catálogos y listado
 
@@ -225,6 +226,73 @@ Debe incluir al menos uno de esos campos reconocidos. Admite `null` para limpiar
 Elimina una fotografía de una revisión **editable**; devuelve `204 No Content`. La eliminación del archivo físico se programa después de confirmar la transacción de base de datos. No puede borrar fotografías de otra revisión, versiones históricas o revisiones ya enviadas.
 
 Si la revisión queda sin fotografías, el endpoint de envío a moderación la rechazará hasta que se incorpore otra válida.
+
+
+### POST `/my-experiences/{experience}/revisions/{revision}/photos/{photo}/replace`
+
+Reemplaza el archivo de una fotografía existente, siempre que
+pertenezca a la última revisión editable de una experiencia propia.
+
+**Nombre de ruta:** `experiences.own.revisions.photos.replace`
+
+**Autorización:** requiere sesión iniciada, correo verificado,
+propiedad de la experiencia y permisos de edición sobre la revisión.
+
+**Formato:** `multipart/form-data`.
+
+| Campo | Regla |
+|---|---|
+| `photo` | Archivo obligatorio JPEG/JPG, PNG o WebP, máximo 5120 KB (5 MB) |
+| `alt_text` | Texto opcional, máximo 255 caracteres |
+| `display_order` | Entero opcional entre 0 y 4294967295 |
+
+Si se omiten `alt_text` y `display_order`, se conservan sus valores
+anteriores. En el reemplazo, enviar `null` para estos campos también
+conserva el valor existente; para limpiar metadatos se utiliza el
+endpoint PATCH correspondiente.
+
+**Respuesta exitosa: 200 OK.**
+
+```json
+{
+  "experience_id": 12,
+  "revision_id": 24,
+  "photo": {
+    "id": 8,
+    "file_name": "resultado-actualizado.png",
+    "mime_type": "image/png",
+    "file_size": 15432,
+    "alt_text": "Fotografía actualizada",
+    "display_order": 1,
+    "url": "https://servidor.example/experience-photos/8"
+  }
+}
+```
+
+Los identificadores, tamaños y URL del ejemplo son ilustrativos.
+
+**Comportamiento:**
+
+- Conserva el mismo registro e identificador de fotografía.
+- Almacena el archivo nuevo en el disco privado configurado.
+- Actualiza los metadatos correspondientes.
+- Elimina el archivo anterior después de confirmar la transacción,
+  siempre que no continúe referenciado por otra fotografía.
+- Preserva las fotografías de revisiones históricas y moderadas.
+- No expone la ruta física del archivo.
+
+**Errores principales:**
+
+- `401`: usuario no autenticado.
+- `403`: correo no verificado o revisión no editable.
+- `404`: experiencia, revisión o fotografía inexistente o ajena.
+- `422`: archivo faltante, inválido, demasiado grande o
+  metadatos inválidos.
+
+**Integración frontend:**
+
+Enviar una petición POST con FormData y token CSRF.
+No establecer manualmente la cabecera Content-Type.
 
 ## 7. Integración básica con JavaScript
 
