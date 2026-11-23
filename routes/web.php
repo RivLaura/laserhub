@@ -86,12 +86,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->whereNumber('photo')
         ->name('experiences.own.revisions.photos.update');
 
-    Route::delete('/my-experiences/{experience}/revisions/{revision}/photos/{photo}', OwnExperiencePhotoDeleteController::class)
-        ->whereNumber('experience')
-        ->whereNumber('revision')
-        ->whereNumber('photo')
-        ->name('experiences.own.revisions.photos.destroy');
-
     Route::post('/my-experiences/{experience}/revisions/{revision}/photos/{photo}/replace', OwnExperiencePhotoReplaceController::class)
         ->whereNumber('experience')
         ->whereNumber('revision')
