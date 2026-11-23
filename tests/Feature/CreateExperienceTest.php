@@ -4,13 +4,14 @@ use App\Actions\Experiences\CreateExperience;
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\LaserTechnology;
+use App\Models\Machine;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
@@ -77,7 +78,7 @@ test('it creates an experience with its first revision', function () {
     ]);
 });
 
-test('it rolls back the experience when the first revision cannot be created', function () {
+test('it rejects an invalid technology without creating an experience', function () {
     $user = User::factory()->create();
 
     $user->assignRole('usuario');
@@ -99,7 +100,7 @@ test('it rolls back the experience when the first revision cannot be created', f
         'title' => 'Experiencia inválida',
         'description' => 'Debe fallar por FK inexistente.',
         'result' => 'No debe persistirse.',
-    ]))->toThrow(QueryException::class);
+    ]))->toThrow(ValidationException::class);
 
     expect(Experience::query()->count())->toBe(0)
         ->and(ExperienceRevision::query()->count())->toBe(0);
@@ -129,6 +130,123 @@ test('unverified users cannot create experiences', function () {
             []
         )
     )->toThrow(AuthorizationException::class);
+
+    $this->assertDatabaseCount('experiences', 0);
+    $this->assertDatabaseCount('experience_revisions', 0);
+});
+
+test('creation uses the selected machine without duplicating its technology', function () {
+    $user = User::factory()->create();
+    $user->assignRole('usuario');
+
+    $material = Material::create([
+        'name' => 'MDF',
+        'active' => true,
+    ]);
+
+    $workType = WorkType::create([
+        'name' => 'Grabado',
+        'active' => true,
+    ]);
+
+    $technology = LaserTechnology::create([
+        'name' => 'CO2',
+        'active' => true,
+    ]);
+
+    $machine = Machine::create([
+        'name' => 'Máquina CO2',
+        'laser_technology_id' => $technology->id,
+        'active' => true,
+    ]);
+
+    $experience = app(CreateExperience::class)->execute($user, [
+        'material_id' => $material->id,
+        'work_type_id' => $workType->id,
+        'machine_id' => $machine->id,
+        'title' => 'Grabado en MDF',
+        'description' => 'Experiencia con máquina registrada.',
+        'result' => 'Resultado satisfactorio.',
+    ]);
+
+    $revision = $experience->revisions()->firstOrFail();
+
+    expect($revision->machine_id)->toBe($machine->id)
+        ->and($revision->laser_technology_id)->toBeNull()
+        ->and($revision->machine->laserTechnology->id)
+        ->toBe($technology->id);
+});
+
+test('creation rejects an inactive material without persisting records', function () {
+    $user = User::factory()->create();
+    $user->assignRole('usuario');
+
+    $material = Material::create([
+        'name' => 'Material inactivo',
+        'active' => false,
+    ]);
+
+    $workType = WorkType::create([
+        'name' => 'Grabado',
+        'active' => true,
+    ]);
+
+    $technology = LaserTechnology::create([
+        'name' => 'CO2',
+        'active' => true,
+    ]);
+
+    try {
+        app(CreateExperience::class)->execute($user, [
+            'material_id' => $material->id,
+            'work_type_id' => $workType->id,
+            'laser_technology_id' => $technology->id,
+            'title' => 'Experiencia inválida',
+            'description' => 'Material inactivo.',
+            'result' => 'No debe guardarse.',
+        ]);
+
+        $this->fail('Se esperaba un error de validación.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toHaveKey('material_id');
+    }
+
+    $this->assertDatabaseCount('experiences', 0);
+    $this->assertDatabaseCount('experience_revisions', 0);
+});
+
+test('creation rejects missing descriptive content', function () {
+    $user = User::factory()->create();
+    $user->assignRole('usuario');
+
+    $material = Material::create([
+        'name' => 'Acrílico',
+        'active' => true,
+    ]);
+
+    $workType = WorkType::create([
+        'name' => 'Corte',
+        'active' => true,
+    ]);
+
+    $technology = LaserTechnology::create([
+        'name' => 'CO2',
+        'active' => true,
+    ]);
+
+    try {
+        app(CreateExperience::class)->execute($user, [
+            'material_id' => $material->id,
+            'work_type_id' => $workType->id,
+            'laser_technology_id' => $technology->id,
+            'description' => 'Descripción válida.',
+            'result' => 'Resultado válido.',
+        ]);
+
+        $this->fail('Se esperaba un error de validación.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toHaveKey('title');
+    }
 
     $this->assertDatabaseCount('experiences', 0);
     $this->assertDatabaseCount('experience_revisions', 0);

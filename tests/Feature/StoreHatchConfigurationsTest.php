@@ -9,6 +9,7 @@ use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
@@ -387,4 +388,135 @@ test('moderated revision hatch configurations cannot be modified', function () {
     expect($revision->hatchConfigurations()->count())->toBe(1)
         ->and($revision->hatchConfigurations()->first()->name)
         ->toBe('Hatch protegido');
+});
+
+test('invalid hatch configurations preserve previously stored data', function () {
+    $user = User::factory()->create();
+    $user->assignRole('usuario');
+
+    $revision = createRevisionForHatchAuthorizationTest($user);
+
+    app(StoreHatchConfigurations::class)->execute(
+        $user,
+        $revision,
+        [
+            [
+                'name' => 'Hatch original',
+                'parameters' => [
+                    [
+                        'name' => 'Distancia',
+                        'value' => 0.08,
+                        'unit' => 'mm',
+                        'value_type' => 'number',
+                    ],
+                ],
+            ],
+        ]
+    );
+
+    try {
+        app(StoreHatchConfigurations::class)->execute(
+            $user,
+            $revision,
+            [
+                [
+                    'name' => 'Hatch nuevo',
+                    'parameters' => [
+                        [
+                            'name' => 'Distancia',
+                            'value' => 'inválido',
+                            'value_type' => 'number',
+                        ],
+                    ],
+                ],
+            ]
+        );
+
+        $this->fail('Se esperaba un error de validación.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())
+            ->toHaveKey('configurations.0.parameters.0.value');
+    }
+
+    expect($revision->hatchConfigurations()->count())->toBe(1);
+
+    $this->assertDatabaseHas('hatch_configurations', [
+        'experience_revision_id' => $revision->id,
+        'name' => 'Hatch original',
+    ]);
+
+    $this->assertDatabaseMissing('hatch_configurations', [
+        'experience_revision_id' => $revision->id,
+        'name' => 'Hatch nuevo',
+    ]);
+
+    $this->assertDatabaseHas('hatch_parameters', [
+        'name' => 'Distancia',
+        'value' => '0.08',
+        'unit' => 'mm',
+    ]);
+});
+
+test('hatch stores false boolean parameters as zero', function () {
+    $user = User::factory()->create();
+    $user->assignRole('usuario');
+
+    $revision = createRevisionForHatchAuthorizationTest($user);
+
+    $configurations = app(StoreHatchConfigurations::class)
+        ->execute($user, $revision, [
+            [
+                'name' => 'Hatch booleano',
+                'parameters' => [
+                    [
+                        'name' => 'Activado',
+                        'value' => false,
+                        'value_type' => 'boolean',
+                    ],
+                ],
+            ],
+        ]);
+
+    expect($configurations)->toHaveCount(1)
+        ->and($configurations[0]->hatchParameters)->toHaveCount(1)
+        ->and($configurations[0]->hatchParameters[0]->value)
+        ->toBe('0');
+
+    $this->assertDatabaseHas('hatch_parameters', [
+        'name' => 'Activado',
+        'value' => '0',
+        'value_type' => 'boolean',
+    ]);
+});
+
+test('submitted revision hatch configurations cannot be modified', function () {
+    $user = User::factory()->create();
+    $user->assignRole('usuario');
+
+    $revision = createRevisionForHatchAuthorizationTest($user);
+
+    app(StoreHatchConfigurations::class)->execute(
+        $user,
+        $revision,
+        [
+            ['name' => 'Hatch antes del envío'],
+        ]
+    );
+
+    $revision->update([
+        'submitted_at' => now(),
+    ]);
+
+    expect(
+        fn () => app(StoreHatchConfigurations::class)->execute(
+            $user,
+            $revision,
+            []
+        )
+    )->toThrow(AuthorizationException::class);
+
+    $this->assertDatabaseHas('hatch_configurations', [
+        'experience_revision_id' => $revision->id,
+        'name' => 'Hatch antes del envío',
+    ]);
 });

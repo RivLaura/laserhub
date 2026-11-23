@@ -307,7 +307,7 @@ test('it rejects an invalid material', function () {
         expect($exception->errors())
             ->toHaveKey('material_id')
             ->and($exception->errors()['material_id'][0])
-            ->toBe('El material seleccionado no existe.');
+            ->toBe('El material seleccionado no existe o está inactivo.');
     }
 });
 
@@ -378,4 +378,39 @@ test('historical revision technical information cannot be modified', function ()
     )->toThrow(AuthorizationException::class);
 
     expect($historicalRevision->fresh()->material_color)->toBeNull();
+});
+
+test('submitted revision technical information cannot be modified', function () {
+    $user = User::factory()->create();
+    $user->assignRole('usuario');
+
+    $revision = createRevisionForTechnicalAuthorizationTest($user);
+
+    $technology = LaserTechnology::create([
+        'name' => 'CO2 para revisión enviada',
+        'active' => true,
+    ]);
+
+    $revision->update([
+        'submitted_at' => now(),
+    ]);
+
+    expect(
+        fn () => app(UpdateTechnicalInformation::class)->execute(
+            $user,
+            $revision,
+            [
+                'material_id' => $revision->material_id,
+                'work_type_id' => $revision->work_type_id,
+                'laser_technology_id' => $technology->id,
+                'material_color' => 'Cambio indebido',
+            ]
+        )
+    )->toThrow(AuthorizationException::class);
+
+    $revision->refresh();
+
+    expect($revision->material_color)->toBeNull()
+        ->and($revision->laser_technology_id)->toBeNull()
+        ->and($revision->submitted_at)->not->toBeNull();
 });
