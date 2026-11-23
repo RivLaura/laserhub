@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\ExperienceCatalogController;
 use App\Http\Controllers\ExperiencePhotoController;
+use App\Http\Controllers\ModerationDecisionController;
+use App\Http\Controllers\ModerationQueueController;
+use App\Http\Controllers\ModerationRevisionDetailController;
 use App\Http\Controllers\OwnExperienceController;
 use App\Http\Controllers\OwnExperienceHatchConfigurationsController;
 use App\Http\Controllers\OwnExperiencePhotoDeleteController;
@@ -91,6 +94,24 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->whereNumber('revision')
         ->whereNumber('photo')
         ->name('experiences.own.revisions.photos.replace');
+
+    Route::get('/moderation/revisions', ModerationQueueController::class)
+        ->name('moderation.revisions.index');
+
+    Route::get('/moderation/experiences/{experience}/revisions/{revision}', ModerationRevisionDetailController::class)
+        ->whereNumber('experience')
+        ->whereNumber('revision')
+        ->name('moderation.revisions.show');
+
+    Route::post('/moderation/experiences/{experience}/revisions/{revision}/approve', [ModerationDecisionController::class, 'approve'])
+        ->whereNumber('experience')
+        ->whereNumber('revision')
+        ->name('moderation.revisions.approve');
+
+    Route::post('/moderation/experiences/{experience}/revisions/{revision}/reject', [ModerationDecisionController::class, 'reject'])
+        ->whereNumber('experience')
+        ->whereNumber('revision')
+        ->name('moderation.revisions.reject');
 });
 
 Route::middleware('auth')
