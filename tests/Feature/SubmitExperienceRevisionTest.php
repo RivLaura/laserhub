@@ -20,7 +20,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
 
-    Storage::fake('public');
+    Storage::fake('experience_photos');
 });
 
 function createPendingRevisionForSubmissionTest(): array

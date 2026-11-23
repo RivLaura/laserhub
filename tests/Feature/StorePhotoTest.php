@@ -10,6 +10,7 @@ use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -46,10 +47,11 @@ function createRevisionForPhotoTest(
 }
 
 it('stores a photo and associates it with the revision', function () {
+    Storage::fake('experience_photos');
     Storage::fake('public');
 
     /** @var FilesystemAdapter $disk */
-    $disk = Storage::disk('public');
+    $disk = Storage::disk('experience_photos');
 
     $user = User::factory()->create();
     $user->assignRole('usuario');
@@ -76,6 +78,8 @@ it('stores a photo and associates it with the revision', function () {
 
     $disk->assertExists($photo->path);
 
+    Storage::disk('public')->assertMissing($photo->path);
+
     $this->assertDatabaseHas('photos', [
         'id' => $photo->id,
         'experience_revision_id' => $revision->id,
@@ -85,10 +89,10 @@ it('stores a photo and associates it with the revision', function () {
 });
 
 it('keeps photos independent between revisions', function () {
-    Storage::fake('public');
+    Storage::fake('experience_photos');
 
     /** @var FilesystemAdapter $disk */
-    $disk = Storage::disk('public');
+    $disk = Storage::disk('experience_photos');
 
     $user = User::factory()->create();
     $user->assignRole('usuario');
@@ -154,10 +158,10 @@ it('keeps photos independent between revisions', function () {
 });
 
 it('rejects an invalid file before storing it', function () {
-    Storage::fake('public');
+    Storage::fake('experience_photos');
 
     /** @var FilesystemAdapter $disk */
-    $disk = Storage::disk('public');
+    $disk = Storage::disk('experience_photos');
 
     $user = User::factory()->create();
     $user->assignRole('usuario');
@@ -178,7 +182,7 @@ it('rejects an invalid file before storing it', function () {
 });
 
 it('prevents another user from uploading photos to an experience', function () {
-    Storage::fake('public');
+    Storage::fake('experience_photos');
 
     $owner = User::factory()->create();
     $owner->assignRole('usuario');
@@ -199,11 +203,11 @@ it('prevents another user from uploading photos to an experience', function () {
     )->toThrow(AuthorizationException::class);
 
     expect($revision->photos()->count())->toBe(0)
-        ->and(Storage::disk('public')->allFiles())->toBeEmpty();
+        ->and(Storage::disk('experience_photos')->allFiles())->toBeEmpty();
 });
 
 it('prevents uploading photos to historical revisions', function () {
-    Storage::fake('public');
+    Storage::fake('experience_photos');
 
     $owner = User::factory()->create();
     $owner->assignRole('usuario');
@@ -225,11 +229,11 @@ it('prevents uploading photos to historical revisions', function () {
     )->toThrow(AuthorizationException::class);
 
     expect($historical->photos()->count())->toBe(0)
-        ->and(Storage::disk('public')->allFiles())->toBeEmpty();
+        ->and(Storage::disk('experience_photos')->allFiles())->toBeEmpty();
 });
 
 it('prevents uploading photos to moderated revisions', function () {
-    Storage::fake('public');
+    Storage::fake('experience_photos');
 
     $owner = User::factory()->create();
     $owner->assignRole('usuario');
@@ -261,5 +265,54 @@ it('prevents uploading photos to moderated revisions', function () {
     )->toThrow(AuthorizationException::class);
 
     expect($revision->photos()->count())->toBe(0)
-        ->and(Storage::disk('public')->allFiles())->toBeEmpty();
+        ->and(Storage::disk('experience_photos')->allFiles())->toBeEmpty();
+});
+
+test('outer transaction rollback removes a newly uploaded photo', function () {
+    Storage::fake('experience_photos');
+
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+
+    $revision = createRevisionForPhotoTest($owner);
+
+    $storedPath = null;
+
+    expect(function () use (
+        $owner,
+        $revision,
+        &$storedPath
+    ): void {
+        DB::transaction(function () use (
+            $owner,
+            $revision,
+            &$storedPath
+        ): void {
+            $photo = app(StorePhoto::class)->execute(
+                $owner,
+                $revision,
+                UploadedFile::fake()->image('temporal.jpg')
+            );
+
+            $storedPath = $photo->path;
+
+            Storage::disk('experience_photos')
+                ->assertExists($storedPath);
+
+            throw new RuntimeException(
+                'Reversión externa de prueba'
+            );
+        });
+    })->toThrow(
+        RuntimeException::class,
+        'Reversión externa de prueba'
+    );
+
+    // La fotografía no debe permanecer registrada.
+    expect($storedPath)->not->toBeNull()
+        ->and($revision->photos()->count())->toBe(0);
+
+    // Tampoco debe quedar un archivo huérfano.
+    expect(Storage::disk('experience_photos')->allFiles())
+        ->toBeEmpty();
 });

@@ -21,7 +21,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
 
-    Storage::fake('public');
+    Storage::fake('experience_photos');
 });
 
 test('complete moderation cycle preserves revision and moderation history', function () {

@@ -21,7 +21,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
 
-    Storage::fake('public');
+    Storage::fake('experience_photos');
 });
 
 function createRevisionForModerationRecordTest(
@@ -60,7 +60,7 @@ function createRevisionForModerationRecordTest(
 
     $file = UploadedFile::fake()->image('resultado.jpg');
 
-    $path = Storage::disk('public')->putFileAs(
+    $path = Storage::disk('experience_photos')->putFileAs(
         "experiences/{$experience->id}/revisions/{$revision->id}",
         $file,
         'resultado.jpg'
