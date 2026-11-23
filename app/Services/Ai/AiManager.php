@@ -4,6 +4,7 @@ namespace App\Services\Ai;
 
 use App\Services\Ai\Contracts\AiProvider;
 use App\Services\Ai\Exceptions\AiProviderException;
+use App\Services\Ai\Providers\OllamaProvider;
 use Closure;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
@@ -19,11 +20,13 @@ class AiManager
 {
     /**
      * Drivers incluidos en la aplicación.
-     * SCRUM-156 agrega 'ollama' y SCRUM-157 agrega 'gemini'.
+     * Pendiente: SCRUM-157 agrega 'gemini'.
      *
      * @var array<string, class-string<AiProvider>>
      */
-    private const DRIVERS = [];
+    private const DRIVERS = [
+        'ollama' => OllamaProvider::class,
+    ];
 
     /** @var array<string, Closure(array<string, mixed>): AiProvider> */
     private array $factories = [];

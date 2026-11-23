@@ -117,6 +117,37 @@ Sin GPU aparece `library=cpu`. Con un modelo cargado, la columna `PROCESSOR` deb
 ./vendor/bin/sail exec ollama ollama ps
 ```
 
+### Verificar desde Laravel
+
+El comando `ai:ping` (SCRUM-156) muestra el proveedor, si está configurado y si tiene los modelos instalados, y hace una prueba de chat. Nunca muestra URLs ni claves. Termina con código 0 si el chat respondió y con 1 si no.
+
+```bash
+./vendor/bin/sail artisan ai:ping
+./vendor/bin/sail artisan ai:ping --provider=ollama --warm
+```
+
+Salida esperada:
+
+```text
+Proveedor: ollama
+Configurado: sí
+Disponible: sí (Modelos disponibles.)
+Precarga de modelos: 17063 ms
+Chat: OK (445 ms)
+```
+
+`--warm` precarga el modelo de chat y el de embeddings con un tiempo de espera propio (`OLLAMA_WARMUP_TIMEOUT`, 300 s por defecto).
+
+**Arranque en frío.** Tiempos medidos con una RTX 3060 Ti y `llama3.2`:
+
+| Situación | Primera respuesta |
+| --- | --- |
+| Primera carga después de iniciar Docker (el modelo se lee del disco) | 104 a 136 s |
+| Después de `sail restart ollama` | ~17 s |
+| Modelo ya cargado (dentro de `OLLAMA_KEEP_ALIVE`) | menos de 0,5 s |
+
+La primera carga puede acercarse o superar `OLLAMA_TIMEOUT` (120 s). Por eso, después de `sail up`, conviene ejecutar una vez `./vendor/bin/sail artisan ai:ping --warm` antes de usar el asistente. Con CPU los tiempos son mayores.
+
 ## Recursos aproximados
 
 | Elemento | Disco |

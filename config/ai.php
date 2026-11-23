@@ -48,6 +48,10 @@ return [
             // Modelos con razonamiento (Gemma 4): pensando, gastan el límite de tokens en el
             // razonamiento y pueden devolver una respuesta vacía o tardar diez veces más.
             'think' => (bool) env('OLLAMA_THINK', false),
+            // Precarga de modelos (ai:ping --warm): el arranque en frío puede superar timeout.
+            'warmup_timeout' => (int) env('OLLAMA_WARMUP_TIMEOUT', 300),
+            // Tiempo que los modelos quedan en memoria tras la precarga (mismo valor que el servicio de Sail).
+            'keep_alive' => env('OLLAMA_KEEP_ALIVE', '30m'),
         ],
 
         'gemini' => [
