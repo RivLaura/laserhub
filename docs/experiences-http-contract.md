@@ -1,0 +1,314 @@
+# Comunidad Láser — Contrato HTTP de experiencias
+
+**Tarea:** SCRUM-211 — Implementar rutas y controladores de experiencias
+**Destino:** `docs/experiences-http-contract.md`
+**Dirigido a:** Integración del frontend (Alejandro)
+**Verificación:** 23/11/2026 — suite general: 409 pruebas, 1474 aserciones.
+
+## 1. Convenciones generales
+
+- Las rutas están registradas en `routes/web.php` y devuelven JSON en los controladores de experiencias.
+- Salvo la consulta protegida de imágenes, las operaciones del módulo requieren sesión iniciada, correo verificado y permisos específicos. El usuario solo administra sus propias experiencias.
+- Para obtener errores JSON, enviar `Accept: application/json`.
+- En operaciones POST, PUT, PATCH y DELETE incluir el token CSRF de Laravel (por ejemplo, `X-CSRF-TOKEN` o la cabecera configurada para la sesión). Si se utiliza `fetch` desde el mismo origen, incluir `credentials: 'same-origin'`.
+- Para JSON enviar `Content-Type: application/json`; para archivos, enviar `FormData` y dejar que el navegador configure `multipart/form-data` con su límite (*boundary*).
+- Las rutas que contienen `{experience}`, `{revision}` o `{photo}` requieren identificadores numéricos. No usar IDs de recursos de otros usuarios o revisiones.
+- Estados de experiencia: `pending`, `approved`, `rejected`. `pending` no significa necesariamente «enviada»: verificar `revision.submitted_at`. Las revisiones sin envío conservan `submitted_at: null`.
+- La respuesta a una validación fallida suele ser `422` con el objeto `errors` de Laravel; `401` indica falta de autenticación; `403`, falta de permiso o revisión inmutable; `404`, recurso inexistente o que no pertenece a la relación autorizada.
+
+## 2. Índice de endpoints
+
+| Método | Ruta | Nombre de ruta Laravel | Éxito |
+|---|---|---|---|
+| GET | `/experience-catalogs` | `experiences.catalogs.index` | 200 |
+| GET | `/my-experiences` | `experiences.own.index` | 200 |
+| POST | `/my-experiences` | `experiences.own.store` | 201 |
+| GET | `/my-experiences/{experience}` | `experiences.own.show` | 200 |
+| DELETE | `/my-experiences/{experience}` | `experiences.own.destroy` | 204 |
+| PATCH | `/my-experiences/{experience}/revisions/{revision}` | `experiences.own.revisions.update` | 200 |
+| PUT | `/my-experiences/{experience}/revisions/{revision}/technical-information` | `experiences.own.revisions.technical.update` | 200 |
+| PUT | `/my-experiences/{experience}/revisions/{revision}/technical-parameters` | `experiences.own.revisions.parameters.update` | 200 |
+| PUT | `/my-experiences/{experience}/revisions/{revision}/hatch-configurations` | `experiences.own.revisions.hatch.update` | 200 |
+| POST | `/my-experiences/{experience}/revisions/{revision}/corrections` | `experiences.own.revisions.corrections.store` | 201 |
+| POST | `/my-experiences/{experience}/revisions/{revision}/submissions` | `experiences.own.revisions.submissions.store` | 200 |
+| POST | `/my-experiences/{experience}/revisions/{revision}/versions` | `experiences.own.revisions.versions.store` | 201 o 200 |
+| POST | `/my-experiences/{experience}/revisions/{revision}/photos` | `experiences.own.revisions.photos.store` | 201 |
+| PATCH | `/my-experiences/{experience}/revisions/{revision}/photos/{photo}` | `experiences.own.revisions.photos.update` | 200 |
+| DELETE | `/my-experiences/{experience}/revisions/{revision}/photos/{photo}` | `experiences.own.revisions.photos.destroy` | 204 |
+| GET | `/experience-photos/{photo}` | `experience-photos.show` | 200, si la política permite acceder |
+
+**Total: 16 rutas únicas.** La consulta GET de fotografías pertenece al controlador de acceso privado ya existente; su autorización depende de la visibilidad de la revisión.
+
+## 3. Catálogos y listado
+
+### GET `/experience-catalogs`
+
+Devuelve catálogos activos, ordenados, para completar el formulario. Claves principales: `materials`, `work_types`, `laser_technologies`, `machines`, `software`. Las máquinas incluyen la referencia a su tecnología láser asociada. Usar siempre los IDs devueltos en la selección de materiales, tipos de trabajo, máquinas, tecnologías y software.
+
+### GET `/my-experiences`
+
+Respuesta paginada de Laravel. Filtros de consulta opcionales:
+
+| Parámetro | Valores |
+|---|---|
+| `status` | `pending`, `approved`, `rejected` |
+| `search` | búsqueda por título de la revisión vigente, máximo 100 caracteres |
+| `sort_by` | `created_at`, `updated_at`, `id`; predeterminado `created_at` |
+| `sort_direction` | `asc` o `desc`; predeterminado `desc` |
+| `per_page` | entero entre 1 y 100; predeterminado 15 |
+| `page` | página de paginación |
+
+Cada elemento de `data` contiene `id`, `status`, `created_at`, `updated_at`, `latest_revision` (`id`, `version_number`, `title`, `submitted_at`), `can_edit` y `can_start_new_revision`.
+
+Ejemplo: `GET /my-experiences?status=pending&search=MDF&per_page=10&page=1`.
+
+### GET `/my-experiences/{experience}`
+
+Admite `?revision_id=123` para ver una revisión histórica propia. Si se omite, devuelve la revisión vigente.
+
+La respuesta contiene:
+
+- `experience`: ID, estado, fechas de creación y actualización.
+- `revision`: título, descripción, resultado, información técnica, catálogos relacionados, `technical_parameters`, `hatch_configurations` (con `parameters`), `photos` (con URL autorizada), `moderations` y `submitted_at`.
+- `revision_history`: versiones e IDs disponibles.
+- `is_latest_revision`, `can_edit`, `can_start_new_revision`, `can_create_correction`.
+
+**Frontend:** usar `can_edit` para habilitar controles de edición, `can_create_correction` para mostrar el inicio de correcciones y `can_start_new_revision` para mostrar nuevas versiones de aprobadas. No inferir editabilidad únicamente a partir de `status`.
+
+## 4. Crear y actualizar experiencias
+
+### POST `/my-experiences`
+
+Crea la experiencia en `pending` con revisión número 1, aún sin enviar.
+
+Campos requeridos: `title` (texto, máximo 255), `description`, `result`, `material_id`, `work_type_id` y una tecnología láser válida o máquina seleccionada. El servidor exige `laser_technology_id` si no se incluye `machine_id`.
+
+Campos opcionales: `material_color`, `material_variant`, `material_thickness`, `material_thickness_unit`, `laser_technology_id`, `machine_id`, `software_id`, `observations`, `design_characteristics`. Si se indica espesor, informar también su unidad. Los catálogos nuevos seleccionados deben estar activos; la máquina y la tecnología, si se indican juntas, deben ser compatibles.
+
+Ejemplo de JSON:
+
+```json
+{
+  "title": "Grabado sobre MDF",
+  "description": "Preparación del diseño y procedimiento utilizado.",
+  "result": "Grabado definido y uniforme.",
+  "material_id": 1,
+  "work_type_id": 2,
+  "laser_technology_id": 1,
+  "material_thickness": 3,
+  "material_thickness_unit": "mm"
+}
+```
+
+El ejemplo supone IDs existentes y activos. Respuesta `201` con `experience.id`, `experience.status`, `revision.id`, `revision.version_number` y cabecera `Location` al detalle.
+
+### PATCH `/my-experiences/{experience}/revisions/{revision}`
+
+Actualización **parcial descriptiva** de la revisión vigente editable. Campos: `title`, `description`, `result`, `observations`, `design_characteristics`. Los tres primeros requieren texto no vacío si se envían; los otros dos pueden ser `null`. La respuesta contiene `experience` y `revision` actualizada. No usar aquí los campos técnicos ni IDs ajenos.
+
+### PUT `/my-experiences/{experience}/revisions/{revision}/technical-information`
+
+Reemplaza el conjunto de información técnica. Enviar los campos obligatorios `material_id`, `work_type_id` y `machine_id` o `laser_technology_id`, junto con los opcionales que se desee conservar:
+
+`material_color`, `material_variant`, `material_thickness`, `material_thickness_unit`, `machine_id`, `laser_technology_id`, `software_id`, `observations`, `design_characteristics`.
+
+**Importante:** esta operación es un reemplazo completo: algunos campos opcionales omitidos se guardan como `null`. El frontend debe incluir los valores existentes que quiera preservar. Respuesta `200` con `experience` y `revision` técnica actualizada.
+
+### PUT `/my-experiences/{experience}/revisions/{revision}/technical-parameters`
+
+Sustituye todos los parámetros técnicos variables de esa revisión. El cuerpo debe incluir `parameters`, un arreglo ordenado; `[]` elimina todos los parámetros de la revisión editable.
+
+```json
+{
+  "parameters": [
+    {"name": "Potencia", "value": 75, "unit": "%", "value_type": "number", "display_order": 1},
+    {"name": "Velocidad", "value": 300, "unit": "mm/s", "value_type": "number", "display_order": 2},
+    {"name": "Aire asistido", "value": true, "value_type": "boolean", "display_order": 3}
+  ]
+}
+```
+
+Cada objeto requiere `name`, `value` y `value_type`. Tipos admitidos: `number`, `boolean`, `text`, `string`. Opcionales: `unit`, `observation`, `display_order`. Los valores se normalizan a texto al persistir (`true` → `"1"`, `false` → `"0"`). Los errores de un elemento usan claves del tipo `parameters.0.value`. Respuesta `200` con `experience_id`, `revision_id`, `parameters` normalizados y ordenados.
+
+### PUT `/my-experiences/{experience}/revisions/{revision}/hatch-configurations`
+
+Sustituye todas las configuraciones Hatch de la revisión. `configurations: []` elimina las existentes. Se permiten hasta 50 configuraciones y hasta 100 parámetros por configuración.
+
+```json
+{
+  "configurations": [
+    {
+      "name": "Hatch principal",
+      "display_order": 1,
+      "observation": "Aplicar al relleno principal.",
+      "parameters": [
+        {"name": "Espaciado", "value": 0.05, "unit": "mm", "value_type": "number", "display_order": 1},
+        {"name": "Ángulo", "value": 45, "unit": "°", "value_type": "number", "display_order": 2}
+      ]
+    }
+  ]
+}
+```
+
+Una configuración admite `name`, `observation`, `display_order` y `parameters`; los parámetros Hatch admiten `name`, `value`, `value_type`, `unit` y `display_order`, **pero no observaciones individuales**. Respuesta `200` con `configurations` y sus `parameters` ya ordenados.
+
+## 5. Revisiones, correcciones y moderación
+
+### POST `/my-experiences/{experience}/revisions/{revision}/corrections`
+
+Solo aplica a experiencias `rejected` cuya **revisión vigente** tiene una decisión real de moderación `rejected`. Crea una nueva revisión sin envío, preservando la anterior y su moderación. Copia datos descriptivos, información técnica, parámetros y Hatch; **no copia fotografías**. Respuesta `201` con `experience`, `revision` nueva y `Location` al detalle con `revision_id`.
+
+No usar sobre un borrador de corrección que todavía no fue moderado.
+
+### POST `/my-experiences/{experience}/revisions/{revision}/versions`
+
+Solo aplica a una experiencia `approved` y a su revisión vigente. Recibe cambios descriptivos/técnicos; por ejemplo `{"title":"Grabado actualizado"}`. Si existen cambios relevantes, crea una nueva revisión editable, cambia la experiencia a `pending`, conserva el historial y devuelve `201` con `created: true` y `Location`. Si no hay cambios relevantes, devuelve `200` con `created: false` y la revisión original. Las fotografías anteriores no se copian a la nueva revisión.
+
+### POST `/my-experiences/{experience}/revisions/{revision}/submissions`
+
+Envía la revisión vigente editable a moderación. **No requiere un cuerpo JSON con campos nuevos.** Para una experiencia `pending`, realiza el primer envío; para una `rejected` con corrección preparada, efectúa el reenvío. Comprueba título, descripción, resultado, material, tipo de trabajo y **al menos una foto válida cuyo archivo exista físicamente**. Registra `submitted_at` y devuelve `200` con `experience` y `revision`; al reenviar una rechazada, la experiencia pasa a `pending`.
+
+No se puede enviar una revisión histórica, ya enviada, moderada o perteneciente a una experiencia `approved`. Una revisión enviada deja de ser editable.
+
+### DELETE `/my-experiences/{experience}`
+
+Elimina lógicamente una experiencia propia (`SoftDeletes`). No borra su historial de revisiones. Devuelve `204 No Content`. Una experiencia eliminada deja de aparecer en las consultas propias y no permite operaciones posteriores mediante estas rutas.
+
+## 6. Fotografías privadas
+
+### POST `/my-experiences/{experience}/revisions/{revision}/photos`
+
+Entrada **`multipart/form-data`**, no JSON:
+
+| Campo | Regla |
+|---|---|
+| `photo` | Archivo obligatorio JPEG/JPG, PNG o WebP, máximo 5120 KB (5 MB) |
+| `alt_text` | Texto opcional, máximo 255 caracteres, admite `null` |
+| `display_order` | Entero opcional entre 0 y 4294967295, admite `null` |
+
+Respuesta `201`:
+
+```json
+{
+  "experience_id": 12,
+  "revision_id": 24,
+  "photo": {
+    "id": 8,
+    "file_name": "resultado.jpg",
+    "mime_type": "image/jpeg",
+    "file_size": 10324,
+    "alt_text": "Resultado del grabado",
+    "display_order": 1,
+    "url": "https://servidor.example/experience-photos/8"
+  }
+}
+```
+
+Los IDs y la URL del ejemplo son ilustrativos. La respuesta incluye `Location` con la URL protegida. No se expone el campo `path` ni se sirve el archivo desde el disco público.
+
+### GET `/experience-photos/{photo}`
+
+Devuelve la imagen **solo cuando la política permite ver su revisión**. La respuesta usa el `Content-Type` de la imagen, `Cache-Control: private, no-store, max-age=0` y `X-Content-Type-Options: nosniff`. Una foto privada de otro usuario no debe utilizarse en vistas no autorizadas. El detalle de la experiencia ya incluye la URL en `revision.photos[*].url`.
+
+### PATCH `/my-experiences/{experience}/revisions/{revision}/photos/{photo}`
+
+Actualización parcial únicamente de `alt_text` y `display_order`:
+
+```json
+{"alt_text":"Grabado sobre MDF de 3 mm","display_order":2}
+```
+
+Debe incluir al menos uno de esos campos reconocidos. Admite `null` para limpiarlos. No modifica el archivo, su tipo, nombre, tamaño, ruta ni relación con la revisión. Respuesta `200` con `experience_id`, `revision_id` y `photo` actualizada, incluida su URL.
+
+### DELETE `/my-experiences/{experience}/revisions/{revision}/photos/{photo}`
+
+Elimina una fotografía de una revisión **editable**; devuelve `204 No Content`. La eliminación del archivo físico se programa después de confirmar la transacción de base de datos. No puede borrar fotografías de otra revisión, versiones históricas o revisiones ya enviadas.
+
+Si la revisión queda sin fotografías, el endpoint de envío a moderación la rechazará hasta que se incorpore otra válida.
+
+## 7. Integración básica con JavaScript
+
+Ejemplo para una vista Blade que incluya la etiqueta meta CSRF habitual:
+
+```js
+const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+
+async function requestJson(url, method = 'GET', body = undefined) {
+  const response = await fetch(url, {
+    method,
+    credentials: 'same-origin',
+    headers: {
+      Accept: 'application/json',
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+
+  if (response.status === 204) return null;
+  const payload = await response.json();
+  if (!response.ok) throw payload;
+  return payload;
+}
+
+// Guardar parámetros variables:
+await requestJson(
+  `/my-experiences/${experienceId}/revisions/${revisionId}/technical-parameters`,
+  'PUT',
+  { parameters: [{ name: 'Potencia', value: 60, value_type: 'number' }] },
+);
+```
+
+Para subir una fotografía:
+
+```js
+const form = new FormData();
+form.append('photo', fileInput.files[0]);
+form.append('alt_text', 'Resultado del trabajo');
+
+const response = await fetch(
+  `/my-experiences/${experienceId}/revisions/${revisionId}/photos`,
+  {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      Accept: 'application/json',
+      ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
+    },
+    body: form,
+  },
+);
+
+const payload = await response.json();
+if (!response.ok) throw payload;
+const imageUrl = payload.photo.url;
+```
+
+**No definir manualmente `Content-Type` en la carga multipart**: el navegador agregará el `boundary` correcto.
+
+## 8. Flujo recomendado para el frontend
+
+1. Consultar `GET /experience-catalogs` y construir las opciones del formulario.
+2. Crear la experiencia con `POST /my-experiences`.
+3. Guardar los bloques del formulario: `PATCH` descriptivo, `PUT` técnico, `PUT` de parámetros y `PUT` de Hatch. En los PUT enviar el conjunto completo del bloque correspondiente.
+4. Cargar una o más fotos con POST multipart.
+5. Consultar el detalle para mostrar fotos, historial y banderas `can_edit`, `can_start_new_revision`, `can_create_correction`.
+6. Enviar la revisión con POST `submissions` cuando esté completa.
+7. Si moderación rechaza la revisión, crear una corrección con POST `corrections`; editar la nueva versión, subir fotografías nuevas y reenviar con POST `submissions`.
+8. Si la experiencia está aprobada y necesita cambios, generar una versión con POST `versions`, editarla y luego enviarla a moderación.
+
+## 9. Seguridad y errores que debe manejar la interfaz
+
+- **401:** redirigir o mostrar inicio de sesión.
+- **403:** no ofrecer edición sobre revisiones históricas, enviadas o no autorizadas.
+- **404:** recurso no encontrado o fuera del ámbito del propietario; no exponer detalles de recursos ajenos.
+- **422:** mostrar mensajes de `errors` junto a los campos correspondientes, incluidas claves anidadas como `parameters.0.value` o `configurations.0.parameters.0.value`.
+- **419:** posible error de token CSRF/sesión en rutas web; manejar de manera coherente con la autenticación de Laravel.
+- **204:** no intentar interpretar un cuerpo JSON; la respuesta está vacía.
+
+## 10. Estado de verificación y alcance
+
+- La implementación local superó 409 pruebas y 1474 aserciones en la suite general de la rama SCRUM-211.
+- El formato de las respuestas descritas corresponde a las rutas y controladores implementados para esa tarea.
+- El contrato no incluye endpoints públicos de descubrimiento de experiencias, acciones de moderador ni APIs de chatbot; son funcionalidades separadas.
+- Este archivo debe revisarse junto con `route:list` y las pruebas HTTP si cambian los controladores antes de integrar el frontend.

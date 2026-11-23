@@ -1,12 +1,89 @@
 <?php
 
+use App\Http\Controllers\ExperienceCatalogController;
 use App\Http\Controllers\ExperiencePhotoController;
+use App\Http\Controllers\OwnExperienceController;
+use App\Http\Controllers\OwnExperienceHatchConfigurationsController;
+use App\Http\Controllers\OwnExperiencePhotoDeleteController;
+use App\Http\Controllers\OwnExperiencePhotoMetadataController;
+use App\Http\Controllers\OwnExperiencePhotoUploadController;
+use App\Http\Controllers\OwnExperienceTechnicalInformationController;
+use App\Http\Controllers\OwnExperienceTechnicalParametersController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::view('dashboard', 'dashboard')->name('dashboard');
+
+    Route::get('/experience-catalogs', ExperienceCatalogController::class)
+        ->name('experiences.catalogs.index');
+
+    Route::get('/my-experiences', [OwnExperienceController::class, 'index'])
+        ->name('experiences.own.index');
+
+    Route::get('/my-experiences/{experience}', [OwnExperienceController::class, 'show'])
+        ->whereNumber('experience')
+        ->name('experiences.own.show');
+
+    Route::post('/my-experiences', [OwnExperienceController::class, 'store'])
+        ->name('experiences.own.store');
+
+    Route::patch('/my-experiences/{experience}/revisions/{revision}', [OwnExperienceController::class, 'update'])
+        ->whereNumber('experience')
+        ->whereNumber('revision')
+        ->name('experiences.own.revisions.update');
+
+    Route::delete('/my-experiences/{experience}', [OwnExperienceController::class, 'destroy'])
+        ->whereNumber('experience')
+        ->name('experiences.own.destroy');
+
+    Route::post('/my-experiences/{experience}/revisions/{revision}/corrections', [OwnExperienceController::class, 'storeCorrection'])
+        ->whereNumber('experience')
+        ->whereNumber('revision')
+        ->name('experiences.own.revisions.corrections.store');
+
+    Route::post('/my-experiences/{experience}/revisions/{revision}/submissions', [OwnExperienceController::class, 'submit'])
+        ->whereNumber('experience')
+        ->whereNumber('revision')
+        ->name('experiences.own.revisions.submissions.store');
+
+    Route::post('/my-experiences/{experience}/revisions/{revision}/versions', [OwnExperienceController::class, 'storeApprovedVersion'])
+        ->whereNumber('experience')
+        ->whereNumber('revision')
+        ->name('experiences.own.revisions.versions.store');
+
+    Route::put('/my-experiences/{experience}/revisions/{revision}/technical-information', OwnExperienceTechnicalInformationController::class)
+        ->whereNumber('experience')
+        ->whereNumber('revision')
+        ->name('experiences.own.revisions.technical.update');
+
+    Route::put('/my-experiences/{experience}/revisions/{revision}/technical-parameters', OwnExperienceTechnicalParametersController::class)
+        ->whereNumber('experience')
+        ->whereNumber('revision')
+        ->name('experiences.own.revisions.parameters.update');
+
+    Route::put('/my-experiences/{experience}/revisions/{revision}/hatch-configurations', OwnExperienceHatchConfigurationsController::class)
+        ->whereNumber('experience')
+        ->whereNumber('revision')
+        ->name('experiences.own.revisions.hatch.update');
+
+    Route::post('/my-experiences/{experience}/revisions/{revision}/photos', OwnExperiencePhotoUploadController::class)
+        ->whereNumber('experience')
+        ->whereNumber('revision')
+        ->name('experiences.own.revisions.photos.store');
+
+    Route::delete('/my-experiences/{experience}/revisions/{revision}/photos/{photo}', OwnExperiencePhotoDeleteController::class)
+        ->whereNumber('experience')
+        ->whereNumber('revision')
+        ->whereNumber('photo')
+        ->name('experiences.own.revisions.photos.destroy');
+
+    Route::patch('/my-experiences/{experience}/revisions/{revision}/photos/{photo}', OwnExperiencePhotoMetadataController::class)
+        ->whereNumber('experience')
+        ->whereNumber('revision')
+        ->whereNumber('photo')
+        ->name('experiences.own.revisions.photos.update');
 });
 
 Route::middleware('auth')
