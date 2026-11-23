@@ -19,9 +19,9 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
 
-    Storage::fake('public');
+    Storage::fake('experience_photos');
 
-    Storage::disk('public')->putFileAs(
+    Storage::disk('experience_photos')->putFileAs(
         'experiences/test',
         UploadedFile::fake()->image('correction.jpg'),
         'correction.jpg'

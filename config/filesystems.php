@@ -38,6 +38,15 @@ return [
             'report' => false,
         ],
 
+        'experience_photos' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/experience-photos'),
+            'visibility' => 'private',
+            'serve' => false,
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

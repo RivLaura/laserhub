@@ -12,13 +12,18 @@ class RevisionPhotoValidator
     {
         $allowedMimeTypes = (array) config('photos.allowed_mime_types');
         $maxBytes = (int) config('photos.max_size_kb') * 1024;
+        $disk = (string) config('photos.disk');
 
         return $revision->photos()->get()->contains(
-            function (Photo $photo) use ($allowedMimeTypes, $maxBytes): bool {
+            function (Photo $photo) use (
+                $allowedMimeTypes,
+                $maxBytes,
+                $disk
+            ): bool {
                 return in_array($photo->mime_type, $allowedMimeTypes, true)
                     && $photo->file_size > 0
                     && $photo->file_size <= $maxBytes
-                    && Storage::disk('public')->exists($photo->path);
+                    && Storage::disk($disk)->exists($photo->path);
             }
         );
     }

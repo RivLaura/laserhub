@@ -18,7 +18,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
 
-    Storage::fake('public');
+    Storage::fake('experience_photos');
 });
 
 function createPendingRevisionForApprovalTest(): ExperienceRevision
@@ -55,7 +55,7 @@ function createPendingRevisionForApprovalTest(): ExperienceRevision
 
     $file = UploadedFile::fake()->image('resultado.jpg');
 
-    $path = Storage::disk('public')->putFileAs(
+    $path = Storage::disk('experience_photos')->putFileAs(
         'experiences/test',
         $file,
         'resultado.jpg'
@@ -347,7 +347,7 @@ test('administrator cannot approve when the photo file is missing', function () 
 
     $photo = $revision->photos()->first();
 
-    Storage::disk('public')->delete($photo->path);
+    Storage::disk('experience_photos')->delete($photo->path);
 
     expect(
         fn () => app(ApproveExperienceRevision::class)->execute(

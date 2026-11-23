@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'disk' => 'experience_photos',
+
     'allowed_mime_types' => [
         'image/jpeg',
         'image/png',
