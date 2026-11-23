@@ -2,8 +2,14 @@
 
 use App\Services\Ai\AiManager;
 use App\Services\Ai\Exceptions\AiProviderException;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Tests\Support\FakeAiProvider;
+
+beforeEach(function () {
+    // Ollama ya está registrado: ninguna prueba debe salir a la red.
+    Http::preventStrayRequests();
+});
 
 /**
  * Registra proveedores falsos en el AiManager y los configura como principal y alternativo.
