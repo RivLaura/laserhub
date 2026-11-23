@@ -6,6 +6,7 @@ use App\Http\Controllers\OwnExperienceController;
 use App\Http\Controllers\OwnExperienceHatchConfigurationsController;
 use App\Http\Controllers\OwnExperiencePhotoDeleteController;
 use App\Http\Controllers\OwnExperiencePhotoMetadataController;
+use App\Http\Controllers\OwnExperiencePhotoReplaceController;
 use App\Http\Controllers\OwnExperiencePhotoUploadController;
 use App\Http\Controllers\OwnExperienceTechnicalInformationController;
 use App\Http\Controllers\OwnExperienceTechnicalParametersController;
@@ -84,6 +85,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->whereNumber('revision')
         ->whereNumber('photo')
         ->name('experiences.own.revisions.photos.update');
+
+    Route::post('/my-experiences/{experience}/revisions/{revision}/photos/{photo}/replace', OwnExperiencePhotoReplaceController::class)
+        ->whereNumber('experience')
+        ->whereNumber('revision')
+        ->whereNumber('photo')
+        ->name('experiences.own.revisions.photos.replace');
 });
 
 Route::middleware('auth')
