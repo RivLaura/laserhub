@@ -242,7 +242,6 @@ test('flujo HTTP completo: creación, rechazo, corrección, reenvío y aprobaci�
         ->and($experience->revisions()->firstWhere('id', $correctedId)->moderations()->count())->toBe(1);
 });
 
-
 test('flujo HTTP: editar experiencia aprobada genera nueva version y conserva historial', function () {
     // 1. Preparar usuarios y catálogos.
     $author = User::factory()->create();
