@@ -1,0 +1,80 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| Asistente de IA (SCRUM-172)
+|--------------------------------------------------------------------------
+|
+| Toda la configuración de IA vive en este archivo, no en config/services.php,
+| para mantener juntos los proveedores, el RAG, los mensajes y la evidencia.
+|
+| Las credenciales (GEMINI_API_KEY) se leen solo aquí con env(). El resto de la
+| aplicación usa config('ai.providers.gemini.api_key'), lo que mantiene la
+| compatibilidad con `php artisan config:cache`. La clave nunca se envía a
+| vistas, logs ni respuestas, y ninguna variable de IA lleva el prefijo VITE_.
+|
+*/
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Proveedores de IA (arquitectura híbrida)
+    |--------------------------------------------------------------------------
+    |
+    | AI_PROVIDER: proveedor principal. Desarrollo: ollama. Desplegado: gemini.
+    | AI_FALLBACK_PROVIDER: contingencia si el principal falla (null = ninguna).
+    | Cambiar de proveedor no requiere modificar la lógica del chatbot.
+    |
+    */
+
+    'provider' => env('AI_PROVIDER', 'ollama'),
+    'fallback_provider' => env('AI_FALLBACK_PROVIDER'),
+
+    'providers' => [
+        'ollama' => [
+            // Servicio "ollama" de Sail (SCRUM-155). Con Ollama nativo en el host: http://host.docker.internal:11434
+            'url' => env('OLLAMA_URL', 'http://ollama:11434'),
+            'timeout' => (int) env('OLLAMA_TIMEOUT', 120),
+            'connect_timeout' => (int) env('OLLAMA_CONNECT_TIMEOUT', 3),
+            'chat_model' => env('OLLAMA_CHAT_MODEL', 'llama3.2'),
+            'embed_model' => env('OLLAMA_EMBED_MODEL', 'nomic-embed-text'),
+            'max_output_tokens' => (int) env('OLLAMA_MAX_OUTPUT_TOKENS', 500),
+            // Prefijos requeridos por nomic-embed-text; vaciarlos con otros modelos.
+            'query_prefix' => env('OLLAMA_QUERY_PREFIX', 'search_query: '),
+            'document_prefix' => env('OLLAMA_DOCUMENT_PREFIX', 'search_document: '),
+            // Calibrado con nomic-embed-text en español. Cambia con cada modelo.
+            'similarity_threshold' => (float) env('OLLAMA_SIMILARITY_THRESHOLD', 0.60),
+            // Modelos con razonamiento (Gemma 4): pensando, gastan el límite de tokens en el
+            // razonamiento y pueden devolver una respuesta vacía o tardar diez veces más.
+            'think' => (bool) env('OLLAMA_THINK', false),
+        ],
+
+        'gemini' => [
+            'url' => env('GEMINI_URL', 'https://generativelanguage.googleapis.com/v1beta'),
+            // Clave secreta: solo en el .env local o en las variables de entorno del servidor.
+            'api_key' => env('GEMINI_API_KEY'),
+            // Revisión de la API y modelos: a verificar contra la documentación vigente en SCRUM-157.
+            'api_revision' => env('GEMINI_API_REVISION', '2026-05-20'),
+            'timeout' => (int) env('GEMINI_TIMEOUT', 30),
+            'connect_timeout' => (int) env('GEMINI_CONNECT_TIMEOUT', 5),
+            'chat_model' => env('GEMINI_CHAT_MODEL', 'gemini-3.5-flash-lite'),
+            'embed_model' => env('GEMINI_EMBED_MODEL', 'gemini-embedding-2'),
+            'embed_dimensions' => (int) env('GEMINI_EMBED_DIMENSIONS', 768),
+            'max_output_tokens' => (int) env('GEMINI_MAX_OUTPUT_TOKENS', 1024),
+            // SIN calibrar: ajustar antes de desplegar.
+            'similarity_threshold' => (float) env('GEMINI_SIMILARITY_THRESHOLD', 0.60),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Próximas secciones
+    |--------------------------------------------------------------------------
+    |
+    | Las secciones rag, messages, evidence y embeddings se incorporan en las
+    | tareas SCRUM-159, SCRUM-166, SCRUM-164 y SCRUM-192, respectivamente.
+    |
+    */
+
+];

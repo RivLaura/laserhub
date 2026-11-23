@@ -32,5 +32,18 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!--
+            Asistente de IA (SCRUM-172): fija el proveedor y vacía la clave de Gemini
+            para que ningún test use la clave real que un integrante tenga en su .env local.
+            Las pruebas de IA usan Http::fake() y nunca llaman a Ollama ni a Gemini reales.
+            force="true" y las entradas <server> también pisan las variables del entorno del
+            sistema (CI o servidor), porque Laravel lee primero $_SERVER.
+        -->
+        <env name="AI_PROVIDER" value="ollama" force="true"/>
+        <env name="AI_FALLBACK_PROVIDER" value="" force="true"/>
+        <env name="GEMINI_API_KEY" value="" force="true"/>
+        <server name="AI_PROVIDER" value="ollama" force="true"/>
+        <server name="AI_FALLBACK_PROVIDER" value="" force="true"/>
+        <server name="GEMINI_API_KEY" value="" force="true"/>
     </php>
 </phpunit>
