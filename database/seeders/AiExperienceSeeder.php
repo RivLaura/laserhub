@@ -26,6 +26,11 @@ use Illuminate\Database\Seeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use RuntimeException;
+use Symfony\Component\Console\Formatter\OutputFormatter;
+use Throwable;
 
 /**
  * Datos de prueba controlados para el módulo de IA (SCRUM-202).
@@ -42,14 +47,29 @@ use Illuminate\Support\Facades\Hash;
  * No hay ninguna experiencia de Corcho ni de Tela, y Goma tiene solo una rechazada,
  * para probar las consultas sobre materiales sin experiencias publicables.
  *
- * No se ejecuta en producción y no duplica datos: si la autora demo ya tiene
- * experiencias, no crea nada más.
+ * Seguridad (revisión del PR #63):
+ * - Solo se ejecuta en los entornos de ALLOWED_ENVIRONMENTS; en cualquier otro no escribe nada.
+ * - Nunca modifica una cuenta existente: si un correo demo ya existe y no es de una carga
+ *   demo completa anterior, aborta sin escribir.
+ * - La contraseña demo sale de AI_DEMO_PASSWORD (config ai.demo.demo_password) o se genera
+ *   al azar y se muestra una sola vez en la consola. No se guarda en ningún archivo.
+ * - Todo lo que es dato demo (usuarios, roles de esos usuarios y escenarios) va en una sola
+ *   transacción; si algo falla, también se borran las fotos guardadas.
+ * - Idempotencia: sin datos demo crea todo; con la carga completa no hace nada; con una carga
+ *   parcial o inconsistente aborta.
  */
 class AiExperienceSeeder extends Seeder
 {
-    /** Misma convención que UserFactory. Solo para datos de prueba locales. */
-    public const DEMO_PASSWORD = 'password';
+    /** Entornos donde se permite cargar los datos demo (lista de permitidos, no de excluidos). */
+    public const ALLOWED_ENVIRONMENTS = ['local', 'testing'];
 
+    /** Largo mínimo de AI_DEMO_PASSWORD. */
+    public const MIN_PASSWORD_LENGTH = 12;
+
+    /** Largo de la contraseña aleatoria cuando AI_DEMO_PASSWORD no está definida. */
+    public const GENERATED_PASSWORD_LENGTH = 20;
+
+    // Dominio reservado .test (RFC 2606): no puede recibir correo real.
     public const AUTHOR_EMAIL = 'autora.ia@comunidad-laser.test';
 
     public const SECOND_AUTHOR_EMAIL = 'autor2.ia@comunidad-laser.test';
@@ -62,36 +82,69 @@ class AiExperienceSeeder extends Seeder
 
     private User $moderator;
 
+    /** @var list<string> Rutas guardadas en el disco de fotos durante esta corrida. */
+    private array $storedPhotos = [];
+
     public function run(): void
     {
-        if (app()->isProduction()) {
-            $this->command?->warn('AiExperienceSeeder no se ejecuta en producción.');
+        // 1. Entorno: antes de cualquier escritura (ni roles, ni catálogos, ni usuarios).
+        if (! app()->environment(self::ALLOWED_ENVIRONMENTS)) {
+            $this->command?->warn(sprintf(
+                'AiExperienceSeeder solo se ejecuta en local o testing (entorno actual: %s).',
+                app()->environment(),
+            ));
 
             return;
         }
 
-        $this->call([RolePermissionSeeder::class, AiCatalogSeeder::class]);
+        // 2. Validaciones de solo lectura: contraseña configurada, cuentas y carga existentes.
+        $configuredPassword = $this->configuredPassword();
 
-        $this->author = $this->demoUser(self::AUTHOR_EMAIL, 'Autora', 'Demo IA', 'usuario');
-        $this->secondAuthor = $this->demoUser(self::SECOND_AUTHOR_EMAIL, 'Autor', 'Segundo IA', 'usuario');
-        $this->moderator = $this->demoUser(self::MODERATOR_EMAIL, 'Moderador', 'Demo IA', 'administrador');
-
-        if (Experience::withTrashed()->where('user_id', $this->author->id)->exists()) {
+        if ($this->existingDemoLoadIsComplete()) {
             $this->command?->warn('Los datos de prueba de IA ya existen; usá migrate:fresh --seed para recrearlos.');
 
             return;
         }
 
-        // Todo o nada: si un escenario falla, no queda una carga parcial que después
-        // bloquee el control de idempotencia. StorePhoto borra sus archivos al revertir.
-        DB::transaction(function (): void {
-            $this->seedApproved();
-            $this->seedRejectedThenCorrected();
-            $this->seedPending();
-            $this->seedRejected();
-            $this->seedApprovedThenModified();
-            $this->seedApprovedThenDeleted();
-        });
+        // 3. Roles y catálogos: quedan fuera de la transacción porque son idempotentes
+        // (firstOrCreate, nunca modifican lo existente) y no son datos demo, sino datos de
+        // referencia que también usa la aplicación. Si la carga demo falla, que queden no
+        // deja nada inconsistente y la próxima corrida los reutiliza.
+        $this->call([RolePermissionSeeder::class, AiCatalogSeeder::class]);
+
+        $password = $configuredPassword ?? Str::password(self::GENERATED_PASSWORD_LENGTH, symbols: false);
+
+        // 4. Datos demo: todo o nada.
+        $this->storedPhotos = [];
+
+        try {
+            DB::transaction(function () use ($password): void {
+                $this->author = $this->createDemoUser(self::AUTHOR_EMAIL, 'Autora', 'Demo IA', 'usuario', $password);
+                $this->secondAuthor = $this->createDemoUser(self::SECOND_AUTHOR_EMAIL, 'Autor', 'Segundo IA', 'usuario', $password);
+                $this->moderator = $this->createDemoUser(self::MODERATOR_EMAIL, 'Moderador', 'Demo IA', 'administrador', $password);
+
+                $this->seedApproved();
+                $this->seedRejectedThenCorrected();
+                $this->seedPending();
+                $this->seedRejected();
+                $this->seedApprovedThenModified();
+                $this->seedApprovedThenDeleted();
+            });
+        } catch (Throwable $exception) {
+            // StorePhoto ya borra sus archivos cuando se revierte la transacción externa
+            // (afterRollBack de la transacción anidada). Esto es una segunda red por si el
+            // rollback no llegara a ejecutar esos callbacks: no quedan archivos huérfanos.
+            $this->deleteStoredPhotos();
+
+            throw $exception;
+        }
+
+        if ($configuredPassword === null) {
+            $this->command?->warn(
+                'Contraseña generada para los usuarios demo (se muestra solo esta vez y no se guarda en ningún lado): '
+                .OutputFormatter::escape($password)
+            );
+        }
 
         $this->printSummary();
     }
@@ -250,13 +303,26 @@ class AiExperienceSeeder extends Seeder
     {
         $path = database_path("seeders/images/{$photo['file']}");
 
-        app(StorePhoto::class)->execute(
+        $stored = app(StorePhoto::class)->execute(
             $author,
             $revision,
             new UploadedFile($path, $photo['file'], 'image/jpeg', null, true),
             $photo['alt'],
             1,
         );
+
+        $this->storedPhotos[] = $stored->path;
+    }
+
+    private function deleteStoredPhotos(): void
+    {
+        $disk = Storage::disk((string) config('photos.disk'));
+
+        foreach ($this->storedPhotos as $path) {
+            $disk->delete($path);
+        }
+
+        $this->storedPhotos = [];
     }
 
     private function currentRevision(Experience $experience): ExperienceRevision
@@ -356,21 +422,155 @@ class AiExperienceSeeder extends Seeder
         ], $configurations, array_keys($configurations));
     }
 
-    private function demoUser(string $email, string $name, string $lastName, string $role): User
+    // --- Cuentas, contraseña e idempotencia --------------------------------------
+
+    /**
+     * Contraseña de AI_DEMO_PASSWORD, o null si no está definida (se genera una aleatoria).
+     */
+    private function configuredPassword(): ?string
     {
-        $user = User::firstOrCreate(['email' => $email], [
+        $password = config('ai.demo.demo_password');
+
+        if (! is_string($password) || $password === '') {
+            return null;
+        }
+
+        if (mb_strlen($password) < self::MIN_PASSWORD_LENGTH || strtolower($password) === 'password') {
+            throw new RuntimeException(sprintf(
+                'AI_DEMO_PASSWORD es demasiado simple: tiene que tener al menos %d caracteres y no puede ser "password". Cambiala o dejala vacía para generar una aleatoria.',
+                self::MIN_PASSWORD_LENGTH,
+            ));
+        }
+
+        return $password;
+    }
+
+    /**
+     * Solo lectura. true si ya existe la carga demo completa de una corrida anterior;
+     * false si no hay ningún dato demo. En cualquier otro caso aborta sin escribir.
+     */
+    private function existingDemoLoadIsComplete(): bool
+    {
+        $existing = User::whereIn('email', array_keys($this->expectedDemoRoles()))->get()->keyBy('email');
+
+        if ($existing->isEmpty()) {
+            return false;
+        }
+
+        // Una cuenta que no está en el estado demo esperado no la creó este seeder: no se toca.
+        foreach ($existing as $email => $user) {
+            if (! $this->isExpectedDemoAccount($user, $this->expectedDemoRoles()[$email])) {
+                throw $this->foreignAccount($user);
+            }
+        }
+
+        $actual = Experience::withTrashed()
+            ->whereIn('user_id', $existing->pluck('id'))
+            ->with('latestRevision')
+            ->get()
+            ->map(fn (Experience $experience): string => $this->manifestEntry(
+                (string) $experience->latestRevision?->title,
+                $experience->status,
+                $experience->trashed(),
+            ))
+            ->sort()
+            ->values()
+            ->all();
+
+        // Cuentas demo sin ninguna experiencia: no hay forma de saber de dónde salieron.
+        if ($actual === []) {
+            throw $this->foreignAccount($existing->first());
+        }
+
+        $expected = $this->expectedManifest();
+
+        if ($existing->count() !== count($this->expectedDemoRoles()) || $actual !== $expected) {
+            $missing = array_values(array_diff($expected, $actual));
+            $unexpected = array_values(array_diff($actual, $expected));
+
+            throw new RuntimeException(sprintf(
+                'Carga demo incompleta: hay %d de %d cuentas demo y %d de %d experiencias esperadas (faltan o difieren %d, sobran %d); usá migrate:fresh --seed.',
+                $existing->count(),
+                count($this->expectedDemoRoles()),
+                count($actual),
+                count($expected),
+                count($missing),
+                count($unexpected),
+            ));
+        }
+
+        return true;
+    }
+
+    /** @return array<string, string> correo → único rol esperado */
+    private function expectedDemoRoles(): array
+    {
+        return [
+            self::AUTHOR_EMAIL => 'usuario',
+            self::SECOND_AUTHOR_EMAIL => 'usuario',
+            self::MODERATOR_EMAIL => 'administrador',
+        ];
+    }
+
+    private function isExpectedDemoAccount(User $user, string $role): bool
+    {
+        return $user->email_verified_at !== null
+            && $user->getRoleNames()->all() === [$role];
+    }
+
+    private function foreignAccount(?User $user): RuntimeException
+    {
+        return new RuntimeException(sprintf(
+            'La cuenta %s ya existe y no fue creada por este seeder; no se modifica. Eliminala o usá migrate:fresh --seed.',
+            $user?->email,
+        ));
+    }
+
+    /**
+     * Carga completa esperada: título, estado y si está eliminada, de cada experiencia demo.
+     *
+     * @return list<string>
+     */
+    private function expectedManifest(): array
+    {
+        $entries = [];
+
+        foreach ([...$this->approvedScenarios(), $this->ceramicScenario()] as $scenario) {
+            $entries[] = $this->manifestEntry((string) $scenario['title'], Experience::STATUS_APPROVED, false);
+        }
+
+        foreach ([...$this->pendingSubmittedScenarios(), $this->draftScenario(), $this->modifiedScenario()] as $scenario) {
+            $entries[] = $this->manifestEntry((string) $scenario['title'], Experience::STATUS_PENDING, false);
+        }
+
+        foreach ($this->rejectedScenarios() as $scenario) {
+            $entries[] = $this->manifestEntry((string) $scenario['title'], Experience::STATUS_REJECTED, false);
+        }
+
+        $entries[] = $this->manifestEntry((string) $this->deletedScenario()['title'], Experience::STATUS_APPROVED, true);
+
+        sort($entries);
+
+        return $entries;
+    }
+
+    private function manifestEntry(string $title, string $status, bool $trashed): string
+    {
+        return $title.' | '.$status.($trashed ? ' | eliminada' : '');
+    }
+
+    /** Solo se llama dentro de la transacción y para correos que no existen. */
+    private function createDemoUser(string $email, string $name, string $lastName, string $role, string $password): User
+    {
+        $user = User::create([
+            'email' => $email,
             'name' => $name,
             'last_name' => $lastName,
-            'password' => Hash::make(self::DEMO_PASSWORD),
+            'password' => Hash::make($password),
         ]);
 
-        if ($user->email_verified_at === null) {
-            $user->forceFill(['email_verified_at' => now()])->save();
-        }
-
-        if (! $user->hasRole($role)) {
-            $user->assignRole($role);
-        }
+        $user->forceFill(['email_verified_at' => now()])->save();
+        $user->assignRole($role);
 
         return $user;
     }

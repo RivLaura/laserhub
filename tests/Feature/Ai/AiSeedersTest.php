@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Experiences\DeleteExperience;
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\HatchConfiguration;
@@ -13,12 +14,46 @@ use App\Models\TechnicalParameter;
 use App\Models\User;
 use App\Models\WorkType;
 use Database\Seeders\AiExperienceSeeder;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     // Las fotos se guardan en un disco falso: el test no escribe archivos reales.
     Storage::fake('experience_photos');
+    config(['ai.demo.demo_password' => null]);
 });
+
+/**
+ * Ejecuta el callback simulando otro entorno y después restaura el original.
+ */
+function inEnvironment(string $environment, Closure $callback): mixed
+{
+    $original = app()->environment();
+    app()->detectEnvironment(fn () => $environment);
+
+    try {
+        return $callback();
+    } finally {
+        app()->detectEnvironment(fn () => $original);
+    }
+}
+
+/** Ningún dato del seeder: ni usuarios demo, ni roles, ni catálogos, ni experiencias, ni fotos. */
+function expectNothingSeeded(): void
+{
+    expect(User::whereIn('email', [
+        AiExperienceSeeder::AUTHOR_EMAIL,
+        AiExperienceSeeder::SECOND_AUTHOR_EMAIL,
+        AiExperienceSeeder::MODERATOR_EMAIL,
+    ])->count())->toBe(0)
+        ->and(Experience::withTrashed()->count())->toBe(0)
+        ->and(LaserTechnology::count())->toBe(0)
+        ->and(Material::count())->toBe(0)
+        ->and(Storage::disk('experience_photos')->allFiles())->toBe([]);
+}
 
 function seededExperience(string $titleStart): Experience
 {
@@ -194,13 +229,140 @@ test('correr el seeder dos veces no duplica nada', function () {
     expect(seededCounts())->toBe($first);
 });
 
-test('en producción el seeder no crea nada', function () {
-    app()->detectEnvironment(fn () => 'production');
+test('fuera de local y testing el seeder no escribe nada', function (string $environment) {
+    inEnvironment($environment, function () use ($environment) {
+        $this->artisan('db:seed', ['--class' => AiExperienceSeeder::class, '--force' => true])
+            ->expectsOutputToContain("AiExperienceSeeder solo se ejecuta en local o testing (entorno actual: {$environment}).")
+            ->assertExitCode(0);
+    });
 
-    $this->artisan('db:seed', ['--class' => AiExperienceSeeder::class, '--force' => true])
-        ->expectsOutputToContain('no se ejecuta en producción')
-        ->assertExitCode(0);
+    expectNothingSeeded();
+    expect(Role::count())->toBe(0);
+})->with(['production', 'staging']);
 
-    expect(Experience::withTrashed()->count())->toBe(0)
+test('en local y testing el seeder carga los datos', function (string $environment) {
+    inEnvironment($environment, fn () => $this->seed(AiExperienceSeeder::class));
+
+    expect(Experience::withTrashed()->count())->toBe(17)
+        ->and(Role::count())->toBeGreaterThan(0)
+        ->and(Material::count())->toBeGreaterThan(0);
+})->with(['local', 'testing']);
+
+test('aborta sin tocar una cuenta existente con un correo demo sin verificar y sin rol', function () {
+    $user = User::factory()->unverified()->create(['email' => AiExperienceSeeder::AUTHOR_EMAIL]);
+    $before = $user->fresh()?->getAttributes();
+
+    expect(fn () => $this->seed(AiExperienceSeeder::class))
+        ->toThrow(RuntimeException::class, 'La cuenta '.AiExperienceSeeder::AUTHOR_EMAIL.' ya existe y no fue creada por este seeder');
+
+    $after = $user->fresh();
+
+    expect($after?->getAttributes())->toBe($before)
+        ->and($after?->email_verified_at)->toBeNull()
+        ->and($after?->getRoleNames()->all())->toBe([])
+        ->and(Hash::check('password', (string) $after?->password))->toBeTrue()
+        ->and(Experience::withTrashed()->count())->toBe(0)
+        ->and(Role::count())->toBe(0)
+        ->and(Material::count())->toBe(0);
+});
+
+test('aborta sin tocar una cuenta existente con un correo demo y otro rol', function () {
+    $this->seed(RolePermissionSeeder::class);
+    $user = User::factory()->create(['email' => AiExperienceSeeder::MODERATOR_EMAIL]);
+    $user->assignRole('usuario');
+    $before = $user->fresh()?->getAttributes();
+
+    expect(fn () => $this->seed(AiExperienceSeeder::class))
+        ->toThrow(RuntimeException::class, 'La cuenta '.AiExperienceSeeder::MODERATOR_EMAIL.' ya existe');
+
+    expect($user->fresh()?->getAttributes())->toBe($before)
+        ->and($user->fresh()?->getRoleNames()->all())->toBe(['usuario'])
+        ->and(Experience::withTrashed()->count())->toBe(0)
         ->and(User::where('email', AiExperienceSeeder::AUTHOR_EMAIL)->exists())->toBeFalse();
+});
+
+test('aborta si las cuentas demo existen con su rol pero sin ninguna experiencia', function () {
+    $this->seed(RolePermissionSeeder::class);
+    User::factory()->create(['email' => AiExperienceSeeder::AUTHOR_EMAIL])->assignRole('usuario');
+
+    expect(fn () => $this->seed(AiExperienceSeeder::class))
+        ->toThrow(RuntimeException::class, 'ya existe y no fue creada por este seeder');
+
+    expect(Experience::withTrashed()->count())->toBe(0);
+});
+
+test('con AI_DEMO_PASSWORD definida los usuarios demo usan esa contraseña', function () {
+    config(['ai.demo.demo_password' => 'clave-demo-local-segura']);
+
+    $this->seed(AiExperienceSeeder::class);
+
+    foreach ([AiExperienceSeeder::AUTHOR_EMAIL, AiExperienceSeeder::SECOND_AUTHOR_EMAIL, AiExperienceSeeder::MODERATOR_EMAIL] as $email) {
+        $password = (string) User::where('email', $email)->value('password');
+
+        expect(Hash::check('clave-demo-local-segura', $password))->toBeTrue()
+            ->and(Hash::check('password', $password))->toBeFalse();
+    }
+});
+
+test('sin AI_DEMO_PASSWORD genera una contraseña fuerte y la muestra una sola vez', function () {
+    Artisan::call('db:seed', ['--class' => AiExperienceSeeder::class]);
+    $output = Artisan::output();
+
+    expect(preg_match_all('/no se guarda en ningún lado\): (\S+)/', $output, $matches))->toBe(1);
+
+    $generated = $matches[1][0];
+    $password = (string) User::where('email', AiExperienceSeeder::AUTHOR_EMAIL)->value('password');
+
+    expect(strlen($generated))->toBeGreaterThanOrEqual(20)
+        ->and($generated)->not->toBe('password')
+        ->and(Hash::check($generated, $password))->toBeTrue()
+        ->and(Hash::check('password', $password))->toBeFalse();
+});
+
+test('rechaza una AI_DEMO_PASSWORD trivial sin escribir nada', function (string $password) {
+    config(['ai.demo.demo_password' => $password]);
+
+    expect(fn () => $this->seed(AiExperienceSeeder::class))
+        ->toThrow(RuntimeException::class, 'AI_DEMO_PASSWORD es demasiado simple');
+
+    expectNothingSeeded();
+    expect(Role::count())->toBe(0);
+})->with(['password', 'PASSWORD', 'corta123']);
+
+test('si un escenario falla se revierte todo, incluidos usuarios y fotos', function () {
+    // Falla forzada en el último escenario (g), cuando ya se crearon usuarios, experiencias y fotos.
+    $this->mock(DeleteExperience::class)
+        ->shouldReceive('execute')
+        ->andThrow(new RuntimeException('Falla forzada del escenario g'));
+
+    expect(fn () => $this->seed(AiExperienceSeeder::class))
+        ->toThrow(RuntimeException::class, 'Falla forzada del escenario g');
+
+    expect(User::whereIn('email', [
+        AiExperienceSeeder::AUTHOR_EMAIL,
+        AiExperienceSeeder::SECOND_AUTHOR_EMAIL,
+        AiExperienceSeeder::MODERATOR_EMAIL,
+    ])->count())->toBe(0)
+        ->and(Experience::withTrashed()->count())->toBe(0)
+        ->and(ExperienceRevision::count())->toBe(0)
+        ->and(Photo::count())->toBe(0)
+        ->and(Storage::disk('experience_photos')->allFiles())->toBe([]);
+});
+
+test('con una carga demo parcial aborta con el error de carga incompleta', function () {
+    $this->seed(AiExperienceSeeder::class);
+
+    // Se borra físicamente el borrador (las claves foráneas son restrictivas).
+    $draft = seededExperience('Corte de acrílico 5 mm');
+    foreach ($draft->revisions as $revision) {
+        $revision->technicalParameters()->delete();
+        $revision->delete();
+    }
+    $draft->forceDelete();
+    $counts = seededCounts();
+
+    expect(fn () => $this->seed(AiExperienceSeeder::class))
+        ->toThrow(RuntimeException::class, 'Carga demo incompleta');
+
+    expect(seededCounts())->toBe($counts);
 });

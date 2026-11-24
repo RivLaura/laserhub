@@ -28,7 +28,20 @@ Para probar "material sin experiencias": **no hay experiencias de Corcho ni de T
 | Autor Segundo IA | `autor2.ia@comunidad-laser.test` | usuario |
 | Moderador Demo IA | `moderador.ia@comunidad-laser.test` | administrador |
 
-Todos tienen el correo verificado y la contraseña `password` (la misma convención que `UserFactory`). Son datos de prueba locales: el seeder no se ejecuta en producción.
+Los correos usan el dominio reservado `.test`, que no puede recibir correo real. El seeder crea las cuentas verificadas y con su rol, **solo si no existen**.
+
+**Contraseña:** no está escrita en el código ni en este documento.
+- Si definís `AI_DEMO_PASSWORD` en tu `.env` local (ver `.env.example`), los tres usuarios usan esa contraseña. Tiene que tener al menos 12 caracteres y no puede ser `password`; si no cumple, el seeder aborta sin escribir nada.
+- Si la dejás vacía, el seeder genera una aleatoria de 20 caracteres y la muestra **una sola vez** en la consola. No se guarda en ningún lado: anotala o definí `AI_DEMO_PASSWORD` antes de cargar.
+
+## Seguridad
+
+- **Solo local y testing.** `AiExperienceSeeder` tiene una lista de entornos permitidos (`ALLOWED_ENVIRONMENTS = ['local', 'testing']`). En cualquier otro (producción, staging, etc.) avisa y no escribe nada: ni roles, ni catálogos, ni usuarios, ni experiencias. `DatabaseSeeder` además lo llama solo en local.
+- **Nunca modifica una cuenta existente.** No verifica correos, no asigna roles y no cambia contraseñas de cuentas que ya estaban. Si un correo demo ya existe y no es parte de una carga demo completa anterior (sin verificar, sin el rol, con otro rol o sin las experiencias demo), aborta con *"La cuenta X ya existe y no fue creada por este seeder; no se modifica"* sin escribir nada.
+- **Credenciales solo locales.** La contraseña demo vale solo para tu base local y no se versiona.
+- **No copies una base local con datos demo** a un entorno compartido, de staging o de producción: llevaría usuarios con credenciales conocidas y experiencias ilustrativas.
+- **Los datos son ilustrativos** y no deben formar parte de la base de conocimiento real del asistente: sirven solo para pruebas y demostración.
+- **Todo o nada.** Los usuarios demo, sus roles y todos los escenarios se crean en una sola transacción. Si algo falla, no queda nada, tampoco las fotos en el disco.
 
 ## Comandos
 
@@ -41,7 +54,13 @@ Todos tienen el correo verificado y la contraseña `password` (la misma convenci
 ./vendor/bin/sail artisan migrate:fresh --seed
 ```
 
-El seeder es idempotente: si la autora demo ya tiene experiencias, no crea nada y avisa *"Los datos de prueba de IA ya existen; usá migrate:fresh --seed para recrearlos"*. Al terminar muestra una tabla con el título, el material, la tecnología, el estado y la versión vigente de cada experiencia.
+El seeder es idempotente y compara contra la carga completa esperada (el título, el estado y si está eliminada cada una de las 17 experiencias demo):
+
+- Si no hay ningún dato demo, crea todo.
+- Si ya está la carga completa, no hace nada y avisa *"Los datos de prueba de IA ya existen; usá migrate:fresh --seed para recrearlos"*.
+- Si hay una carga parcial o inconsistente, aborta con *"Carga demo incompleta: …; usá migrate:fresh --seed"*.
+
+Al terminar una carga muestra una tabla con el título, el material, la tecnología, el estado y la versión vigente de cada experiencia.
 
 Las fotos se guardan en el disco privado `experience_photos`.
 
