@@ -32,42 +32,49 @@
 
             <!-- NAVEGACIÓN -->
             <nav aria-label="Navegación principal"
-                class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium text-[#334155]">
+                class="flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-6 text-sm font-medium text-[#334155]">
 
                 <a href="#inicio"
-                    class="rounded-sm transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                    class="rounded-sm py-3 -my-3 transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                     Inicio
                 </a>
 
                 <a href="#informacion"
-                    class="rounded-sm transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                    class="rounded-sm py-3 -my-3 transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                     Información
                 </a>
 
                 <a href="#experiencias"
-                    class="rounded-sm transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                    class="rounded-sm py-3 -my-3 transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                     Experiencias
                 </a>
 
                 <a href="#materiales"
-                    class="rounded-sm transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                    class="rounded-sm py-3 -my-3 transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                     Materiales
                 </a>
 
             </nav>
 
             <!-- ACCESOS -->
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3">
 
-                <a href="/login"
-                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-[#172554] transition hover:border-[#3156A3] hover:text-[#3156A3]">
-                    Iniciar sesión
-                </a>
+                @guest
+                    <a href="{{ route('login') }}"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-[#172554] transition hover:border-[#3156A3] hover:text-[#3156A3]">
+                        Iniciar sesión
+                    </a>
 
-                <a href="/register"
-                    class="rounded-lg bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
-                    Registrarse
-                </a>
+                    <a href="{{ route('register') }}"
+                        class="rounded-lg bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                        Registrarse
+                    </a>
+                @else
+                    <a href="{{ route('dashboard') }}"
+                        class="rounded-lg bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                        Ir al Dashboard
+                    </a>
+                @endguest
 
             </div>
 
@@ -104,10 +111,12 @@
 
                     <div class="mt-8 flex flex-wrap items-center gap-4">
 
-                        <a href="/register"
-                            class="rounded-lg bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] px-7 py-3 font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
-                            Unite a la comunidad
-                        </a>
+                        @guest
+                            <a href="{{ route('register') }}"
+                                class="rounded-lg bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] px-7 py-3 font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                                Unite a la comunidad
+                            </a>
+                        @endguest
 
                         <a href="#informacion"
                             class="rounded-lg border border-[#3156A3] px-6 py-3 font-semibold text-[#3156A3] transition hover:bg-[#3156A3]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
@@ -341,28 +350,30 @@
         </section>
 
 
-        <!-- INVITACIÓN -->
-        <section class="px-6 py-16">
+        <!-- INVITACIÓN (solo visitantes) -->
+        @guest
+            <section class="px-6 py-16">
 
-            <div class="mx-auto max-w-3xl rounded-2xl bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] p-10 text-center text-white shadow-lg md:p-12">
+                <div class="mx-auto max-w-3xl rounded-2xl bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] p-10 text-center text-white shadow-lg md:p-12">
 
-                <h2 class="text-3xl font-bold md:text-4xl">
-                    Sumate a Comunidad Láser
-                </h2>
+                    <h2 class="text-3xl font-bold md:text-4xl">
+                        Sumate a Comunidad Láser
+                    </h2>
 
-                <p class="mt-4 text-lg text-white/90">
-                    Participá de un espacio colaborativo para compartir
-                    conocimientos y experiencias sobre tecnologías láser.
-                </p>
+                    <p class="mt-4 text-lg text-white/90">
+                        Participá de un espacio colaborativo para compartir
+                        conocimientos y experiencias sobre tecnologías láser.
+                    </p>
 
-                <a href="/register"
-                    class="mt-8 inline-block rounded-lg bg-white px-7 py-3 font-semibold text-[#3156A3] shadow-sm transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-                    Crear una cuenta
-                </a>
+                    <a href="{{ route('register') }}"
+                        class="mt-8 inline-block rounded-lg bg-white px-7 py-3 font-semibold text-[#3156A3] shadow-sm transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                        Crear una cuenta
+                    </a>
 
-            </div>
+                </div>
 
-        </section>
+            </section>
+        @endguest
 
     </main>
 
@@ -391,17 +402,24 @@
                 Comunidad Láser - Espacio colaborativo sobre grabado láser.
             </p>
 
-            <div class="flex items-center gap-4 text-sm font-medium">
+            <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-6 text-sm font-medium">
 
-                <a href="/login"
-                    class="rounded-sm text-[#334155] transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
-                    Iniciar sesión
-                </a>
+                @guest
+                    <a href="{{ route('login') }}"
+                        class="rounded-sm py-3 -my-3 text-[#334155] transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                        Iniciar sesión
+                    </a>
 
-                <a href="/register"
-                    class="rounded-sm font-semibold text-[#3156A3] transition hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
-                    Registrarse
-                </a>
+                    <a href="{{ route('register') }}"
+                        class="rounded-sm py-3 -my-3 font-semibold text-[#3156A3] transition hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                        Registrarse
+                    </a>
+                @else
+                    <a href="{{ route('dashboard') }}"
+                        class="rounded-sm font-semibold text-[#3156A3] transition hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                        Ir al Dashboard
+                    </a>
+                @endguest
 
             </div>
 
