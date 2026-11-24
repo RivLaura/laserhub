@@ -101,6 +101,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Datos de prueba (SCRUM-202)
+    |--------------------------------------------------------------------------
+    |
+    | Contraseña de los usuarios demo de AiExperienceSeeder, que solo se ejecuta
+    | en local y testing. Vacía: el seeder genera una aleatoria y la muestra una
+    | sola vez en la consola. Mínimo 12 caracteres y distinta de "password".
+    |
+    */
+
+    'demo' => [
+        'demo_password' => env('AI_DEMO_PASSWORD'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Próximas secciones
     |--------------------------------------------------------------------------
     |
