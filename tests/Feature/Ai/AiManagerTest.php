@@ -142,7 +142,7 @@ test('el log de una falla no incluye el prompt ni los mensajes', function () {
             $logged = $message.json_encode($context, JSON_UNESCAPED_UNICODE);
 
             return $message === 'Fallo del proveedor de IA en chat'
-                && $context === ['provider' => 'principal', 'error' => 'Error 500.']
+                && $context === ['provider' => 'principal', 'reason' => AiProviderException::UNEXPECTED, 'status' => null]
                 && ! str_contains($logged, 'Prompt de sistema secreto')
                 && ! str_contains($logged, 'Mensaje confidencial');
         })
