@@ -86,17 +86,27 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Mensajes para el usuario (SCRUM-174)
+    | Mensajes para el usuario (SCRUM-174 y SCRUM-166)
     |--------------------------------------------------------------------------
     |
-    | Los textos los pone Laravel, no el modelo. El resto de los mensajes
-    | (insufficient, disclaimer, community, etc.) se agregan en SCRUM-166,
-    | SCRUM-169 y SCRUM-170.
+    | Los textos los pone Laravel, no el modelo (RF19, RNF09): EvidenceNotice
+    | elige el aviso según la clasificación de la evidencia y completa los
+    | marcadores. Ninguno presenta la respuesta como certificada. ai_unavailable
+    | es solo para fallas de infraestructura, nunca para la falta de evidencia.
+    | 'disclaimer' y 'orientation_label' se agregan en SCRUM-170 y SCRUM-169.
     |
     */
 
     'messages' => [
         'ai_unavailable' => 'El asistente de IA no está disponible en este momento. El resto de la plataforma sigue funcionando.',
+
+        'community' => 'Respuesta respaldada por experiencias aprobadas de Comunidad Láser.',
+        'partial_work' => 'Respaldo parcial: hay experiencias de :found, pero no de :requested. Sus valores no son trasladables al trabajo que pediste.',
+        'partial_technology' => 'Respaldo parcial: hay experiencias relacionadas, pero ninguna indica usar :technology. Sus valores pueden no ser trasladables a tu máquina.',
+        'partial_generic_material' => 'Respaldo parcial: preguntaste por :generic en general y las experiencias son de :found. Sus valores valen para ese material y pueden no servir para otro tipo de :generic.',
+        'partial_unspecified_material' => 'Respaldo parcial: no indicaste el material. Las experiencias son de :found y sus valores valen solo para ese material.',
+        'insufficient' => 'La base de conocimiento no dispone de experiencias aprobadas suficientes en Comunidad Láser para proporcionar una configuración respaldada.',
+        'no_experiences' => 'La base de conocimiento no tiene experiencias aprobadas sobre :material, por lo que no puedo proporcionar una configuración comprobada.',
     ],
 
     /*
