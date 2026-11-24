@@ -21,6 +21,12 @@ use Throwable;
  * Para pruebas y demostraciones, AI_SIMULATE_UNAVAILABLE trata como caídos los
  * proveedores listados, sin llamarlos. En producción se ignora siempre.
  *
+ * Privacidad (SCRUM-173): ningún texto llega a un proveedor sin pasar por
+ * PrivacySanitizer, sin importar qué servicio llame a chat(), embedQuery() o
+ * embedDocument(): el system, el contenido de cada mensaje, el texto a vectorizar y
+ * el título se sanitizan acá, antes de elegir proveedor. Vale igual para Gemini y
+ * para Ollama, así el tratamiento de los datos no depende del proveedor.
+ *
  * RNF10: el proveedor solo cambia quién redacta o vectoriza. Las reglas de acceso,
  * de recuperación y de tratamiento de la información (qué experiencias se usan,
  * qué datos salen hacia el modelo, qué se registra) son las mismas con cualquiera.
@@ -44,6 +50,10 @@ class AiManager
     private array $factories = [];
 
     private bool $simulationWarningLogged = false;
+
+    public function __construct(
+        private readonly PrivacySanitizer $sanitizer = new PrivacySanitizer,
+    ) {}
 
     /**
      * Registra un driver adicional o reemplaza uno incluido.
@@ -95,6 +105,14 @@ class AiManager
      */
     public function chat(string $system, array $messages, ?array $only = null): array
     {
+        // Se sanitiza una sola vez, antes de elegir proveedor: lo mismo sale hacia cualquiera.
+        $system = $this->sanitizer->clean($system);
+        $messages = array_map(function (array $message): array {
+            $message['content'] = $this->sanitizer->clean($message['content']);
+
+            return $message;
+        }, $messages);
+
         return $this->firstAvailable(
             'chat',
             $only,
@@ -133,11 +151,42 @@ class AiManager
      */
     public function embedQuery(string $text, ?array $only = null): array
     {
+        $text = $this->sanitizer->clean($text);
+
         return $this->firstAvailable(
             'embeddings',
             $only,
             fn (AiProvider $provider): array => [
                 'vector' => $provider->embedQuery($text),
+                'provider' => $provider->name(),
+                'model' => $provider->embeddingModel(),
+                'key' => $provider->embeddingKey(),
+            ],
+            'Ningún proveedor de embeddings está disponible.',
+        );
+    }
+
+    /**
+     * Vectoriza un documento (el texto técnico de una revisión) con el primer proveedor
+     * que responda, con la misma contingencia y sanitización que embedQuery(). Lo usa
+     * SCRUM-192 para indexar: el vector se guarda junto con el provider y el model que
+     * devuelve este método, y $only limita a los proveedores con índice.
+     *
+     * @param  array<int, string>|null  $only  Proveedores admitidos (null o vacío: todos).
+     * @return array{vector: array<int, float>, provider: string, model: string, key: string}
+     *
+     * @throws AiProviderException si ningún proveedor pudo vectorizar
+     */
+    public function embedDocument(string $text, ?string $title = null, ?array $only = null): array
+    {
+        $text = $this->sanitizer->clean($text);
+        $title = $title !== null ? $this->sanitizer->clean($title) : null;
+
+        return $this->firstAvailable(
+            'embeddings',
+            $only,
+            fn (AiProvider $provider): array => [
+                'vector' => $provider->embedDocument($text, $title),
                 'provider' => $provider->name(),
                 'model' => $provider->embeddingModel(),
                 'key' => $provider->embeddingKey(),
