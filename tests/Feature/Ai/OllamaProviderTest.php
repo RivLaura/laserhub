@@ -213,7 +213,8 @@ test('ai:ping con warm precarga los modelos', function () {
 test('ai:ping con ollama caído termina con código 1', function () {
     Http::fake(fn () => throw new ConnectionException('Failed to connect to ollama-prueba'));
 
-    $this->artisan('ai:ping')
+    // Con --provider: sin él, ai:ping prueba la cadena completa (SCRUM-175).
+    $this->artisan('ai:ping', ['--provider' => 'ollama'])
         ->expectsOutputToContain('Disponible: no (Sin conexión con el servidor.)')
         ->doesntExpectOutputToContain('ollama-prueba')
         ->assertExitCode(1);

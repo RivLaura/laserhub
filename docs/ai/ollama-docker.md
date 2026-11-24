@@ -70,6 +70,8 @@ Con CPU las respuestas pueden tardar decenas de segundos, por eso conviene subir
 
 No definir `COMPOSE_PROFILES` ni `COMPOSE_FILE`. `./vendor/bin/sail up -d` levanta solo `laravel.test` y `mysql`. El asistente se configura con `AI_PROVIDER=gemini` (SCRUM-172). Ver [Credenciales de Gemini](credenciales-gemini.md).
 
+Para usar Ollama como respaldo de Gemini y demostrar la contingencia: [contingencia.md](contingencia.md).
+
 ## Verificación
 
 Estado de los servicios. `ollama` debe estar `healthy` y `ollama-init` debe haber terminado con `Exited (0)`:

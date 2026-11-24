@@ -36,6 +36,14 @@ return [
     // final y no se espera su timeout en cada consulta. 0 = desactivada (SCRUM-174).
     'provider_cooldown_seconds' => (int) env('AI_PROVIDER_COOLDOWN', 60),
 
+    // Solo desarrollo y demostraciones (SCRUM-175): proveedores que se tratan como
+    // caídos sin llamarlos, separados por comas (por ejemplo, "gemini"). Sirve para
+    // mostrar la contingencia con Ollama. En producción se ignora siempre.
+    'simulate_unavailable' => array_values(array_filter(
+        array_map('trim', explode(',', (string) env('AI_SIMULATE_UNAVAILABLE', ''))),
+        fn (string $name): bool => $name !== '',
+    )),
+
     'providers' => [
         'ollama' => [
             // Servicio "ollama" de Sail (SCRUM-155). Con Ollama nativo en el host: http://host.docker.internal:11434
