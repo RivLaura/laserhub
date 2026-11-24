@@ -120,7 +120,7 @@ test('users cannot assign themselves administrative roles during registration', 
         ->and($user->hasVerifiedEmail())->toBeFalse();
 });
 
-test('newly registered users cannot access verified routes', function () {
+test('newly registered users can access the dashboard but not verified routes', function () {
     $this->post(route('register.store'), [
         'name' => 'John',
         'last_name' => 'Doe',
@@ -131,7 +131,11 @@ test('newly registered users cannot access verified routes', function () {
 
     $this->assertAuthenticated();
 
+    // RF04: el dashboard exige auth, no verified.
     $this->get(route('dashboard'))
+        ->assertOk();
+
+    $this->get(route('security.edit'))
         ->assertRedirect(route('verification.notice'));
 });
 

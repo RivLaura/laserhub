@@ -1,92 +1,122 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark">
+<html lang="es" class="dark">
     <head>
         @include('partials.head')
     </head>
-    <body class="min-h-screen bg-white dark:bg-zinc-800">
-        <flux:sidebar sticky collapsible="mobile" class="border-e border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
-            <flux:sidebar.header>
-                <x-app-logo :sidebar="true" href="{{ route('dashboard') }}" wire:navigate />
-                <flux:sidebar.collapse class="lg:hidden" />
-            </flux:sidebar.header>
+    <body class="min-h-screen bg-white text-[#172554] antialiased dark:bg-zinc-800 dark:text-zinc-100">
+        @php
+            $verified = auth()->user()->hasVerifiedEmail();
+        @endphp
 
-            <flux:sidebar.nav>
-                <flux:sidebar.group :heading="__('Platform')" class="grid">
-                    <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
-                        {{ __('Dashboard') }}
-                    </flux:sidebar.item>
-                </flux:sidebar.group>
-            </flux:sidebar.nav>
+        <!-- Encabezado de escritorio -->
+        <header class="[grid-area:header] hidden border-b border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:block dark:border-zinc-700 dark:bg-zinc-900">
+            <div class="mx-auto flex h-[72px] w-full max-w-7xl items-center gap-8 px-6 lg:px-8">
+                <x-app-logo href="{{ route('dashboard') }}" wire:navigate />
 
-            <flux:spacer />
+                <nav aria-label="{{ __('Navegación principal') }}" class="flex flex-1 items-center justify-center gap-4 xl:gap-8">
+                    <a
+                        href="{{ route('dashboard') }}"
+                        @if (request()->routeIs('dashboard')) aria-current="page" @endif
+                        class="flex h-[72px] items-center border-b-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] {{ request()->routeIs('dashboard') ? 'border-[#8050C7] text-[#8050C7] dark:border-[#c4b5fd] dark:text-[#c4b5fd]' : 'border-transparent text-[#334155] hover:text-[#8050C7] dark:text-zinc-300 dark:hover:text-[#c4b5fd]' }}"
+                    >
+                        {{ __('Inicio') }}
+                    </a>
 
-            <flux:sidebar.nav>
-                <flux:sidebar.item icon="folder-git-2" href="https://github.com/laravel/livewire-starter-kit" target="_blank">
-                    {{ __('Repository') }}
-                </flux:sidebar.item>
+                    <span
+                        aria-disabled="true"
+                        title="{{ __('Próximamente') }}"
+                        class="flex h-[72px] items-center text-sm font-medium text-[#475569] dark:text-zinc-300"
+                    >
+                        {{ __('Experiencias') }}
+                    </span>
 
-                <flux:sidebar.item icon="book-open-text" href="https://laravel.com/docs/starter-kits#livewire" target="_blank">
-                    {{ __('Documentation') }}
-                </flux:sidebar.item>
-            </flux:sidebar.nav>
+                    <span
+                        aria-disabled="true"
+                        title="{{ $verified ? __('Próximamente') : __('Requiere verificación') }}"
+                        class="flex h-[72px] items-center text-sm font-medium text-[#475569] dark:text-zinc-300"
+                    >
+                        {{ __('Mis experiencias') }}
+                    </span>
 
-            <x-desktop-user-menu class="hidden lg:block" :name="auth()->user()->name" />
-        </flux:sidebar>
+                    <span
+                        aria-disabled="true"
+                        title="{{ $verified ? __('Próximamente') : __('Requiere verificación') }}"
+                        class="flex h-[72px] items-center text-sm font-medium text-[#475569] dark:text-zinc-300"
+                    >
+                        {{ __('Publicar experiencia') }}
+                    </span>
+                </nav>
 
-        <!-- Mobile User Menu -->
-        <flux:header class="lg:hidden">
-            <flux:sidebar.toggle class="lg:hidden" icon="bars-2" inset="left" />
-
-            <flux:spacer />
-
-            <flux:dropdown position="top" align="end">
-                <flux:profile
-                    :initials="auth()->user()->initials()"
-                    icon-trailing="chevron-down"
-                />
-
-                <flux:menu>
-                    <flux:menu.radio.group>
-                        <div class="p-0 text-sm font-normal">
-                            <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
-                                <flux:avatar
-                                    :name="auth()->user()->name"
-                                    :initials="auth()->user()->initials()"
-                                />
-
-                                <div class="grid flex-1 text-start text-sm leading-tight">
-                                    <flux:heading class="truncate">{{ auth()->user()->name }}</flux:heading>
-                                    <flux:text class="truncate">{{ auth()->user()->email }}</flux:text>
-                                </div>
-                            </div>
-                        </div>
-                    </flux:menu.radio.group>
-
-                    <flux:menu.separator />
-
-                    <flux:menu.radio.group>
-                        <flux:menu.item :href="route('profile.edit')" icon="cog" wire:navigate>
-                            {{ __('Settings') }}
-                        </flux:menu.item>
-                    </flux:menu.radio.group>
-
-                    <flux:menu.separator />
-
-                    <form method="POST" action="{{ route('logout') }}" class="w-full">
-                        @csrf
-                        <flux:menu.item
-                            as="button"
-                            type="submit"
-                            icon="arrow-right-start-on-rectangle"
-                            class="w-full cursor-pointer"
-                            data-test="logout-button"
+                <div class="flex items-center gap-4">
+                    <span title="{{ __('Próximamente') }}" class="inline-flex">
+                        <button
+                            type="button"
+                            disabled
+                            aria-disabled="true"
+                            aria-label="{{ __('Notificaciones: próximamente') }}"
+                            class="flex size-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-[#172554] shadow-sm dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100"
                         >
-                            {{ __('Log out') }}
+                            <flux:icon.bell class="size-5" aria-hidden="true" />
+                        </button>
+                    </span>
+
+                    <x-desktop-user-menu />
+                </div>
+            </div>
+        </header>
+
+        <!-- Encabezado móvil -->
+        <header class="[grid-area:header] border-b border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:hidden dark:border-zinc-700 dark:bg-zinc-900">
+            <div class="flex h-[72px] items-center gap-2 px-3 sm:gap-3 sm:px-6">
+                <flux:dropdown position="bottom" align="start">
+                    <button
+                        type="button"
+                        aria-label="{{ __('Abrir menú') }}"
+                        class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-[#172554] hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-zinc-100 dark:hover:bg-zinc-800"
+                    >
+                        <flux:icon.bars-3 class="size-6" aria-hidden="true" />
+                    </button>
+
+                    <flux:menu>
+                        <flux:menu.item :href="route('dashboard')" wire:navigate>
+                            {{ __('Inicio') }}
                         </flux:menu.item>
-                    </form>
-                </flux:menu>
-            </flux:dropdown>
-        </flux:header>
+
+                        <flux:menu.item disabled>
+                            {{ __('Experiencias') }}
+                        </flux:menu.item>
+
+                        <flux:menu.item disabled>
+                            {{ __('Mis experiencias') }}
+                        </flux:menu.item>
+
+                        <flux:menu.item disabled>
+                            {{ __('Publicar experiencia') }}
+                        </flux:menu.item>
+
+                        <flux:menu.item disabled>
+                            {{ __('Notificaciones') }}
+                        </flux:menu.item>
+
+                        @if (! $verified)
+                            <flux:menu.separator />
+
+                            <div class="px-2 py-2 text-xs leading-relaxed text-[#92400e] dark:text-amber-300">
+                                {{ __('Tu correo electrónico aún no está verificado. Algunas funcionalidades requieren verificación.') }}
+                            </div>
+                        @endif
+                    </flux:menu>
+                </flux:dropdown>
+
+                <div class="min-w-0 [&_span]:hidden sm:[&_span]:block">
+                    <x-app-logo href="{{ route('dashboard') }}" wire:navigate aria-label="{{ __('Comunidad Láser') }}" />
+                </div>
+
+                <div class="ms-auto shrink-0">
+                    <x-desktop-user-menu />
+                </div>
+            </div>
+        </header>
 
         {{ $slot }}
 

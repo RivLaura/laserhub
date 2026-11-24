@@ -1,0 +1,127 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| Asistente de IA (SCRUM-172)
+|--------------------------------------------------------------------------
+|
+| Toda la configuración de IA vive en este archivo, no en config/services.php,
+| para mantener juntos los proveedores, el RAG, los mensajes y la evidencia.
+|
+| Las credenciales (GEMINI_API_KEY) se leen solo aquí con env(). El resto de la
+| aplicación usa config('ai.providers.gemini.api_key'), lo que mantiene la
+| compatibilidad con `php artisan config:cache`. La clave nunca se envía a
+| vistas, logs ni respuestas, y ninguna variable de IA lleva el prefijo VITE_.
+|
+*/
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Proveedores de IA (arquitectura híbrida)
+    |--------------------------------------------------------------------------
+    |
+    | AI_PROVIDER: proveedor principal. Desarrollo: ollama. Desplegado: gemini.
+    | AI_FALLBACK_PROVIDER: contingencia si el principal falla (null = ninguna).
+    | Cambiar de proveedor no requiere modificar la lógica del chatbot.
+    |
+    */
+
+    'provider' => env('AI_PROVIDER', 'ollama'),
+    'fallback_provider' => env('AI_FALLBACK_PROVIDER'),
+
+    // Pausa (en segundos) de un proveedor tras una falla reintentable (sin conexión,
+    // tiempo agotado, límite de uso o HTTP 5xx): mientras dura, chat() lo intenta al
+    // final y no se espera su timeout en cada consulta. 0 = desactivada (SCRUM-174).
+    'provider_cooldown_seconds' => (int) env('AI_PROVIDER_COOLDOWN', 60),
+
+    // Solo desarrollo y demostraciones (SCRUM-175): proveedores que se tratan como
+    // caídos sin llamarlos, separados por comas (por ejemplo, "gemini"). Sirve para
+    // mostrar la contingencia con Ollama. En producción se ignora siempre.
+    'simulate_unavailable' => array_values(array_filter(
+        array_map('trim', explode(',', (string) env('AI_SIMULATE_UNAVAILABLE', ''))),
+        fn (string $name): bool => $name !== '',
+    )),
+
+    'providers' => [
+        'ollama' => [
+            // Servicio "ollama" de Sail (SCRUM-155). Con Ollama nativo en el host: http://host.docker.internal:11434
+            'url' => env('OLLAMA_URL', 'http://ollama:11434'),
+            'timeout' => (int) env('OLLAMA_TIMEOUT', 120),
+            'connect_timeout' => (int) env('OLLAMA_CONNECT_TIMEOUT', 3),
+            'chat_model' => env('OLLAMA_CHAT_MODEL', 'llama3.2'),
+            'embed_model' => env('OLLAMA_EMBED_MODEL', 'nomic-embed-text'),
+            'max_output_tokens' => (int) env('OLLAMA_MAX_OUTPUT_TOKENS', 500),
+            // Prefijos requeridos por nomic-embed-text; vaciarlos con otros modelos.
+            'query_prefix' => env('OLLAMA_QUERY_PREFIX', 'search_query: '),
+            'document_prefix' => env('OLLAMA_DOCUMENT_PREFIX', 'search_document: '),
+            // Calibrado con nomic-embed-text en español. Cambia con cada modelo.
+            'similarity_threshold' => (float) env('OLLAMA_SIMILARITY_THRESHOLD', 0.60),
+            // Modelos con razonamiento (Gemma 4): pensando, gastan el límite de tokens en el
+            // razonamiento y pueden devolver una respuesta vacía o tardar diez veces más.
+            'think' => (bool) env('OLLAMA_THINK', false),
+            // Precarga de modelos (ai:ping --warm): el arranque en frío puede superar timeout.
+            'warmup_timeout' => (int) env('OLLAMA_WARMUP_TIMEOUT', 300),
+            // Tiempo que los modelos quedan en memoria tras la precarga (mismo valor que el servicio de Sail).
+            'keep_alive' => env('OLLAMA_KEEP_ALIVE', '30m'),
+        ],
+
+        'gemini' => [
+            'url' => env('GEMINI_URL', 'https://generativelanguage.googleapis.com/v1beta'),
+            // Clave secreta: solo en el .env local o en las variables de entorno del servidor.
+            'api_key' => env('GEMINI_API_KEY'),
+            // Interactions API. Revisión y modelos verificados contra la documentación oficial (SCRUM-157, 24/11/2026).
+            'api_revision' => env('GEMINI_API_REVISION', '2026-05-20'),
+            'timeout' => (int) env('GEMINI_TIMEOUT', 30),
+            'connect_timeout' => (int) env('GEMINI_CONNECT_TIMEOUT', 5),
+            'chat_model' => env('GEMINI_CHAT_MODEL', 'gemini-3.5-flash-lite'),
+            'embed_model' => env('GEMINI_EMBED_MODEL', 'gemini-embedding-2'),
+            'embed_dimensions' => (int) env('GEMINI_EMBED_DIMENSIONS', 768),
+            'max_output_tokens' => (int) env('GEMINI_MAX_OUTPUT_TOKENS', 1024),
+            // SIN calibrar: ajustar antes de desplegar.
+            'similarity_threshold' => (float) env('GEMINI_SIMILARITY_THRESHOLD', 0.60),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Mensajes para el usuario (SCRUM-174)
+    |--------------------------------------------------------------------------
+    |
+    | Los textos los pone Laravel, no el modelo. El resto de los mensajes
+    | (insufficient, disclaimer, community, etc.) se agregan en SCRUM-166,
+    | SCRUM-169 y SCRUM-170.
+    |
+    */
+
+    'messages' => [
+        'ai_unavailable' => 'El asistente de IA no está disponible en este momento. El resto de la plataforma sigue funcionando.',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Datos de prueba (SCRUM-202)
+    |--------------------------------------------------------------------------
+    |
+    | Contraseña de los usuarios demo de AiExperienceSeeder, que solo se ejecuta
+    | en local y testing. Vacía: el seeder genera una aleatoria y la muestra una
+    | sola vez en la consola. Mínimo 12 caracteres y distinta de "password".
+    |
+    */
+
+    'demo' => [
+        'demo_password' => env('AI_DEMO_PASSWORD'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Próximas secciones
+    |--------------------------------------------------------------------------
+    |
+    | Las secciones rag, evidence y embeddings se incorporan en las tareas
+    | SCRUM-159, SCRUM-164 y SCRUM-192, respectivamente.
+    |
+    */
+
+];

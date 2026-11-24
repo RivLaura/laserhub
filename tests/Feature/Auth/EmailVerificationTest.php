@@ -123,12 +123,13 @@ test('verification email is not resent to verified users', function () {
     Notification::assertNothingSent();
 });
 
-test('unverified users cannot access the dashboard', function () {
+test('unverified users can access the dashboard', function () {
     $user = User::factory()->unverified()->create();
 
+    // RF04: el dashboard exige auth, no verified.
     $response = $this->actingAs($user)->get(route('dashboard'));
 
-    $response->assertRedirect(route('verification.notice'));
+    $response->assertOk();
 });
 
 test('unverified users cannot access security settings', function () {

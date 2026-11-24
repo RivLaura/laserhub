@@ -24,5 +24,10 @@ class DatabaseSeeder extends Seeder
 
         // llamar al seeder de roles y permisos
         $this->call(RolePermissionSeeder::class);
+
+        // Datos de prueba del módulo de IA (SCRUM-202): solo en el entorno local.
+        if (app()->isLocal()) {
+            $this->call(AiExperienceSeeder::class);
+        }
     }
 }
