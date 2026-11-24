@@ -17,9 +17,12 @@ use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
 
+// RF04: el dashboard exige autenticación, no verificación.
 Route::middleware(['auth'])->group(function () {
     Route::view('dashboard', 'dashboard')->name('dashboard');
+});
 
+Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/experience-catalogs', ExperienceCatalogController::class)
         ->name('experiences.catalogs.index');
 
