@@ -600,16 +600,16 @@ El registro y el reenvío usan las notificaciones de Laravel y los enlaces firma
 
 ```dotenv
 MAIL_MAILER=smtp
-MAIL_SCHEME=smtps
+MAIL_SCHEME=smtp
 MAIL_HOST=smtp-relay.brevo.com
-MAIL_PORT=465
+MAIL_PORT=587
 MAIL_USERNAME="<login SMTP de Brevo>"
 MAIL_PASSWORD="<clave SMTP de Brevo>"
 MAIL_FROM_ADDRESS="<dirección del remitente autorizado>"
 MAIL_FROM_NAME="Comunidad Láser"
 ```
 
-El esquema `smtps` usa TLS desde el inicio de la conexión. Configurá `APP_URL` con el origen HTTPS accesible desde el navegador de prueba y actualizá la caché de configuración según el procedimiento del entorno. [Guía oficial de Brevo SMTP](https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP).
+Configurá `APP_URL` con el origen HTTPS accesible desde el navegador de prueba y actualizá la caché de configuración según el procedimiento del entorno. [Guía oficial de Brevo SMTP](https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP).
 
 ### Verificación manual autorizada
 
@@ -617,3 +617,8 @@ El esquema `smtps` usa TLS desde el inicio de la conexión. Configurá `APP_URL`
 2. Pedí un reenvío desde el aviso y otro desde el perfil. Ambos consumen el mismo cupo de seis solicitudes por minuto por cuenta. El enlace se puede abrir aunque se haya agotado el cupo de reenvíos.
 3. Con sesión iniciada en la cuenta de prueba, abrí desde la casilla el mensaje legítimo. Confirmá que se registra la verificación y que las operaciones permitidas dependen del rol. Abrí el mismo enlace otra vez y comprobá que se conserva la verificación original.
 4. Registrá fecha y hora, entorno, remitente autorizado, casilla enmascarada, resultado de recepción y resultado de verificación. Si compartís capturas, ocultá credenciales, direcciones completas de destinatarios y enlaces firmados completos. Una entrega registrada por Brevo requiere corroboración en la casilla.
+
+### Resultados de validación de SCRUM-218
+
+- **Prueba manual informada por la persona usuaria.** En el entorno local con Laravel Sail y MySQL, se registró una cuenta de prueba y se recibió el correo de verificación enviado por Brevo mediante `smtp-relay.brevo.com` en el puerto `587`. Al abrir el enlace recibido, la cuenta quedó verificada y se comprobó el acceso posterior.
+- **Pruebas automatizadas ejecutadas por Codex.** Después de integrar `develop`, Pest en Laravel Sail registró 78 pruebas aprobadas y 255 aserciones. La ejecución usó SQLite en memoria y el mailer `array`, con fallos SMTP simulados y sin envíos reales.
