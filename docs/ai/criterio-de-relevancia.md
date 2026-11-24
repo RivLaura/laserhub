@@ -110,6 +110,27 @@ Para decidir `none`, si alguna experiencia relacionada ya es del material pedido
 
 Si la base no tiene ninguna experiencia publicable, el estado es `insufficient`: es cierto que no hay evidencia. Nunca es "no disponible", que queda solo para fallas de infraestructura (SCRUM-194). `out_of_scope` lo decide SCRUM-196 antes de llegar acá.
 
+## Avisos (SCRUM-166)
+
+`App\Services\Ai\EvidenceNotice::notice($classification)` arma el aviso que acompaña la respuesta. Lo arma **Laravel** con los textos de `config('ai.messages')`, y el modelo nunca los escribe ni los modifica (RF19, RNF09). La insuficiencia se informa de forma explícita y ningún aviso presenta la respuesta como certificada.
+
+| Consulta | Estado | Aviso |
+|---|---|---|
+| grabar madera de pino con diodo | `community` | Respuesta respaldada por experiencias aprobadas de Comunidad Láser. |
+| cortar madera de pino | `partial` / `work` | Respaldo parcial: hay experiencias de grabado, pero no de corte. Sus valores no son trasladables al trabajo que pediste. |
+| grabar pino con CO2 | `partial` / `technology` | Respaldo parcial: hay experiencias relacionadas, pero ninguna indica usar CO2. Sus valores pueden no ser trasladables a tu máquina. |
+| grabar madera | `partial` / `generic_material` | Respaldo parcial: preguntaste por madera en general y las experiencias son de madera (pino, 3 mm). Sus valores valen para ese material y pueden no servir para otro tipo de madera. |
+| parámetros para grabar con diodo | `partial` / `unspecified_material` | Respaldo parcial: no indicaste el material. Las experiencias son de madera (pino, 3 mm) y cartón (ondulado, onda b, 4 mm) y sus valores valen solo para ese material. |
+| grabar madera de roble | `insufficient` / `insufficient` | La base de conocimiento no dispone de experiencias aprobadas suficientes en Comunidad Láser para proporcionar una configuración respaldada. |
+| grabar corcho | `insufficient` / `none` | La base de conocimiento no tiene experiencias aprobadas sobre corcho, por lo que no puedo proporcionar una configuración comprobada. |
+| grabar corcho o tela | `insufficient` / `none` | … sobre corcho y tela, … |
+
+Reglas del armado:
+- Las listas se unen en español ("corcho, tela y papel") y en minúscula, salvo las siglas (MDF, CO2, UV, AISI).
+- Si falta un dato, se usa un texto neutro ("otro material", "otro tipo de trabajo", "este material"), así nunca queda un marcador sin reemplazar.
+- Una clasificación desconocida usa el aviso `insufficient`: nunca se afirma más respaldo del que hay.
+- `ai_unavailable` no se usa para la falta de evidencia; es solo para fallas de infraestructura (SCRUM-174/194).
+
 ## Qué NO decide este criterio
 
 - El estado de la respuesta: lo decide `EvidenceStatus` (SCRUM-165, sección anterior).
