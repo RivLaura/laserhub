@@ -167,3 +167,22 @@ function retrievalEagerLoadQueries(): array
     return ['experiences', 'latestRevision', 'material', 'workType', 'laserTechnology', 'machine', 'machine.laserTechnology',
         'software', 'technicalParameters', 'hatchConfigurations', 'hatchConfigurations.hatchParameters', 'moderations'];
 }
+
+test('marca o marcas de máquina no se detectan como Marcado', function () {
+    $retriever = app(StructuredRetriever::class);
+
+    expect($retriever->detectWorkTypes($retriever->fold('¿Qué marca de láser me conviene?')))->toBe([])
+        ->and($retriever->detectWorkTypes($retriever->fold('comparé varias marcas')))->toBe([])
+        ->and($retriever->detectWorkTypes($retriever->fold('marcar una placa de la marca xTool')))->toBe(['Marcado'])
+        ->and($retriever->detectWorkTypes($retriever->fold('marcado de acero')))->toBe(['Marcado']);
+});
+
+test('corte y grabado coincide con Corte y con Grabado', function () {
+    $retriever = app(StructuredRetriever::class);
+
+    expect($retriever->workTypeMatches('Corte y grabado', ['Grabado']))->toBeTrue()
+        ->and($retriever->workTypeMatches('Corte y grabado', ['Corte']))->toBeTrue()
+        ->and($retriever->workTypeMatches('Corte y grabado', ['Marcado']))->toBeFalse()
+        ->and($retriever->workTypeMatches('Grabado', ['Corte']))->toBeFalse()
+        ->and($retriever->workTypeMatches(null, ['Corte']))->toBeFalse();
+});

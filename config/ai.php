@@ -146,6 +146,20 @@ return [
             'Corte' => ['cort'],
         ],
 
+        // Palabras que empiezan con una raíz pero no son un tipo de trabajo (SCRUM-164):
+        // "¿qué marca de láser?" no pide un marcado.
+        'work_type_exclusions' => ['marca', 'marcas'],
+
+        // Otros nombres del material genérico, no variantes (SCRUM-164): "cortar plexiglas"
+        // pide acrílico en general. El resto de los sinónimos (pino, acero, borosilicato…)
+        // son específicos: una experiencia de pino no respalda una consulta sobre roble.
+        'material_aliases' => [
+            'MDF' => ['fibrofacil'],
+            'Acrílico' => ['pmma', 'plexiglas', 'metacrilato'],
+            'Vidrio' => ['cristal'],
+            'Goma' => ['caucho'],
+        ],
+
         // No cuentan como palabras clave: palabras comunes en español y algunas genéricas
         // del dominio que aparecen en casi todas las experiencias (laser, parametros).
         'stopwords' => [
