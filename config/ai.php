@@ -107,6 +107,10 @@ return [
         'partial_unspecified_material' => 'Respaldo parcial: no indicaste el material. Las experiencias son de :found y sus valores valen solo para ese material.',
         'insufficient' => 'La base de conocimiento no dispone de experiencias aprobadas suficientes en Comunidad Láser para proporcionar una configuración respaldada.',
         'no_experiences' => 'La base de conocimiento no tiene experiencias aprobadas sobre :material, por lo que no puedo proporcionar una configuración comprobada.',
+
+        // Consultas fuera de tema (SCRUM-196): se responden sin llamar al modelo.
+        'out_of_scope' => 'Solo puedo ayudarte con grabado y corte láser: materiales, máquinas, tecnologías, software, tipos de trabajo y configuraciones. Si tu consulta es sobre eso, indicá el material o la máquina.',
+        'out_of_scope_related' => 'Este tema se relaciona con el grabado láser, pero no es la especialidad de Comunidad Láser. Para esto conviene consultar una fuente especializada.',
     ],
 
     /*
@@ -180,6 +184,56 @@ return [
             'hay', 'son', 'ser', 'hacer', 'usar', 'uso', 'mejor', 'bien', 'algo', 'alguna', 'algun', 'todo',
             'todos', 'mis', 'tus', 'sus', 'les', 'nos', 'vos', 'usted', 'ustedes',
             'laser', 'parametros', 'parametro', 'configuracion', 'maquina', 'material', 'materiales',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Tema de la consulta (SCRUM-196)
+    |--------------------------------------------------------------------------
+    |
+    | TopicGuard decide, sin llamar al modelo, si una consulta es del dominio
+    | (guía: docs/ai/fuera-de-tema.md). Términos en minúscula y sin tildes; se
+    | buscan como palabra completa (admiten plural) o, si terminan en *, como
+    | comienzo de palabra. Un tipo de trabajo por sí solo (grabar, cortar,
+    | marcar) NO alcanza para estar en tema: "grabar un video", "cortar el pasto".
+    |
+    */
+
+    'topic' => [
+        // Propios del oficio: por sí solos ponen la consulta en tema.
+        'strong_terms' => [
+            'laser', 'lightburn', 'lasergrbl', 'ezcad', 'rdworks', 'xcs', 'meerk40t', 'glowforge', 'omtech', 'xtool',
+            'k40', 'ruida', 'raycus', 'sculpfun', 'atomstack', 'ortur', 'twotrees', 'creality', 'neje', 'wecreat',
+            'galvo', 'mopa', 'hatch', 'overscan', 'dithering', 'tramado', 'kerf', 'dpi', 'g-code', 'gcode', 'svg', 'dxf',
+            'grabadora', 'cortadora', 'lente', 'focal', 'enfoque', 'desenfoc*', 'longitud de onda', 'intervalo entre lineas',
+            'interlineado', 'aire asistido', 'asistencia de aire', 'air assist', 'extraccion de humo', 'extractor de humo',
+            'proteccion ocular', 'gafas de proteccion', 'parada de emergencia', 'matriz de materiales', 'matriz de prueba',
+            'grabado fotografico', 'potencia de corte', 'velocidad de grabado', 'velocidad de corte', 'origen de trabajo',
+            'mm/s', 'mm/min', 'khz', 'annealing', 'pvc', 'ptfe', 'teflon',
+        ],
+
+        // Ambiguos solos ("velocidad de la luz"): ponen la consulta en tema junto a un tipo de
+        // trabajo ("potencia para grabar") o a otro término de esta lista ("prueba de potencia y
+        // velocidad"), salvo que haya contexto ajeno (off_topic_context).
+        'weak_terms' => [
+            'potencia', 'velocidad', 'pasada', 'resolucion', 'frecuencia', 'configuracion', 'parametro', 'material',
+            'contraste', 'oscuro', 'quema', 'quemado', 'atraviesa', 'irregular', 'lineas', 'desplazamiento', 'alineacion',
+            'maquina', 'mantenimiento', 'prueba', 'imagen', 'vectorial', 'diseno', 'humo', 'gases', 'vapores', 'toxico',
+            'incendio', 'ventilacion', 'plastico', 'procesar',
+        ],
+
+        // Temas cercanos que no son la especialidad de Comunidad Láser.
+        'related_terms' => [
+            'cnc', 'router', 'fresadora', 'impresora 3d', 'impresion 3d', 'arduino', 'plotter de corte', 'sublimacion',
+            'vinilo de corte', 'bordadora', 'serigrafia', 'motor paso a paso', 'motores paso a paso', 'microcontrolador',
+            'extraccion de aire', 'archivo vectorial', 'emprendimiento', 'producto personalizado', 'productos personalizados',
+        ],
+
+        // Junto a un tipo de trabajo indican otro sentido: "grabar un video", "cortar el pasto", "marcar un gol".
+        'off_topic_context' => [
+            'video', 'audio', 'cancion', 'voz', 'gol', 'partido', 'pasto', 'pelo', 'cabello', 'cesped', 'llamada',
+            'pantalla', 'youtube', 'podcast', 'disco', 'musica', 'pelicula',
         ],
     ],
 
