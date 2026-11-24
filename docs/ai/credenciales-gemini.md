@@ -43,6 +43,28 @@ GEMINI_API_KEY=tu-clave
 
 No hace falta definir `COMPOSE_PROFILES` (ver [Ollama en Docker](ollama-docker.md), perfil c).
 
+## Verificar la conexión (SCRUM-157)
+
+```bash
+./vendor/bin/sail artisan config:clear
+./vendor/bin/sail artisan ai:ping --provider=gemini
+```
+
+El comando muestra si el proveedor está configurado, si la API está disponible y el tiempo de una respuesta de prueba. Nunca muestra la clave ni la URL. Con `--warm` informa que la precarga de modelos no aplica a Gemini (solo existe para Ollama).
+
+Si falla, el mensaje indica la causa sin datos sensibles:
+
+| Respuesta | Significado | Qué hacer |
+|-----------|-------------|-----------|
+| `Configurado: no` | `GEMINI_API_KEY` está vacía | Cargar la clave en el `.env` y ejecutar `config:clear`. |
+| 401 / 403 — *rechazó la autenticación* | Clave inválida, revocada o sin permisos para la Gemini API | Verificar que sea una **API key de Google AI Studio** (las habituales empiezan con `AIza`) y que el proyecto tenga habilitada la Gemini API. |
+| 429 — *límite de uso* | Se superó la cuota por minuto o por día del nivel gratuito | Esperar y volver a intentar; no es un error de configuración. |
+| *Sin conexión con la API* | Sin red o tiempo de espera agotado | Revisar la conexión del contenedor. |
+
+### Contingencia con Ollama
+
+Con `AI_PROVIDER=gemini` y `AI_FALLBACK_PROVIDER=ollama`, si Gemini falla (cualquiera de los errores anteriores), `AiManager` registra una advertencia con el nombre del proveedor y el mensaje de error (sin clave, URL ni prompt) y pide la respuesta a Ollama. La respuesta indica qué proveedor contestó (`provider: ollama`). Si `GEMINI_API_KEY` está vacía, Gemini se omite directamente y responde Ollama.
+
 ## Producción
 
 En el servidor, `GEMINI_API_KEY` se define como variable de entorno del sistema o del panel del hosting, no en archivos versionados. Después de desplegar:

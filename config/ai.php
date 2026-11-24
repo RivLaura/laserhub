@@ -58,7 +58,7 @@ return [
             'url' => env('GEMINI_URL', 'https://generativelanguage.googleapis.com/v1beta'),
             // Clave secreta: solo en el .env local o en las variables de entorno del servidor.
             'api_key' => env('GEMINI_API_KEY'),
-            // Revisión de la API y modelos: a verificar contra la documentación vigente en SCRUM-157.
+            // Interactions API. Revisión y modelos verificados contra la documentación oficial (SCRUM-157, 24/11/2026).
             'api_revision' => env('GEMINI_API_REVISION', '2026-05-20'),
             'timeout' => (int) env('GEMINI_TIMEOUT', 30),
             'connect_timeout' => (int) env('GEMINI_CONNECT_TIMEOUT', 5),
