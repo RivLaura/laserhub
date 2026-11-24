@@ -101,6 +101,66 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Recuperación estructurada (SCRUM-159)
+    |--------------------------------------------------------------------------
+    |
+    | Términos para detectar en la consulta el material, el tipo de trabajo y la
+    | tecnología (guía: docs/ai/recuperacion.md). Las claves son el nombre exacto
+    | en el catálogo; si alguno no existe en la base, se ignora sin error. Los
+    | sinónimos van en minúscula y sin tildes, y se buscan como palabra completa
+    | (admiten plural): "uv" no coincide dentro de "uva". Los tipos de trabajo
+    | usan raíces al comienzo de una palabra; "Corte y grabado" coincide cuando
+    | aparecen las dos.
+    |
+    */
+
+    'retrieval' => [
+        'max_results' => (int) env('RAG_MAX_RESULTS', 5),
+
+        'materials' => [
+            'Madera' => ['madera', 'pino', 'roble', 'cedro', 'bambu', 'haya', 'abedul', 'terciado', 'multilaminado', 'fenolico'],
+            'MDF' => ['mdf', 'fibrofacil'],
+            'Cartón' => ['carton'],
+            'Papel' => ['papel', 'kraft', 'cartulina'],
+            'Corcho' => ['corcho'],
+            'Acrílico' => ['acrilico', 'pmma', 'plexiglas', 'metacrilato'],
+            'Goma' => ['goma', 'eva', 'caucho', 'silicona'],
+            'Metal' => ['metal', 'acero', 'inoxidable', 'aluminio', 'anodizado', 'cobre', 'laton', 'titanio'],
+            'Vidrio' => ['vidrio', 'cristal', 'borosilicato'],
+            'Cerámica' => ['ceramica', 'porcelana', 'azulejo', 'bizcocho'],
+            'Piedra' => ['piedra', 'pizarra', 'marmol', 'granito'],
+            'Cuero' => ['cuero', 'cuerina', 'polipiel'],
+            'Tela' => ['tela', 'algodon', 'lino', 'jean', 'denim', 'fieltro'],
+        ],
+
+        'technologies' => [
+            'Diodo' => ['diodo'],
+            'CO2' => ['co2'],
+            'Fibra' => ['fibra', 'mopa'],
+            'UV' => ['uv', 'ultravioleta'],
+        ],
+
+        'work_types' => [
+            'Grabado' => ['grab'],
+            'Marcado' => ['marc'],
+            'Corte' => ['cort'],
+        ],
+
+        // No cuentan como palabras clave: palabras comunes en español y algunas genéricas
+        // del dominio que aparecen en casi todas las experiencias (laser, parametros).
+        'stopwords' => [
+            'que', 'como', 'con', 'sin', 'para', 'por', 'los', 'las', 'del', 'una', 'uno', 'unos', 'unas',
+            'mas', 'menos', 'muy', 'pero', 'sobre', 'entre', 'desde', 'hasta', 'cual', 'cuales', 'cuanto',
+            'cuanta', 'donde', 'cuando', 'esto', 'esta', 'este', 'estas', 'estos', 'eso', 'esa', 'ese',
+            'estoy', 'hola', 'gracias', 'puedo', 'puede', 'quiero', 'necesito', 'tengo',
+            'hay', 'son', 'ser', 'hacer', 'usar', 'uso', 'mejor', 'bien', 'algo', 'alguna', 'algun', 'todo',
+            'todos', 'mis', 'tus', 'sus', 'les', 'nos', 'vos', 'usted', 'ustedes',
+            'laser', 'parametros', 'parametro', 'configuracion', 'maquina', 'material', 'materiales',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Datos de prueba (SCRUM-202)
     |--------------------------------------------------------------------------
     |
