@@ -2,7 +2,12 @@
 
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Fortify\Features;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\Transport\TransportInterface;
 
 beforeEach(function () {
     $this->skipUnlessFortifyHas(Features::registration());
@@ -17,6 +22,8 @@ test('registration screen can be rendered', function () {
 });
 
 test('new users can register', function () {
+    Notification::fake();
+
     $response = $this->post(route('register.store'), [
         'name' => 'John',
         'last_name' => 'Doe',
@@ -31,6 +38,8 @@ test('new users can register', function () {
     $this->assertAuthenticated();
 
     $user = User::where('email', 'test@example.com')->firstOrFail();
+
+    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
 
     expect($user->hasRole('usuario'))->toBeTrue()
         ->and($user->hasRole('administrador'))->toBeFalse()
@@ -128,4 +137,37 @@ test('newly registered users can access the dashboard but not verified routes', 
 
     $this->get(route('security.edit'))
         ->assertRedirect(route('verification.notice'));
+});
+
+test('registration survives an SMTP failure and the same account can request another email', function () {
+    $transport = Mockery::mock(TransportInterface::class);
+    $transport->shouldReceive('send')->once()->andThrow(new TransportException('sensitive SMTP diagnostic'));
+    Mail::mailer()->setSymfonyTransport($transport);
+
+    $this->post(route('register.store'), [
+        'name' => 'John',
+        'last_name' => 'Doe',
+        'email' => 'smtp-failure@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ])->assertRedirect(route('verification.notice'))
+        ->assertSessionHas('status', User::VERIFICATION_MAIL_FAILED);
+
+    $user = User::where('email', 'smtp-failure@example.com')->sole();
+
+    $this->assertAuthenticatedAs($user);
+    expect($user->hasVerifiedEmail())->toBeFalse();
+
+    $this->get(route('verification.notice'))
+        ->assertSee('No pudimos enviar el correo de verificación.')
+        ->assertDontSee('sensitive SMTP diagnostic');
+
+    Notification::fake();
+
+    $this->from(route('verification.notice'))->post(route('verification.send'))
+        ->assertSessionHas('status', 'verification-link-sent');
+
+    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+    $this->assertDatabaseCount('users', 1);
+    expect($user->refresh()->hasVerifiedEmail())->toBeFalse();
 });

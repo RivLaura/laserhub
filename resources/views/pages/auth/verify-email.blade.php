@@ -17,7 +17,7 @@
             </h1>
 
             <p class="mt-3 leading-relaxed text-slate-600">
-                {{ __('Te enviamos un enlace de verificación a tu correo electrónico. Abrí ese enlace para habilitar tu cuenta.') }}
+                {{ __('Para verificar tu cuenta, abrí el enlace de verificación que recibas por correo electrónico.') }}
             </p>
 
             <p class="mt-2 text-sm text-slate-600">
@@ -29,6 +29,10 @@
             <div role="status"
                 class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
                 {{ __('Enviamos un nuevo enlace de verificación al correo electrónico que ingresaste durante el registro.') }}
+            </div>
+        @elseif (session('status') === \App\Models\User::VERIFICATION_MAIL_FAILED)
+            <div role="alert">
+                {{ __('No pudimos enviar el correo de verificación. Volvé a solicitarlo en unos minutos.') }}
             </div>
         @endif
 
