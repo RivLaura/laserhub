@@ -20,6 +20,7 @@ class FakeAiProvider implements AiProvider
     /**
      * @param  string|Throwable  $chatResponse  Texto a devolver o excepción a lanzar en chat().
      * @param  array<int, float>  $embedding  Vector fijo que devuelven embedQuery() y embedDocument().
+     * @param  Throwable|null  $embedFailure  Excepción que lanzan embedQuery() y embedDocument().
      */
     public function __construct(
         private string $name = 'fake',
@@ -28,6 +29,7 @@ class FakeAiProvider implements AiProvider
         private array $embedding = [1.0, 0.0, 0.0],
         private string $embeddingModel = 'fake-embed',
         private float $threshold = 0.6,
+        private ?Throwable $embedFailure = null,
     ) {}
 
     public function name(): string
@@ -59,12 +61,20 @@ class FakeAiProvider implements AiProvider
     {
         $this->embedCalls[] = ['text' => $text, 'title' => null, 'type' => 'query'];
 
+        if ($this->embedFailure !== null) {
+            throw $this->embedFailure;
+        }
+
         return $this->embedding;
     }
 
     public function embedDocument(string $text, ?string $title = null): array
     {
         $this->embedCalls[] = ['text' => $text, 'title' => $title, 'type' => 'document'];
+
+        if ($this->embedFailure !== null) {
+            throw $this->embedFailure;
+        }
 
         return $this->embedding;
     }

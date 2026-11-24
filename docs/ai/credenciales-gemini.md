@@ -63,7 +63,9 @@ Si falla, el mensaje indica la causa sin datos sensibles:
 
 ### Contingencia con Ollama
 
-Con `AI_PROVIDER=gemini` y `AI_FALLBACK_PROVIDER=ollama`, si Gemini falla (cualquiera de los errores anteriores), `AiManager` registra una advertencia con el nombre del proveedor y el mensaje de error (sin clave, URL ni prompt) y pide la respuesta a Ollama. La respuesta indica qué proveedor contestó (`provider: ollama`). Si `GEMINI_API_KEY` está vacía, Gemini se omite directamente y responde Ollama.
+Con `AI_PROVIDER=gemini` y `AI_FALLBACK_PROVIDER=ollama`, si Gemini falla (cualquiera de los errores anteriores), `AiManager` registra una advertencia con el proveedor, el motivo y el código HTTP (sin clave, URL ni prompt) y pide la respuesta a Ollama. La respuesta indica qué proveedor contestó (`provider: ollama`). Si `GEMINI_API_KEY` está vacía, Gemini se omite directamente y responde Ollama.
+
+Contingencia, pausa y guion de demostración: [contingencia.md](contingencia.md).
 
 ## Producción
 

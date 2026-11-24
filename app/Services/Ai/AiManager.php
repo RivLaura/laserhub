@@ -14,8 +14,16 @@ use Throwable;
 
 /**
  * Selecciona el proveedor según la configuración y aplica la contingencia:
- * si el principal falla, intenta con el alternativo. Un proveedor que falla con
- * un error reintentable queda en pausa unos segundos (SCRUM-174).
+ * si el principal falla, intenta con el alternativo, tanto en chat() como en
+ * embedQuery() (SCRUM-175). Un proveedor que falla con un error reintentable
+ * queda en pausa unos segundos (SCRUM-174).
+ *
+ * Para pruebas y demostraciones, AI_SIMULATE_UNAVAILABLE trata como caídos los
+ * proveedores listados, sin llamarlos. En producción se ignora siempre.
+ *
+ * RNF10: el proveedor solo cambia quién redacta o vectoriza. Las reglas de acceso,
+ * de recuperación y de tratamiento de la información (qué experiencias se usan,
+ * qué datos salen hacia el modelo, qué se registra) son las mismas con cualquiera.
  *
  * Se registra como singleton, así los drivers agregados con extend() valen
  * durante toda la petición.
@@ -34,6 +42,8 @@ class AiManager
 
     /** @var array<string, Closure(array<string, mixed>): AiProvider> */
     private array $factories = [];
+
+    private bool $simulationWarningLogged = false;
 
     /**
      * Registra un driver adicional o reemplaza uno incluido.
@@ -55,7 +65,7 @@ class AiManager
     {
         $providers = [];
 
-        foreach ($this->configuredNames() as $name) {
+        foreach ($this->chainNames() as $name) {
             if (! $this->isRegistered($name)) {
                 Log::warning('Proveedor de IA desconocido', ['provider' => $name]);
 
@@ -85,47 +95,55 @@ class AiManager
      */
     public function chat(string $system, array $messages, ?array $only = null): array
     {
-        $reasons = [];
+        return $this->firstAvailable(
+            'chat',
+            $only,
+            fn (AiProvider $provider): array => [
+                'text' => $provider->chat($system, $messages),
+                'provider' => $provider->name(),
+            ],
+            'Ningún proveedor de IA está disponible.',
+        );
+    }
 
-        foreach ($this->chatOrder($this->providers()) as $provider) {
-            $name = $provider->name();
+    /**
+     * Proveedores para vectorizar: el mismo orden que providers(), con los que
+     * están en pausa al final (igual que en chat()).
+     *
+     * @return array<int, AiProvider>
+     */
+    public function embeddingProviders(): array
+    {
+        return $this->withCoolingDownLast($this->providers());
+    }
 
-            if (! empty($only) && ! in_array($name, $only, true)) {
-                continue;
-            }
-
-            try {
-                $text = $provider->chat($system, $messages);
-                $this->clearCooldown($name);
-
-                return ['text' => $text, 'provider' => $name];
-            } catch (AiProviderException $e) {
-                $reasons[] = $e->reason;
-
-                Log::warning('Fallo del proveedor de IA en chat', [
-                    'provider' => $name,
-                    'reason' => $e->reason,
-                    'status' => $e->status,
-                ]);
-
-                if ($e->retryable()) {
-                    $this->startCooldown($name);
-                }
-            } catch (Throwable $e) {
-                // Un error de programación de un proveedor (TypeError, etc.) no debe dejar
-                // al asistente sin contingencia. Su mensaje no se registra: podría contener datos.
-                $reasons[] = AiProviderException::UNEXPECTED;
-
-                Log::warning('Fallo del proveedor de IA en chat', [
-                    'provider' => $name,
-                    'reason' => AiProviderException::UNEXPECTED,
-                    'status' => null,
-                    'exception' => $e::class,
-                ]);
-            }
-        }
-
-        throw new AiProviderException('Ningún proveedor de IA está disponible.', $this->commonReason($reasons));
+    /**
+     * Vectoriza una consulta con el primer proveedor que responda.
+     *
+     * Los vectores de modelos distintos NO son comparables: quien busque en el índice
+     * tiene que usar solo los embeddings con el mismo provider + model que devuelve
+     * este método (por ejemplo, gemini-embedding-2 y nomic-embed-text tienen 768
+     * dimensiones, pero sus espacios no tienen relación). Cada modelo tiene su propio
+     * índice. SCRUM-192 pasa en $only los proveedores que ya tienen índice.
+     *
+     * @param  array<int, string>|null  $only  Proveedores admitidos (null o vacío: todos).
+     * @return array{vector: array<int, float>, provider: string, model: string, key: string}
+     *
+     * @throws AiProviderException si ningún proveedor pudo vectorizar
+     */
+    public function embedQuery(string $text, ?array $only = null): array
+    {
+        return $this->firstAvailable(
+            'embeddings',
+            $only,
+            fn (AiProvider $provider): array => [
+                'vector' => $provider->embedQuery($text),
+                'provider' => $provider->name(),
+                'model' => $provider->embeddingModel(),
+                'key' => $provider->embeddingKey(),
+            ],
+            'Ningún proveedor de embeddings está disponible.',
+        );
     }
 
     /**
@@ -144,6 +162,61 @@ class AiManager
             // Sin caché disponible no hay pausa: se intenta el proveedor.
             return false;
         }
+    }
+
+    /**
+     * Proveedores con caída simulada (AI_SIMULATE_UNAVAILABLE) que están en efecto.
+     * En producción la simulación se ignora siempre: un valor olvidado en el .env del
+     * servidor no puede apagar el asistente. Si estaba configurada, se avisa una vez.
+     *
+     * @return array<int, string>
+     */
+    public function simulatedUnavailable(): array
+    {
+        $configured = config('ai.simulate_unavailable', []);
+        $items = is_string($configured) ? explode(',', $configured) : (is_array($configured) ? $configured : []);
+        $names = array_values(array_unique(array_filter(
+            array_map(fn (mixed $name): string => is_string($name) ? trim($name) : '', $items),
+            fn (string $name): bool => $name !== '',
+        )));
+
+        if ($names === []) {
+            return [];
+        }
+
+        if (app()->isProduction()) {
+            if (! $this->simulationWarningLogged) {
+                $this->simulationWarningLogged = true;
+                Log::warning('Simulación de caída de IA ignorada en producción', ['providers' => $names]);
+            }
+
+            return [];
+        }
+
+        return $names;
+    }
+
+    public function isSimulatedUnavailable(string $name): bool
+    {
+        return in_array($name, $this->simulatedUnavailable(), true);
+    }
+
+    /**
+     * Principal y alternativo, sin vacíos ni duplicados (estén o no configurados).
+     *
+     * @return array<int, string>
+     */
+    public function chainNames(): array
+    {
+        $names = [];
+
+        foreach ([config('ai.provider'), config('ai.fallback_provider')] as $name) {
+            if (is_string($name) && trim($name) !== '') {
+                $names[] = trim($name);
+            }
+        }
+
+        return array_values(array_unique($names));
     }
 
     /**
@@ -167,6 +240,78 @@ class AiManager
     }
 
     /**
+     * Recorre los proveedores (los en pausa al final) hasta que uno responda.
+     * Cada falla se registra solo con provider, reason y status, y si es reintentable
+     * pone al proveedor en pausa. Un éxito borra su pausa.
+     *
+     * @template T
+     *
+     * @param  array<int, string>|null  $only
+     * @param  Closure(AiProvider): T  $call
+     * @return T
+     *
+     * @throws AiProviderException con $failureMessage y el motivo común si ninguno respondió
+     */
+    private function firstAvailable(string $operation, ?array $only, Closure $call, string $failureMessage): mixed
+    {
+        $reasons = [];
+
+        foreach ($this->withCoolingDownLast($this->providers()) as $provider) {
+            $name = $provider->name();
+
+            if (! empty($only) && ! in_array($name, $only, true)) {
+                continue;
+            }
+
+            if ($this->isSimulatedUnavailable($name)) {
+                // Caída simulada: no se hace la llamada y tampoco se pone en pausa, para
+                // que al desactivar la simulación el proveedor vuelva a responder enseguida.
+                Log::info('Caída simulada del proveedor de IA', ['provider' => $name]);
+                $simulated = AiProviderException::connection(ucfirst($name));
+                $reasons[] = $simulated->reason;
+                $this->logFailure($operation, $name, $simulated->reason, $simulated->status);
+
+                continue;
+            }
+
+            try {
+                $result = $call($provider);
+                $this->clearCooldown($name);
+
+                return $result;
+            } catch (AiProviderException $e) {
+                $reasons[] = $e->reason;
+                $this->logFailure($operation, $name, $e->reason, $e->status);
+
+                if ($e->retryable()) {
+                    $this->startCooldown($name);
+                }
+            } catch (Throwable $e) {
+                // Un error de programación de un proveedor (TypeError, etc.) no debe dejar
+                // al asistente sin contingencia. Su mensaje no se registra: podría contener datos.
+                $reasons[] = AiProviderException::UNEXPECTED;
+                $this->logFailure($operation, $name, AiProviderException::UNEXPECTED, null, $e::class);
+            }
+        }
+
+        throw new AiProviderException($failureMessage, $this->commonReason($reasons));
+    }
+
+    /**
+     * Nunca se registran el prompt, los mensajes, el texto a vectorizar, la URL ni la clave.
+     */
+    private function logFailure(string $operation, string $provider, string $reason, ?int $status, ?string $exception = null): void
+    {
+        $context = ['provider' => $provider, 'reason' => $reason, 'status' => $status];
+
+        if ($exception !== null) {
+            $context['exception'] = $exception;
+        }
+
+        Log::warning("Fallo del proveedor de IA en {$operation}", $context);
+    }
+
+    /**
      * Mantiene el orden configurado, pero pasa al final los proveedores en pausa.
      * Si todos están en pausa, el resultado es el orden normal: la pausa nunca
      * deja al asistente sin probar.
@@ -174,7 +319,7 @@ class AiManager
      * @param  array<int, AiProvider>  $providers
      * @return array<int, AiProvider>
      */
-    private function chatOrder(array $providers): array
+    private function withCoolingDownLast(array $providers): array
     {
         $available = [];
         $coolingDown = [];
@@ -246,24 +391,6 @@ class AiManager
     private function isRegistered(string $name): bool
     {
         return isset($this->factories[$name]) || isset($this->drivers()[$name]);
-    }
-
-    /**
-     * Principal y alternativo, sin vacíos ni duplicados.
-     *
-     * @return array<int, string>
-     */
-    private function configuredNames(): array
-    {
-        $names = [];
-
-        foreach ([config('ai.provider'), config('ai.fallback_provider')] as $name) {
-            if (is_string($name) && trim($name) !== '') {
-                $names[] = trim($name);
-            }
-        }
-
-        return array_values(array_unique($names));
     }
 
     /** @return array<string, mixed> */
