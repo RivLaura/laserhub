@@ -69,9 +69,50 @@ Si se pidió una tecnología o un tipo de trabajo y no hay hits, `technology_mat
 | cortar con CO2 | acrílico, MDF (parcial) | grabados CO2, cartón diodo | none | true | true |
 | hola, ¿qué tal? / ¿qué es el láser? | — | — | none | true | true |
 
+## Clasificación (SCRUM-165)
+
+`App\Services\Ai\EvidenceStatus` clasifica la evaluación en un estado. RF19 exige informar la insuficiencia de forma explícita y **antes** de cualquier orientación. Por eso la decisión la toma Laravel antes de llamar al modelo: `EvidenceStatus` no usa `AiManager` ni hace peticiones HTTP.
+
+`assess($question)` encadena `retrieve()` → `evaluate()` → `classify()` y es el punto de entrada de SCRUM-160.
+
+| Estado | Cuándo | `evidence` |
+|---|---|---|
+| `community` | Hay hits, `material_scope = exact`, `technology_matched` y `work_matched` | `null` |
+| `partial` | Hay hits, pero falta alguna coincidencia (ver motivos) | `null` |
+| `insufficient` | No hay hits | `none` o `insufficient` |
+
+**Motivos parciales**, en orden de prioridad (la misma de TifTEST). `primary_reason` es el primero.
+
+1. `work`: ningún hit es del tipo de trabajo pedido.
+2. `technology`: ningún hit usa la tecnología pedida.
+3. `generic_material`: se pidió el material en general y la experiencia es de una variante (`material_scope = generic`).
+4. `unspecified_material`: la consulta no nombra material (`material_scope = none`).
+
+*"cortar madera con CO2"* → `partial` con `[work, technology, generic_material]` y `primary_reason = work`.
+
+**`none` frente a `insufficient`** (solo cuando no hay hits):
+
+| Consulta | `evidence` | Por qué |
+|---|---|---|
+| grabar corcho | `none` | No existe ninguna experiencia publicable de Corcho |
+| goma eva | `none` | La única de Goma está rechazada: no es publicable |
+| grabar madera de roble | `insufficient` | Hay madera publicable (pino), pero no respalda roble |
+| marcar aluminio | `insufficient` | Hay metal publicable (acero inoxidable), pero no es aluminio |
+| hola | `insufficient` | La consulta no nombra material |
+
+`details` trae los datos para los mensajes de SCRUM-166:
+- `material`: el material pedido ("no hay experiencias sobre :material");
+- `materials_found`: las etiquetas de los hits, por ejemplo "Madera (Pino, 3 mm)";
+- `technology`;
+- `work_requested` y `work_found`.
+
+Para decidir `none`, si alguna experiencia relacionada ya es del material pedido no hace falta consultar la base. Si no, se hace una sola consulta sobre `PublishableExperiences::query()`.
+
+Si la base no tiene ninguna experiencia publicable, el estado es `insufficient`: es cierto que no hay evidencia. Nunca es "no disponible", que queda solo para fallas de infraestructura (SCRUM-194). `out_of_scope` lo decide SCRUM-196 antes de llegar acá.
+
 ## Qué NO decide este criterio
 
-- El estado de la respuesta (`community`, `partial`, `insufficient`) ni la diferencia entre "no hay experiencias" e "insuficientes": SCRUM-165.
+- El estado de la respuesta: lo decide `EvidenceStatus` (SCRUM-165, sección anterior).
 - Los mensajes y rótulos: SCRUM-166.
 - Si la consulta está fuera de tema: SCRUM-196.
 - El armado del contexto y la llamada al modelo: SCRUM-160.
