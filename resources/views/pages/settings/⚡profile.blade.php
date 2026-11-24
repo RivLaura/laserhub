@@ -1,8 +1,11 @@
 <?php
 
 use App\Concerns\ProfileValidationRules;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Models\User;
 use Flux\Flux;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Computed;
@@ -47,9 +50,10 @@ new #[Title('Profile settings')] class extends Component {
     /**
      * Send an email verification notification to the current user.
      */
-    public function resendVerificationNotification(): void
+    public function resendVerificationNotification(ThrottleRequests $throttle): void
     {
         $user = Auth::user();
+        abort_unless($user instanceof User, 403);
 
         if ($user->hasVerifiedEmail()) {
             $this->redirectIntended(default: route('dashboard', absolute: false));
@@ -57,7 +61,21 @@ new #[Title('Profile settings')] class extends Component {
             return;
         }
 
+        try {
+            $throttle->handle(request(), fn () => response()->noContent(), config('fortify.limiters.verification'));
+        } catch (ThrottleRequestsException) {
+            Flux::toast(variant: 'danger', text: __('Alcanzaste el límite de reenvíos. Volvé a intentarlo en un minuto.'));
+
+            return;
+        }
+
         $user->sendEmailVerificationNotification();
+
+        if (request()->attributes->get(User::VERIFICATION_MAIL_FAILED)) {
+            Flux::toast(variant: 'danger', text: __('No pudimos enviar el correo de verificación. Volvé a solicitarlo en unos minutos.'));
+
+            return;
+        }
 
         Session::flash('status', 'verification-link-sent');
     }
