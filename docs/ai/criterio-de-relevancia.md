@@ -1,0 +1,89 @@
+# Criterio de relevancia (SCRUM-164)
+
+`App\Services\Ai\EvidenceEvaluator::evaluate($question, $results)` decide cuáles de las experiencias recuperadas (`StructuredRetriever`, SCRUM-159) **son evidencia** para la consulta y con qué relevancia.
+
+- Trabaja solo sobre esos resultados, sin consultar la base.
+- Usa la misma detección de material, tecnología y tipo de trabajo que el retriever (`config/ai.php` → `retrieval`).
+
+## Resultado
+
+| Campo | Qué es |
+|---|---|
+| `hits` | Experiencias que **cuentan como evidencia**, con `relevance` `exacta` o `parcial` y `relevance_reason` |
+| `related` | Experiencias relacionadas que **no** son evidencia (`indirecta`), con su razón |
+| `material_scope` | `exact`, `generic` o `none` |
+| `materials_requested` / `materials_found` | Materiales del catálogo nombrados y los de los hits |
+| `technologies_requested` / `technology_matched` | Tecnologías nombradas y si algún hit usa una de ellas |
+| `work_types_requested` / `work_types_found` / `work_matched` | Tipos de trabajo nombrados, los de los hits y si alguno coincide |
+
+Si se pidió una tecnología o un tipo de trabajo y no hay hits, `technology_matched` y `work_matched` quedan en `false`.
+
+## Reglas (con ejemplos de los datos demo)
+
+**a. Material específico.** Si la consulta nombra un sinónimo específico (pino, roble, acero, aluminio, borosilicato…), una experiencia de ese material es evidencia solo si su variante, título o descripción contiene alguno de esos términos. `material_scope = exact`.
+- *"grabar madera de roble"*: el pino queda en `related` ("otro material específico: se pidió roble y la experiencia es de Pino"). Una experiencia de pino no respalda una consulta sobre roble.
+- *"marcar aluminio"*: el acero inoxidable queda en `related`. La de aluminio anodizado está rechazada y nunca se recupera.
+- El nombre genérico y sus alias (`material_aliases`: fibrofacil = MDF; pmma, plexiglas y metacrilato = acrílico; cristal = vidrio; caucho = goma) **no** son específicos. Así, "cortar plexiglas" pide acrílico en general.
+
+**b. Material genérico.** Si solo nombra el material (madera, metal…), sus experiencias son evidencia.
+- `material_scope = generic` si alguna es de una variante específica; esa experiencia es `parcial`.
+- `material_scope = exact` si ninguna es de una variante específica.
+- *"grabar madera"*: el pino es hit `parcial` ("material genérico: la experiencia es de Pino"), con `generic`.
+- *"marcar metal"*: el acero inoxidable es hit `parcial`, con `generic`.
+
+**c. Sin material.** Una experiencia es evidencia solo si coincide con todas las dimensiones nombradas (tecnología y tipo de trabajo), y al menos una se nombró. `material_scope = none`.
+- Si la consulta no nombra material, ni tecnología, ni tipo de trabajo, no hay evidencia y todo va a `related`.
+- *"parámetros para grabar con diodo"*: los hits son el pino y el cartón ("Corte y grabado" cuenta como Grabado); los grabados con CO2 van a `related`.
+- *"¿qué es el láser?"*: sin evidencia.
+
+**d. Tecnología.** `technology_matched` es `true` si no se pidió tecnología o si algún hit usa una de las pedidas. La tecnología es la de la máquina o, sin máquina, la de la revisión. Si ninguno la usa, los hits siguen siendo evidencia, pero parcial: sus valores pueden no trasladarse.
+- *"grabar pino con CO2"*: el pino (diodo) es hit `parcial` ("otra tecnología: Diodo") y `technology_matched = false`.
+
+**e. Tipo de trabajo.** `work_matched` es `true` si no se pidió tipo de trabajo o si algún hit coincide. "Corte y grabado" coincide con Corte y con Grabado. Los hits del tipo pedido van primero. Si no hay ninguno, los hits son parciales: los valores de corte no son una receta de grabado.
+- *"cortar madera de pino"*: el pino (Grabado) es hit `parcial` ("otro tipo de trabajo: Grabado") y `work_matched = false`.
+- *"grabar vidrio"*: el grabado CO2 va antes que el marcado UV.
+
+**f. Relevancia de cada hit.**
+- `exacta`: coinciden el material (en scope exact), la tecnología (si se pidió) y el tipo de trabajo (si se pidió).
+- `parcial`: cualquier otro hit. Sin material nombrado, siempre es parcial.
+- Las relacionadas son `indirecta`.
+- *"grabar madera de pino con diodo"*: el pino es hit `exacta` ("mismo material, misma tecnología, mismo tipo de trabajo").
+
+**g. Determinismo.** Se conserva el orden del retriever, salvo la preferencia por tipo de trabajo.
+
+**Detección:** "marca" y "marcas" (de máquina) no detectan Marcado (`work_type_exclusions`). "¿qué marca de láser me conviene?" no pide un marcado.
+
+## Tabla de casos
+
+| Consulta | Hits | Relacionadas | Scope | Tecnología | Trabajo |
+|---|---|---|---|---|---|
+| grabar madera de pino con diodo | pino (exacta) | — | exact | true | true |
+| grabar madera de roble | — | pino | exact | true | false |
+| grabar madera | pino (parcial) | — | generic | true | true |
+| grabar pino con CO2 | pino (parcial) | — | exact | **false** | true |
+| cortar madera de pino | pino (parcial) | — | exact | true | **false** |
+| marcar acero inoxidable | acero (exacta) | — | exact | true | true |
+| marcar metal | acero (parcial) | — | generic | true | true |
+| marcar aluminio | — | acero | exact | true | false |
+| parámetros para grabar con diodo | pino, cartón (parcial) | grabados CO2 | none | true | true |
+| cortar con CO2 | acrílico, MDF (parcial) | grabados CO2, cartón diodo | none | true | true |
+| hola, ¿qué tal? / ¿qué es el láser? | — | — | none | true | true |
+
+## Qué NO decide este criterio
+
+- El estado de la respuesta (`community`, `partial`, `insufficient`) ni la diferencia entre "no hay experiencias" e "insuficientes": SCRUM-165.
+- Los mensajes y rótulos: SCRUM-166.
+- Si la consulta está fuera de tema: SCRUM-196.
+- El armado del contexto y la llamada al modelo: SCRUM-160.
+
+Los umbrales y las listas de términos se calibran en SCRUM-203.
+
+## Qué se corrigió respecto de TifTEST
+
+El informe de auditoría de TifTEST (`docs/auditoria-chatbot/INFORME.md`, sección 2) encontró:
+
+- **"Sin material ni palabra específica, cualquier experiencia contaba como evidencia"**: "¿Qué es LightBurn?" salía respaldada por la comunidad con experiencias de cuero o cerámica. Acá, sin material, una experiencia es evidencia solo si coincide con la tecnología y el tipo de trabajo nombrados. Sin ninguno, no hay evidencia (regla c).
+- **Valores de corte presentados como receta de grabado** (MDF). Acá un hit de otro tipo de trabajo es siempre parcial, con la razón explícita, y los del tipo pedido van primero (regla e).
+- **Un material genérico ("metal") quedaba afuera frente a uno específico ("acero inoxidable")** por el umbral de similitud. Acá el genérico acepta sus variantes como evidencia parcial (regla b).
+
+Además, TifTEST comparaba el material contra el texto libre de la experiencia. Acá se compara contra el material del catálogo de la revisión, y solo la variante, el título o la descripción deciden si es la variante específica pedida.

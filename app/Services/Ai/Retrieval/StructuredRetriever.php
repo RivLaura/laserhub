@@ -101,7 +101,7 @@ class StructuredRetriever
 
             $workType = $revision->workType?->name;
 
-            if ($workType !== null && in_array($workType, $workTypes, true)) {
+            if ($this->workTypeMatches($workType, $workTypes)) {
                 $matched['work_types'][] = $workType;
                 $score += self::WORK_TYPE_SCORE;
             }
@@ -155,13 +155,18 @@ class StructuredRetriever
 
     /**
      * Tipos de trabajo nombrados (por raíz al comienzo de una palabra). Si aparecen las
-     * raíces de corte y de grabado, también "Corte y grabado".
+     * raíces de corte y de grabado, también "Corte y grabado". Las palabras de
+     * work_type_exclusions no cuentan: "marca" (de máquina) no es Marcado.
      *
      * @return list<string>
      */
     public function detectWorkTypes(string $foldedText): array
     {
         $found = [];
+
+        foreach ($this->stringList(config('ai.retrieval.work_type_exclusions', [])) as $excluded) {
+            $foldedText = (string) preg_replace('/\b'.preg_quote($this->fold($excluded), '/').'\b/', ' ', $foldedText);
+        }
 
         foreach ($this->termGroups('work_types') as $name => $roots) {
             foreach ($roots as $root) {
@@ -178,6 +183,50 @@ class StructuredRetriever
         }
 
         return $found;
+    }
+
+    /**
+     * Si el tipo de trabajo de una experiencia coincide con alguno de los pedidos.
+     * "Corte y grabado" coincide con Corte y con Grabado (lo usa también EvidenceEvaluator).
+     *
+     * @param  list<string>  $requested
+     */
+    public function workTypeMatches(?string $workType, array $requested): bool
+    {
+        if ($workType === null || $requested === []) {
+            return false;
+        }
+
+        if (in_array($workType, $requested, true)) {
+            return true;
+        }
+
+        return $workType === 'Corte y grabado'
+            && (in_array('Corte', $requested, true) || in_array('Grabado', $requested, true));
+    }
+
+    /**
+     * Términos de un material que son solo otro nombre del material genérico (su nombre
+     * en el catálogo y material_aliases): "pmma" o "plexiglas" son acrílico, no una variante.
+     *
+     * @return list<string>
+     */
+    public function genericTerms(string $material): array
+    {
+        $aliases = config('ai.retrieval.material_aliases', []);
+        $aliases = is_array($aliases) ? $this->stringList($aliases[$material] ?? []) : [];
+
+        return array_values(array_unique(array_map(fn (string $term): string => $this->fold($term), [$material, ...$aliases])));
+    }
+
+    /**
+     * Si el texto (ya normalizado) contiene alguno de los términos como palabra completa.
+     *
+     * @param  list<string>  $terms
+     */
+    public function mentions(string $foldedText, array $terms): bool
+    {
+        return $this->containsAny($foldedText, $terms);
     }
 
     /** @return list<string> */
