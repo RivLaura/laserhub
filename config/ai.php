@@ -31,6 +31,11 @@ return [
     'provider' => env('AI_PROVIDER', 'ollama'),
     'fallback_provider' => env('AI_FALLBACK_PROVIDER'),
 
+    // Pausa (en segundos) de un proveedor tras una falla reintentable (sin conexión,
+    // tiempo agotado, límite de uso o HTTP 5xx): mientras dura, chat() lo intenta al
+    // final y no se espera su timeout en cada consulta. 0 = desactivada (SCRUM-174).
+    'provider_cooldown_seconds' => (int) env('AI_PROVIDER_COOLDOWN', 60),
+
     'providers' => [
         'ollama' => [
             // Servicio "ollama" de Sail (SCRUM-155). Con Ollama nativo en el host: http://host.docker.internal:11434
@@ -73,11 +78,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Mensajes para el usuario (SCRUM-174)
+    |--------------------------------------------------------------------------
+    |
+    | Los textos los pone Laravel, no el modelo. El resto de los mensajes
+    | (insufficient, disclaimer, community, etc.) se agregan en SCRUM-166,
+    | SCRUM-169 y SCRUM-170.
+    |
+    */
+
+    'messages' => [
+        'ai_unavailable' => 'El asistente de IA no está disponible en este momento. El resto de la plataforma sigue funcionando.',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Próximas secciones
     |--------------------------------------------------------------------------
     |
-    | Las secciones rag, messages, evidence y embeddings se incorporan en las
-    | tareas SCRUM-159, SCRUM-166, SCRUM-164 y SCRUM-192, respectivamente.
+    | Las secciones rag, evidence y embeddings se incorporan en las tareas
+    | SCRUM-159, SCRUM-164 y SCRUM-192, respectivamente.
     |
     */
 

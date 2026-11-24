@@ -77,7 +77,7 @@ class OllamaProvider implements AiProvider
         $text = is_array($message) ? ($message['content'] ?? null) : null;
 
         if (! is_string($text) || trim($text) === '') {
-            throw new AiProviderException('Ollama devolvió una respuesta vacía.');
+            throw AiProviderException::invalidResponse('Ollama', 'devolvió una respuesta vacía.');
         }
 
         return trim($text);
@@ -151,14 +151,14 @@ class OllamaProvider implements AiProvider
         $vector = is_array($embeddings) ? ($embeddings[0] ?? null) : null;
 
         if (! is_array($vector) || $vector === []) {
-            throw new AiProviderException('Ollama no devolvió un embedding.');
+            throw AiProviderException::invalidResponse('Ollama', 'no devolvió un embedding.');
         }
 
         $floats = [];
 
         foreach ($vector as $value) {
             if (! is_int($value) && ! is_float($value)) {
-                throw new AiProviderException('Ollama devolvió un embedding inválido.');
+                throw AiProviderException::invalidResponse('Ollama', 'devolvió un embedding inválido.');
             }
 
             $floats[] = (float) $value;
@@ -184,13 +184,13 @@ class OllamaProvider implements AiProvider
 
             $response = $client->post($path, $payload);
         } catch (ConnectionException $e) {
-            throw new AiProviderException('No se pudo conectar con Ollama (sin conexión o tiempo de espera agotado).', previous: $e);
+            throw AiProviderException::fromConnectionFailure('Ollama', $e);
         } catch (Throwable $e) {
-            throw new AiProviderException('Error inesperado al comunicarse con Ollama.', previous: $e);
+            throw AiProviderException::unexpected('Ollama', $e);
         }
 
         if ($response->failed()) {
-            throw new AiProviderException("Ollama respondió HTTP {$response->status()}.");
+            throw AiProviderException::http('Ollama', $response->status());
         }
 
         $data = $response->json();

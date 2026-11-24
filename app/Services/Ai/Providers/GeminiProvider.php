@@ -91,7 +91,7 @@ class GeminiProvider implements AiProvider
         $text = $this->extractText($data);
 
         if ($text === null) {
-            throw new AiProviderException('Gemini devolvió una respuesta sin texto.');
+            throw AiProviderException::invalidResponse('Gemini', 'devolvió una respuesta sin texto.');
         }
 
         return $text;
@@ -111,7 +111,7 @@ class GeminiProvider implements AiProvider
 
         return $response->successful()
             ? ['reachable' => true, 'detail' => 'API disponible.']
-            : ['reachable' => false, 'detail' => $this->errorMessage($response->status())];
+            : ['reachable' => false, 'detail' => $this->httpFailure($response->status())->getMessage()];
     }
 
     /**
@@ -130,18 +130,18 @@ class GeminiProvider implements AiProvider
         $vector = is_array($embedding) ? ($embedding['values'] ?? null) : null;
 
         if (! is_array($vector) || $vector === []) {
-            throw new AiProviderException('Gemini no devolvió un embedding.');
+            throw AiProviderException::invalidResponse('Gemini', 'no devolvió un embedding.');
         }
 
         if (count($vector) !== $this->dimensions()) {
-            throw new AiProviderException('Gemini devolvió un embedding con una dimensión inesperada.');
+            throw AiProviderException::invalidResponse('Gemini', 'devolvió un embedding con una dimensión inesperada.');
         }
 
         $floats = [];
 
         foreach ($vector as $value) {
             if (! is_int($value) && ! is_float($value)) {
-                throw new AiProviderException('Gemini devolvió un embedding inválido.');
+                throw AiProviderException::invalidResponse('Gemini', 'devolvió un embedding inválido.');
             }
 
             $floats[] = (float) $value;
@@ -215,19 +215,19 @@ class GeminiProvider implements AiProvider
     private function post(string $path, array $payload): array
     {
         if (! $this->isConfigured()) {
-            throw new AiProviderException('Falta configurar la clave de Gemini.');
+            throw AiProviderException::notConfigured('Gemini', 'la clave');
         }
 
         try {
             $response = $this->client()->post($path, $payload);
         } catch (ConnectionException $e) {
-            throw new AiProviderException('No se pudo conectar con Gemini (sin conexión o tiempo de espera agotado).', previous: $e);
+            throw AiProviderException::fromConnectionFailure('Gemini', $e);
         } catch (Throwable $e) {
-            throw new AiProviderException('Error inesperado al comunicarse con Gemini.', previous: $e);
+            throw AiProviderException::unexpected('Gemini', $e);
         }
 
         if ($response->failed()) {
-            throw new AiProviderException($this->errorMessage($response->status()));
+            throw $this->httpFailure($response->status());
         }
 
         $data = $response->json();
@@ -235,12 +235,12 @@ class GeminiProvider implements AiProvider
         return is_array($data) ? $data : [];
     }
 
-    private function errorMessage(int $status): string
+    private function httpFailure(int $status): AiProviderException
     {
         return match ($status) {
-            401, 403 => 'Gemini rechazó la autenticación (clave inválida o sin permisos).',
-            429 => 'Gemini alcanzó el límite de uso. Intentá más tarde.',
-            default => "Gemini respondió HTTP {$status}.",
+            401, 403 => AiProviderException::auth('Gemini', $status),
+            429 => AiProviderException::rateLimit('Gemini', $status),
+            default => AiProviderException::http('Gemini', $status),
         };
     }
 
