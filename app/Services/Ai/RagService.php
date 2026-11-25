@@ -33,8 +33,12 @@ use App\Services\Ai\Knowledge\RevisionTechnicalText;
  * cada fuente, qué experiencia respalda su cita [En] (ref), si el modelo la citó (cited) y
  * dónde consultarla (url, el detalle JSON de experiences.show).
  *
+ * Advertencia permanente (SCRUM-170, RNF09): todas las respuestas traen disclaimer, sea
+ * cual sea el estado. Es un texto fijo de Laravel (config('ai.messages.disclaimer')); no
+ * se envía al modelo ni se le pide que lo escriba.
+ *
  * @phpstan-type Source array{ref: string, experience_id: int, revision_id: int, title: string, material: string, work_type: ?string, technology: ?string, machine: ?string, parameters: list<string>, relevance: string, relevance_reason: string, cited: bool, url: string}
- * @phpstan-type RagResponse array{question: string, status: string, origin: string, backed_by_community: bool, notice: string, answer: ?string, orientation_label: ?string, disclaimer: null, unverified_warning: null, sources: list<Source>, sources_label: ?string, provider: ?string, degraded: bool, timestamp: string}
+ * @phpstan-type RagResponse array{question: string, status: string, origin: string, backed_by_community: bool, notice: string, answer: ?string, orientation_label: ?string, disclaimer: string, unverified_warning: null, sources: list<Source>, sources_label: ?string, provider: ?string, degraded: bool, timestamp: string}
  */
 class RagService
 {
@@ -53,6 +57,9 @@ class RagService
 
     /** Sin respaldo y sin respuesta (insufficient y out_of_scope). */
     public const ORIGIN_NONE = 'none';
+
+    /** Respaldo de la advertencia permanente si config('ai.messages.disclaimer') falta o está vacío. */
+    public const FALLBACK_DISCLAIMER = 'Respuesta orientativa: no garantiza resultados.';
 
     /** Aproximación usada para el presupuesto del contexto. */
     public const CHARS_PER_TOKEN = 4;
@@ -240,7 +247,7 @@ class RagService
             default => self::ORIGIN_NONE,
         };
         // Rótulos de Laravel (SCRUM-169). Orden de presentación: notice → orientation_label
-        // → answer → sources_label → sources.
+        // → answer → sources_label → sources → disclaimer.
         $labels = $this->labels->for($origin, $status);
 
         return [
@@ -251,8 +258,8 @@ class RagService
             'notice' => $notice,
             'answer' => $answer,
             'orientation_label' => $labels['orientation_label'],
-            // Se completan en SCRUM-170 y SCRUM-199.
-            'disclaimer' => null,
+            'disclaimer' => $this->disclaimer(),
+            // Se completa en SCRUM-199.
             'unverified_warning' => null,
             'sources' => $sources,
             'sources_label' => $labels['sources_label'],
@@ -260,5 +267,16 @@ class RagService
             'degraded' => $degraded,
             'timestamp' => now()->toIso8601String(),
         ];
+    }
+
+    /**
+     * Advertencia permanente (SCRUM-170, RNF09). Nunca queda vacía: si falta el texto de
+     * config, se usa FALLBACK_DISCLAIMER.
+     */
+    private function disclaimer(): string
+    {
+        $text = config('ai.messages.disclaimer');
+
+        return is_string($text) && trim($text) !== '' ? $text : self::FALLBACK_DISCLAIMER;
     }
 }

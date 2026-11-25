@@ -55,13 +55,13 @@ respuesta: aviso + answer del modelo + fuentes (E1…En = los bloques del contex
 
 ```
 question, status (community|partial|insufficient|out_of_scope), origin, backed_by_community, notice, answer,
-orientation_label (?string), disclaimer (null), unverified_warning (null),
+orientation_label (?string), disclaimer (string, siempre presente), unverified_warning (null),
 sources: [{ref, experience_id, revision_id, title, material, work_type, technology, machine,
            parameters[], relevance, relevance_reason, cited, url}],
 sources_label (?string), provider, degraded, timestamp (ISO-8601)
 ```
 
-`backed_by_community` es `true` solo en `community` y `partial`. Las fuentes no traen datos del autor. `origin`, `cited` y `url` se explican en [Origen de la respuesta](#origen-de-la-respuesta); `orientation_label` y `sources_label`, en [Tratamiento diferenciado](#tratamiento-diferenciado).
+`backed_by_community` es `true` solo en `community` y `partial`. Las fuentes no traen datos del autor. `origin`, `cited` y `url` se explican en [Origen de la respuesta](#origen-de-la-respuesta); `orientation_label` y `sources_label`, en [Tratamiento diferenciado](#tratamiento-diferenciado); `disclaimer`, en [Advertencia permanente](#advertencia-permanente).
 
 **Ejemplos** (datos demo, respuesta real de Gemini):
 
@@ -121,23 +121,35 @@ SCRUM-169 (RF20 y RNF09). Cada tipo de respuesta se presenta con rótulos que po
 |---|---|---|---|---|---|---|---|
 | Respaldada por la comunidad | `community_context` | `community` | `messages.community` | "Redactado por IA a partir de las experiencias aprobadas citadas. Verificá los valores en cada experiencia." | texto del modelo | "Experiencias de la comunidad usadas como respaldo" | E1…En |
 | Respaldo parcial | `community_context` | `partial` | `messages.partial_{motivo}` | "Redactado por IA con respaldo parcial: las experiencias citadas no coinciden del todo con tu consulta. Tomá sus valores solo como referencia." | texto del modelo | "Experiencias de la comunidad usadas como respaldo" | E1…En |
-| Solo experiencias (modelo no disponible) | `sources_only` | `community` o `partial` | `messages.community_without_ai` | `null` | `null` | "Experiencias aprobadas que coinciden con tu consulta" | E1…En |
+| Solo experiencias (modelo no disponible) | `sources_only` | `community` o `partial` | `messages.community_without_ai` | `null` | `null` | "Experiencias aprobadas encontradas" | E1…En |
 | Sin respaldo | `none` | `insufficient` | `messages.no_experiences` o `messages.insufficient` | `null` | `null` | `null` | `[]` |
 | Fuera de tema | `none` | `out_of_scope` | `messages.out_of_scope` o `messages.out_of_scope_related` | `null` | `null` | `null` | `[]` |
 
 Con cualquier otro `origin`, los dos rótulos quedan en `null`. SCRUM-198 sumará el origen de orientación general con su propio rótulo.
 
 > **Para el frontend (Alejandro, SCRUM-171):**
-> - **Orden de presentación:** `notice` → `orientation_label` → `answer` → `sources_label` → `sources`. Así la falta de evidencia siempre se informa antes que cualquier texto del modelo (RNF09).
+> - **Orden de presentación:** `notice` → `orientation_label` → `answer` → `sources_label` → `sources` → `disclaimer`. Así la falta de evidencia siempre se informa antes que cualquier texto del modelo (RNF09).
 > - Mostrá `notice` **siempre**: es el estado de la evidencia y está en todas las respuestas.
+> - Mostrá `disclaimer` **siempre**, también en las respuestas fuera de tema y sin respaldo, en un lugar fijo y visible al pie de la respuesta. No lo escondas en un tooltip, un ícono ni un desplegable.
 > - **No inventes rótulos en el frontend:** usá los del backend y, si uno viene en `null`, no muestres nada en su lugar.
 > - Dentro de `sources`, separá las que tienen `cited: false` bajo un subtítulo como "También consultadas".
+
+## Advertencia permanente
+
+SCRUM-170 (RNF09: "Ninguna respuesta generada mediante IA deberá presentarse como una configuración técnicamente certificada ni como garantía de un resultado determinado de grabado").
+
+Todas las respuestas traen `disclaimer`, sin importar `status` ni `origin` (también `insufficient`, `out_of_scope` y la consulta vacía):
+
+> Respuesta orientativa: los resultados pueden variar según la máquina, el material y las condiciones de trabajo. No es una configuración certificada ni garantiza un resultado. Probá siempre primero en material de descarte.
+
+- Va siempre porque cualquier configuración de grabado depende de la máquina, el material y las condiciones, aunque esté respaldada por la comunidad.
+- Lo pone **Laravel**, no el modelo: no está en el system prompt, no se envía al proveedor y el modelo no lo repite dentro de `answer`.
+- Es configurable en `config('ai.messages.disclaimer')`. Si ese texto falta o queda vacío, se usa `RagService::FALLBACK_DISCLAIMER` ("Respuesta orientativa: no garantiza resultados."), así que nunca queda vacío.
 
 ## Qué no hace todavía
 
 | Falta | Tarea |
 |---|---|
-| Advertencia permanente (`disclaimer`) | SCRUM-170 |
 | Orientación sin evidencia (insufficient con respuesta del modelo) | SCRUM-198 |
 | Validar que los valores de `answer` estén en el contexto (`unverified_warning`) | SCRUM-199 |
 | Recuperación vectorial (embeddings) con el mismo flujo | SCRUM-192 |
