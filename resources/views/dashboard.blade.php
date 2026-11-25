@@ -49,7 +49,7 @@
         <!-- Accesos rápidos -->
         <div class="mb-10 grid gap-6 md:grid-cols-3">
             <!-- Explorar experiencias -->
-            <article class="flex items-start gap-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-700 dark:bg-zinc-800">
+            <article class="flex min-w-0 items-start gap-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-700 dark:bg-zinc-800">
                 <div class="flex size-14 shrink-0 items-center justify-center rounded-xl bg-[#E8F2FC] lg:size-16 dark:bg-[#3156A3]/20">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="size-8 text-[#2F5DA8] lg:size-9 dark:text-[#93c5fd]" aria-hidden="true">
                         <circle cx="10.5" cy="10.5" r="6.5" />
@@ -75,7 +75,7 @@
             </article>
 
             <!-- Mis experiencias -->
-            <article class="flex items-start gap-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-700 dark:bg-zinc-800">
+            <article class="flex min-w-0 items-start gap-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-700 dark:bg-zinc-800">
                 <div class="flex size-14 shrink-0 items-center justify-center rounded-xl bg-[#F0E9FA] lg:size-16 dark:bg-[#8050C7]/20">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-8 text-[#8050C7] lg:size-9 dark:text-[#c4b5fd]" aria-hidden="true">
                         <path d="M12 3 3 7.5 12 12l9-4.5L12 3Z" />
@@ -102,7 +102,7 @@
             </article>
 
             <!-- Publicar experiencia -->
-            <article class="flex items-start gap-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-700 dark:bg-zinc-800">
+            <article class="flex min-w-0 items-start gap-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-700 dark:bg-zinc-800">
                 <div class="flex size-14 shrink-0 items-center justify-center rounded-xl bg-[linear-gradient(135deg,#8050C7_0%,#3156A3_100%)] text-white lg:size-16">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="size-8 lg:size-9" aria-hidden="true">
                         <path d="M12 5v14M5 12h14" />

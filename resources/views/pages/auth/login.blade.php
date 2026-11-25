@@ -42,7 +42,7 @@
 
                 @if (Route::has('password.request'))
                     <a href="{{ route('password.request') }}" wire:navigate
-                        class="absolute top-0 end-0 text-sm font-medium text-[#3156A3] transition hover:text-[#8050C7]">
+                        class="absolute -top-6 end-0 flex h-11 items-start text-sm font-medium text-[#3156A3] transition hover:text-[#8050C7]">
                         {{ __('¿Olvidaste tu contraseña?') }}
                     </a>
                 @endif
@@ -64,7 +64,7 @@
         <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-slate-600">
             <span>{{ __('¿Todavía no tenés una cuenta?') }}</span>
             <a href="{{ route('register') }}" wire:navigate
-                class="font-medium text-[#3156A3] transition hover:text-[#8050C7]">
+                class="inline-flex min-h-11 items-center font-medium text-[#3156A3] transition hover:text-[#8050C7]">
                 {{ __('Registrate') }}
             </a>
         </div>
@@ -87,6 +87,12 @@
         .auth-fields ui-checkbox:focus-visible {
             outline: 2px solid #3156A3;
             outline-offset: 2px;
+        }
+
+        /* SCRUM-69: el toggle de Flux mide 32px; se eleva a 44px sin tocar el vendor. */
+        .auth-fields button[aria-label="Toggle password visibility"] {
+            min-width: 44px;
+            min-height: 44px;
         }
     </style>
 </x-layouts::auth.comunidad>
