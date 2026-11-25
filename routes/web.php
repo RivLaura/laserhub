@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminCategoryController;
 use App\Http\Controllers\CommunityExperienceController;
 use App\Http\Controllers\ExperienceCatalogController;
 use App\Http\Controllers\ExperiencePhotoController;
@@ -34,6 +35,9 @@ Route::middleware(['auth'])->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::post('/admin/categories', [AdminCategoryController::class, 'store'])
+        ->name('admin.categories.store');
+
     Route::get('/experience-catalogs', ExperienceCatalogController::class)
         ->name('experiences.catalogs.index');
 
