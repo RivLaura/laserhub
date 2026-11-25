@@ -33,22 +33,33 @@ class EvidenceNotice
      */
     public function notice(array $classification): string
     {
-        $details = $classification['details'];
         $key = $this->messageKey($classification);
 
+        return strtr($this->message($key), $this->replacements($classification, $key === 'partial_work'));
+    }
+
+    /**
+     * Valores de los marcadores (:material, :found, :requested, :technology, :generic) para
+     * una clasificación. También los usa RagService para las instrucciones parciales.
+     * Con $foundIsWork, :found es el tipo de trabajo encontrado en lugar de los materiales.
+     *
+     * @param  Classification  $classification
+     * @return array<string, string>
+     */
+    public function replacements(array $classification, bool $foundIsWork = false): array
+    {
+        $details = $classification['details'];
         $requestedMaterials = $this->splitList($details['material']);
 
-        $found = $key === 'partial_work'
-            ? $this->naturalList($this->splitList($details['work_found']), 'otro tipo de trabajo')
-            : $this->naturalList($details['materials_found'], 'otro material');
-
-        return strtr($this->message($key), [
+        return [
             ':material' => $this->naturalList($requestedMaterials, 'este material'),
-            ':found' => $found,
+            ':found' => $foundIsWork
+                ? $this->naturalList($this->splitList($details['work_found']), 'otro tipo de trabajo')
+                : $this->naturalList($details['materials_found'], 'otro material'),
             ':requested' => $this->naturalList($this->splitList($details['work_requested']), 'ese tipo de trabajo'),
             ':technology' => $this->naturalList($this->splitList($details['technology']), 'la tecnología indicada'),
             ':generic' => $this->naturalList($requestedMaterials, 'el material'),
-        ]);
+        ];
     }
 
     /**
