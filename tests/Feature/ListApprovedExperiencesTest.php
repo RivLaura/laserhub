@@ -100,6 +100,7 @@ test('excludes an experience whose current state is not approved even with a rec
 
     expect(app(ListApprovedExperiences::class)->execute()->whereKey($experience->id)->exists())->toBeFalse();
     expect(app(ListApprovedExperiences::class)->execute('Grabado')->exists())->toBeFalse();
+    expect(app(ListApprovedExperiences::class)->execute(materialId: Material::sole()->id)->exists())->toBeFalse();
 })->with([
     'pending' => Experience::STATUS_PENDING,
     'rejected' => Experience::STATUS_REJECTED,
@@ -115,6 +116,7 @@ test('excludes a soft deleted approved experience', function () {
 
     expect(app(ListApprovedExperiences::class)->execute()->whereKey($experience->id)->exists())->toBeFalse();
     expect(app(ListApprovedExperiences::class)->execute('Grabado')->exists())->toBeFalse();
+    expect(app(ListApprovedExperiences::class)->execute(materialId: Material::sole()->id)->exists())->toBeFalse();
 });
 
 test('excludes historical approvals when the current revision is pending or rejected', function (?string $decision) {
@@ -135,6 +137,7 @@ test('excludes historical approvals when the current revision is pending or reje
 
     expect(app(ListApprovedExperiences::class)->execute()->whereKey($experience->id)->exists())->toBeFalse();
     expect(app(ListApprovedExperiences::class)->execute('Grabado')->exists())->toBeFalse();
+    expect(app(ListApprovedExperiences::class)->execute(materialId: Material::sole()->id)->exists())->toBeFalse();
 })->with([
     'pending' => [null],
     'rejected' => [Experience::STATUS_REJECTED],
@@ -159,16 +162,19 @@ test('does not expose a revision inserted between the experience query and eager
     'filtered' => ['Grabado'],
 ]);
 
-test('does not load the new current revision when it no longer matches or lacks approval', function (string $title, string $decision) {
+test('does not load the new current revision when it no longer matches or lacks approval', function (string $title, string $decision, bool $changeMaterial = false) {
     $experience = Experience::create([
         'user_id' => User::factory()->create()->id,
         'status' => Experience::STATUS_APPROVED,
     ]);
     recordApprovalForApprovedList(createRevisionForApprovedList($experience, 1));
 
-    Event::listen('eloquent.retrieved: '.Experience::class, function (Experience $selected) use ($experience, $title, $decision): void {
+    $materialId = Material::sole()->id;
+    $newMaterialId = $changeMaterial ? Material::create(['name' => 'Acrílico', 'active' => true])->id : $materialId;
+
+    Event::listen('eloquent.retrieved: '.Experience::class, function (Experience $selected) use ($experience, $title, $decision, $newMaterialId): void {
         if ($selected->is($experience)) {
-            $current = createRevisionForApprovedList($selected, 2, ['title' => $title, 'submitted_at' => now()]);
+            $current = createRevisionForApprovedList($selected, 2, ['title' => $title, 'material_id' => $newMaterialId, 'submitted_at' => now()]);
             $current->moderations()->create([
                 'moderator_id' => User::factory()->create()->id,
                 'decision' => $decision,
@@ -178,13 +184,14 @@ test('does not load the new current revision when it no longer matches or lacks 
         }
     });
 
-    $page = app(ListApprovedExperiences::class)->execute('Grabado')->paginate(1);
+    $page = app(ListApprovedExperiences::class)->execute('Grabado', $materialId)->paginate(1);
     $selected = $page->getCollection()->sole();
 
     expect($page->total())->toBe(1)
         ->and($selected->relationLoaded('latestRevision'))->toBeTrue()
         ->and($selected->latestRevision)->toBeNull();
 })->with([
+    'approved without a material match' => ['Grabado actualizado', Experience::STATUS_APPROVED, true],
     'approved without a title match' => ['Corte en MDF', Experience::STATUS_APPROVED],
     'rejected with a title match' => ['Grabado actualizado', Experience::STATUS_REJECTED],
 ]);
@@ -307,13 +314,43 @@ test('loads the current revision and both catalogs without queries per experienc
         recordApprovalForApprovedList(createRevisionForApprovedList($experience, 1, ['title' => "Grabado {$index}"]));
     }
 
+    $materialId = Material::sole()->id;
     $this->expectsDatabaseQueryCount(4);
 
-    $results = app(ListApprovedExperiences::class)->execute('Grabado')->get();
+    $results = app(ListApprovedExperiences::class)->execute('Grabado', $materialId)->get();
 
     expect($results)->toHaveCount(3);
     foreach ($results as $experience) {
         expect($experience->latestRevision->material->name)->toBe('MDF')
             ->and($experience->latestRevision->workType->name)->toBe('Grabado');
     }
+});
+
+test('filters by the exact material on the same current revision as the partial title', function () {
+    $owner = User::factory()->create();
+    $acrylic = Material::create(['name' => 'Acrílico', 'active' => false]);
+    $matching = Experience::create(['user_id' => $owner->id, 'status' => Experience::STATUS_APPROVED]);
+    $historical = Experience::create(['user_id' => $owner->id, 'status' => Experience::STATUS_APPROVED]);
+
+    recordApprovalForApprovedList(createRevisionForApprovedList($matching, 1));
+    recordApprovalForApprovedList(createRevisionForApprovedList($matching, 2, [
+        'material_id' => $acrylic->id,
+        'title' => 'Corte en acrílico',
+    ]));
+    recordApprovalForApprovedList(createRevisionForApprovedList($historical, 1, [
+        'material_id' => $acrylic->id,
+        'title' => 'Corte en acrílico',
+    ]));
+    $current = createRevisionForApprovedList($historical, 2);
+    recordApprovalForApprovedList($current);
+
+    $action = app(ListApprovedExperiences::class);
+    expect($action->execute(materialId: $acrylic->id)->get()->modelKeys())->toBe([$matching->id]);
+    expect($action->execute(title: 'orTe', materialId: $acrylic->id)->get()->modelKeys())->toBe([$matching->id]);
+    expect($action->execute('Grabado', $acrylic->id)->exists())->toBeFalse();
+    expect($action->execute('Corte', $current->material_id)->exists())->toBeFalse();
+    $missingMaterialId = (int) Material::max('id') + 1;
+    expect($action->execute(materialId: $missingMaterialId)->exists())->toBeFalse();
+    expect($action->execute()->orderBy('id')->get()->modelKeys())->toBe([$matching->id, $historical->id]);
+    expect($action->execute(materialId: null)->orderBy('id')->get()->modelKeys())->toBe([$matching->id, $historical->id]);
 });
