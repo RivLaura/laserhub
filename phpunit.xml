@@ -36,14 +36,22 @@
             Asistente de IA (SCRUM-172): fija el proveedor y vacía la clave de Gemini
             para que ningún test use la clave real que un integrante tenga en su .env local.
             Las pruebas de IA usan Http::fake() y nunca llaman a Ollama ni a Gemini reales.
+            También fija la orientación adicional (SCRUM-198) en sus valores por defecto,
+            AI_ORIENTATION_ENABLED=false y AI_ORIENTATION_PROVIDERS=gemini, para que activarla
+            en el .env local no cambie el resultado de los tests; los que la usan la habilitan
+            con config().
             force="true" y las entradas <server> también pisan las variables del entorno del
             sistema (CI o servidor), porque Laravel lee primero $_SERVER.
         -->
         <env name="AI_PROVIDER" value="ollama" force="true"/>
         <env name="AI_FALLBACK_PROVIDER" value="" force="true"/>
         <env name="GEMINI_API_KEY" value="" force="true"/>
+        <env name="AI_ORIENTATION_ENABLED" value="false" force="true"/>
+        <env name="AI_ORIENTATION_PROVIDERS" value="gemini" force="true"/>
         <server name="AI_PROVIDER" value="ollama" force="true"/>
         <server name="AI_FALLBACK_PROVIDER" value="" force="true"/>
         <server name="GEMINI_API_KEY" value="" force="true"/>
+        <server name="AI_ORIENTATION_ENABLED" value="false" force="true"/>
+        <server name="AI_ORIENTATION_PROVIDERS" value="gemini" force="true"/>
     </php>
 </phpunit>

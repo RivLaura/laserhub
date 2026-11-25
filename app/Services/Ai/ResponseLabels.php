@@ -10,8 +10,9 @@ namespace App\Services\Ai;
  * - orientation_label: quién redactó answer y con qué respaldo.
  * - sources_label: qué son las experiencias listadas en sources.
  *
- * Invariante: orientation_label !== null si y solo si answer !== null. Solo el origen
- * community_context tiene answer, y solo ese origen recibe orientation_label.
+ * Invariante: orientation_label !== null si y solo si answer !== null. Solo los orígenes
+ * community_context y ai_orientation (SCRUM-198) tienen answer, y solo esos reciben
+ * orientation_label.
  *
  * El orden de presentación es notice → orientation_label → answer → sources_label →
  * sources → disclaimer: la falta de evidencia (notice) siempre se informa antes que el
@@ -35,9 +36,10 @@ class ResponseLabels
             },
             // Sin answer: solo se rotulan las experiencias.
             RagService::ORIGIN_SOURCES_ONLY => $this->labels(null, 'matching_sources'),
+            // Orientación general sin evidencia (SCRUM-198): nunca tiene fuentes.
+            RagService::ORIGIN_AI_ORIENTATION => $this->labels('orientation_answer', null),
             // RagService::ORIGIN_NONE: el notice ya informa la falta de evidencia o el
-            // fuera de tema. SCRUM-198 sumará el origen de orientación general con su
-            // propio rótulo.
+            // fuera de tema.
             default => $this->labels(null, null),
         };
     }
