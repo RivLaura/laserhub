@@ -101,6 +101,7 @@ test('excludes an experience whose current state is not approved even with a rec
     expect(app(ListApprovedExperiences::class)->execute()->whereKey($experience->id)->exists())->toBeFalse();
     expect(app(ListApprovedExperiences::class)->execute('Grabado')->exists())->toBeFalse();
     expect(app(ListApprovedExperiences::class)->execute(materialId: Material::sole()->id)->exists())->toBeFalse();
+    expect(app(ListApprovedExperiences::class)->execute(workTypeId: WorkType::sole()->id)->exists())->toBeFalse();
 })->with([
     'pending' => Experience::STATUS_PENDING,
     'rejected' => Experience::STATUS_REJECTED,
@@ -117,6 +118,7 @@ test('excludes a soft deleted approved experience', function () {
     expect(app(ListApprovedExperiences::class)->execute()->whereKey($experience->id)->exists())->toBeFalse();
     expect(app(ListApprovedExperiences::class)->execute('Grabado')->exists())->toBeFalse();
     expect(app(ListApprovedExperiences::class)->execute(materialId: Material::sole()->id)->exists())->toBeFalse();
+    expect(app(ListApprovedExperiences::class)->execute(workTypeId: WorkType::sole()->id)->exists())->toBeFalse();
 });
 
 test('excludes historical approvals when the current revision is pending or rejected', function (?string $decision) {
@@ -138,6 +140,7 @@ test('excludes historical approvals when the current revision is pending or reje
     expect(app(ListApprovedExperiences::class)->execute()->whereKey($experience->id)->exists())->toBeFalse();
     expect(app(ListApprovedExperiences::class)->execute('Grabado')->exists())->toBeFalse();
     expect(app(ListApprovedExperiences::class)->execute(materialId: Material::sole()->id)->exists())->toBeFalse();
+    expect(app(ListApprovedExperiences::class)->execute(workTypeId: WorkType::sole()->id)->exists())->toBeFalse();
 })->with([
     'pending' => [null],
     'rejected' => [Experience::STATUS_REJECTED],
@@ -162,7 +165,7 @@ test('does not expose a revision inserted between the experience query and eager
     'filtered' => ['Grabado'],
 ]);
 
-test('does not load the new current revision when it no longer matches or lacks approval', function (string $title, string $decision, bool $changeMaterial = false) {
+test('does not load the new current revision when it no longer matches or lacks approval', function (string $title, string $decision, bool $changeMaterial = false, bool $changeWorkType = false) {
     $experience = Experience::create([
         'user_id' => User::factory()->create()->id,
         'status' => Experience::STATUS_APPROVED,
@@ -172,9 +175,17 @@ test('does not load the new current revision when it no longer matches or lacks 
     $materialId = Material::sole()->id;
     $newMaterialId = $changeMaterial ? Material::create(['name' => 'Acrílico', 'active' => true])->id : $materialId;
 
-    Event::listen('eloquent.retrieved: '.Experience::class, function (Experience $selected) use ($experience, $title, $decision, $newMaterialId): void {
+    $workTypeId = WorkType::sole()->id;
+    $newWorkTypeId = $changeWorkType ? WorkType::create(['name' => 'Corte', 'active' => true])->id : $workTypeId;
+
+    Event::listen('eloquent.retrieved: '.Experience::class, function (Experience $selected) use ($experience, $title, $decision, $newMaterialId, $newWorkTypeId): void {
         if ($selected->is($experience)) {
-            $current = createRevisionForApprovedList($selected, 2, ['title' => $title, 'material_id' => $newMaterialId, 'submitted_at' => now()]);
+            $current = createRevisionForApprovedList($selected, 2, [
+                'title' => $title,
+                'material_id' => $newMaterialId,
+                'work_type_id' => $newWorkTypeId,
+                'submitted_at' => now(),
+            ]);
             $current->moderations()->create([
                 'moderator_id' => User::factory()->create()->id,
                 'decision' => $decision,
@@ -184,13 +195,16 @@ test('does not load the new current revision when it no longer matches or lacks 
         }
     });
 
-    $page = app(ListApprovedExperiences::class)->execute('Grabado', $materialId)->paginate(1);
+    $action = app(ListApprovedExperiences::class);
+    $query = $changeWorkType ? $action->execute(workTypeId: $workTypeId) : $action->execute('Grabado', $materialId);
+    $page = $query->paginate(1);
     $selected = $page->getCollection()->sole();
 
     expect($page->total())->toBe(1)
         ->and($selected->relationLoaded('latestRevision'))->toBeTrue()
         ->and($selected->latestRevision)->toBeNull();
 })->with([
+    'approved without a work type match' => ['Grabado actualizado', Experience::STATUS_APPROVED, false, true],
     'approved without a material match' => ['Grabado actualizado', Experience::STATUS_APPROVED, true],
     'approved without a title match' => ['Corte en MDF', Experience::STATUS_APPROVED],
     'rejected with a title match' => ['Grabado actualizado', Experience::STATUS_REJECTED],
@@ -223,7 +237,7 @@ test('preserves builder composition and provides the same approved revision as t
         $revisions[] = $revision;
     }
 
-    $query = app(ListApprovedExperiences::class)->execute('grabado');
+    $query = app(ListApprovedExperiences::class)->execute('grabado', workTypeId: WorkType::sole()->id);
     expect($query)->toBeInstanceOf(Builder::class);
 
     $page = $query->whereBelongsTo($owner, 'user')->orderByDesc('id')->paginate(1);
@@ -314,10 +328,10 @@ test('loads the current revision and both catalogs without queries per experienc
         recordApprovalForApprovedList(createRevisionForApprovedList($experience, 1, ['title' => "Grabado {$index}"]));
     }
 
-    $materialId = Material::sole()->id;
+    $workTypeId = WorkType::sole()->id;
     $this->expectsDatabaseQueryCount(4);
 
-    $results = app(ListApprovedExperiences::class)->execute('Grabado', $materialId)->get();
+    $results = app(ListApprovedExperiences::class)->execute(workTypeId: $workTypeId)->get();
 
     expect($results)->toHaveCount(3);
     foreach ($results as $experience) {
@@ -347,10 +361,42 @@ test('filters by the exact material on the same current revision as the partial 
     $action = app(ListApprovedExperiences::class);
     expect($action->execute(materialId: $acrylic->id)->get()->modelKeys())->toBe([$matching->id]);
     expect($action->execute(title: 'orTe', materialId: $acrylic->id)->get()->modelKeys())->toBe([$matching->id]);
+    expect($action->execute('orTe', $acrylic->id)->get()->modelKeys())->toBe([$matching->id]);
     expect($action->execute('Grabado', $acrylic->id)->exists())->toBeFalse();
     expect($action->execute('Corte', $current->material_id)->exists())->toBeFalse();
     $missingMaterialId = (int) Material::max('id') + 1;
     expect($action->execute(materialId: $missingMaterialId)->exists())->toBeFalse();
     expect($action->execute()->orderBy('id')->get()->modelKeys())->toBe([$matching->id, $historical->id]);
     expect($action->execute(materialId: null)->orderBy('id')->get()->modelKeys())->toBe([$matching->id, $historical->id]);
+});
+
+test('filters by the exact work type of the current approved revision', function () {
+    $owner = User::factory()->create();
+    $inactiveWorkType = WorkType::create(['name' => 'Corte', 'active' => false]);
+    $matching = Experience::create(['user_id' => $owner->id, 'status' => Experience::STATUS_APPROVED]);
+    $historical = Experience::create(['user_id' => $owner->id, 'status' => Experience::STATUS_APPROVED]);
+
+    recordApprovalForApprovedList(createRevisionForApprovedList($matching, 1));
+    recordApprovalForApprovedList(createRevisionForApprovedList($matching, 2, [
+        'work_type_id' => $inactiveWorkType->id,
+        'title' => 'Corte en MDF',
+    ]));
+    recordApprovalForApprovedList(createRevisionForApprovedList($historical, 1, [
+        'work_type_id' => $inactiveWorkType->id,
+        'title' => 'Corte histórico en MDF',
+    ]));
+    recordApprovalForApprovedList(createRevisionForApprovedList($historical, 2));
+
+    $action = app(ListApprovedExperiences::class);
+    $result = $action->execute(workTypeId: $inactiveWorkType->id)->sole();
+
+    expect($result->id)->toBe($matching->id)
+        ->and($result->latestRevision->workType->id)->toBe($inactiveWorkType->id);
+    expect($action->execute(title: 'orTe', workTypeId: $inactiveWorkType->id)->get()->modelKeys())->toBe([$matching->id]);
+    expect($action->execute(title: 'Grabado', workTypeId: $inactiveWorkType->id)->exists())->toBeFalse();
+
+    $missingWorkTypeId = (int) WorkType::max('id') + 1;
+    expect($action->execute(workTypeId: $missingWorkTypeId)->exists())->toBeFalse();
+    expect($action->execute()->orderBy('id')->get()->modelKeys())->toBe([$matching->id, $historical->id]);
+    expect($action->execute(workTypeId: null)->orderBy('id')->get()->modelKeys())->toBe([$matching->id, $historical->id]);
 });
