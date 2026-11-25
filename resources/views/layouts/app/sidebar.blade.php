@@ -38,13 +38,25 @@
                         {{ __('Mis experiencias') }}
                     </span>
 
-                    <span
-                        aria-disabled="true"
-                        title="{{ $verified ? __('Próximamente') : __('Requiere verificación') }}"
-                        class="flex h-[72px] items-center text-sm font-medium text-[#475569] dark:text-zinc-300"
-                    >
-                        {{ __('Publicar experiencia') }}
-                    </span>
+                    {{-- SCRUM-78: el acceso lo decide la política del backend. --}}
+                    @can('create', \App\Models\Experience::class)
+                        <a
+                            href="{{ route('my-experiences.create') }}"
+                            wire:navigate
+                            @if (request()->routeIs('my-experiences.create')) aria-current="page" @endif
+                            class="flex h-[72px] items-center border-b-2 px-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] {{ request()->routeIs('my-experiences.create') ? 'border-[#8050C7] text-[#8050C7] dark:border-[#c4b5fd] dark:text-[#c4b5fd]' : 'border-transparent text-[#334155] hover:text-[#8050C7] dark:text-zinc-300 dark:hover:text-[#c4b5fd]' }}"
+                        >
+                            {{ __('Publicar experiencia') }}
+                        </a>
+                    @else
+                        <span
+                            aria-disabled="true"
+                            title="{{ $verified ? __('Próximamente') : __('Requiere verificación') }}"
+                            class="flex h-[72px] items-center text-sm font-medium text-[#475569] dark:text-zinc-300"
+                        >
+                            {{ __('Publicar experiencia') }}
+                        </span>
+                    @endcan
                 </nav>
 
                 <div class="flex items-center gap-4">
@@ -90,9 +102,15 @@
                             {{ __('Mis experiencias') }}
                         </flux:menu.item>
 
-                        <flux:menu.item disabled>
-                            {{ __('Publicar experiencia') }}
-                        </flux:menu.item>
+                        @can('create', \App\Models\Experience::class)
+                            <flux:menu.item :href="route('my-experiences.create')" wire:navigate>
+                                {{ __('Publicar experiencia') }}
+                            </flux:menu.item>
+                        @else
+                            <flux:menu.item disabled>
+                                {{ __('Publicar experiencia') }}
+                            </flux:menu.item>
+                        @endcan
 
                         <flux:menu.item disabled>
                             {{ __('Notificaciones') }}

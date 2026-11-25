@@ -35,6 +35,12 @@ Route::middleware(['auth'])->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    // --- SCRUM-78 (frontend): pantalla Livewire "Publicar experiencia". ---
+    // Bloque aislado: no mezclar con las rutas JSON de experiencias (SCRUM-211/214).
+    Route::livewire('mis-experiencias/nueva', 'pages::experiences.create')
+        ->name('my-experiences.create');
+    // --- Fin SCRUM-78 ---
+
     Route::post('/admin/categories', [AdminCategoryController::class, 'store'])
         ->name('admin.categories.store');
 

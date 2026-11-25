@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -122,4 +123,52 @@ it('no ofrece al administrador enlaces a rutas inexistentes', function () {
     ];
 
     expect(array_values(array_diff(array_unique($matches[1]), $allowed)))->toBe([]);
+});
+
+// SCRUM-78: acceso a "Publicar experiencia" según la política de creación.
+it('ofrece Publicar experiencia al verificado con permiso de creación', function () {
+    $this->seed(RolePermissionSeeder::class);
+
+    $user = User::factory()->create();
+    $user->assignRole('usuario');
+
+    $html = $this->actingAs($user)->get(route('dashboard'))->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('href="'.route('my-experiences.create').'"')
+        ->toContain('Disponible');
+});
+
+it('no ofrece Publicar experiencia al no verificado aunque tenga el rol', function () {
+    $this->seed(RolePermissionSeeder::class);
+
+    $user = User::factory()->unverified()->create();
+    $user->assignRole('usuario');
+
+    $html = $this->actingAs($user)->get(route('dashboard'))->assertOk()->getContent();
+
+    expect($html)
+        ->not->toContain('href="'.route('my-experiences.create').'"')
+        ->toContain('Requiere verificación');
+});
+
+it('no ofrece Publicar experiencia al verificado sin permiso', function () {
+    $user = User::factory()->create();
+
+    $html = $this->actingAs($user)->get(route('dashboard'))->assertOk()->getContent();
+
+    expect($html)->not->toContain('href="'.route('my-experiences.create').'"');
+});
+
+it('ofrece Publicar experiencia al administrador verificado', function () {
+    $this->seed(RolePermissionSeeder::class);
+
+    $admin = User::factory()->create();
+    $admin->assignRole('administrador');
+
+    $html = $this->actingAs($admin)->get(route('dashboard'))->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('href="'.route('my-experiences.create').'"')
+        ->toContain('Disponible');
 });
