@@ -109,7 +109,7 @@ test('verified administrator can view pending photo', function () {
         ->assertOk();
 });
 
-test('registered user can view a properly approved photo', function () {
+test('registered user can view a properly approved photo regardless of email verification', function (bool $verified) {
     [$owner, $experience, $revision, $photo] =
         createPhotoAccessFixture();
 
@@ -130,13 +130,16 @@ test('registered user can view a properly approved photo', function () {
         'status' => Experience::STATUS_APPROVED,
     ]);
 
-    $reader = User::factory()->create();
+    $reader = ($verified ? User::factory() : User::factory()->unverified())->create();
     $reader->assignRole('usuario');
 
     $this->actingAs($reader)
         ->get(route('experience-photos.show', $photo))
         ->assertOk();
-});
+})->with([
+    'verified' => true,
+    'unverified' => false,
+]);
 
 test('missing photo file returns not found', function () {
     [$owner, $experience, $revision, $photo] =

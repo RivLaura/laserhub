@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Experiences\GetApprovedExperienceDetail;
 use App\Actions\Experiences\ListApprovedExperiences;
 use App\Actions\Experiences\ResubmitApprovedExperience;
 use App\Actions\Experiences\StorePhoto;
@@ -11,7 +12,10 @@ use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -39,6 +43,20 @@ function recordApprovalForApprovedList(ExperienceRevision $revision): void
         'decision' => Experience::STATUS_APPROVED,
         'reviewed_at' => now(),
     ]);
+}
+
+function insertPendingRevisionDuringApprovedLookup(Experience $experience): void
+{
+    $inserted = false;
+    Event::listen('eloquent.retrieved: '.Experience::class, function (Experience $selected) use ($experience, &$inserted): void {
+        if (! $inserted && $selected->is($experience)) {
+            $inserted = true;
+            createRevisionForApprovedList($selected, 2, [
+                'submitted_at' => now(),
+                'design_characteristics' => 'Configuración técnica sin aprobar',
+            ]);
+        }
+    });
 }
 
 test('returns each approved experience once with data from its current approved revision', function () {
@@ -95,15 +113,79 @@ test('excludes a soft deleted approved experience', function () {
     expect(app(ListApprovedExperiences::class)->execute()->whereKey($experience->id)->exists())->toBeFalse();
 });
 
-test('excludes historical approvals when the current revision has no decision', function () {
+test('excludes historical approvals when the current revision is pending or rejected', function (?string $decision) {
     $experience = Experience::create([
         'user_id' => User::factory()->create()->id,
         'status' => Experience::STATUS_APPROVED,
     ]);
     recordApprovalForApprovedList(createRevisionForApprovedList($experience, 1));
-    createRevisionForApprovedList($experience, 2, ['submitted_at' => now()]);
+    $current = createRevisionForApprovedList($experience, 2, ['submitted_at' => now()]);
+    if ($decision !== null) {
+        $current->moderations()->create([
+            'moderator_id' => User::factory()->create()->id,
+            'decision' => $decision,
+            'reason' => 'Se requiere corregir la experiencia.',
+            'reviewed_at' => now(),
+        ]);
+    }
 
     expect(app(ListApprovedExperiences::class)->execute()->whereKey($experience->id)->exists())->toBeFalse();
+})->with([
+    'pending' => [null],
+    'rejected' => [Experience::STATUS_REJECTED],
+]);
+
+test('does not expose a revision inserted between the experience query and eager loading', function () {
+    $experience = Experience::create([
+        'user_id' => User::factory()->create()->id,
+        'status' => Experience::STATUS_APPROVED,
+    ]);
+    recordApprovalForApprovedList(createRevisionForApprovedList($experience, 1));
+
+    insertPendingRevisionDuringApprovedLookup($experience);
+
+    $result = app(ListApprovedExperiences::class)->execute()->whereKey($experience->id)->sole();
+
+    expect($result->relationLoaded('latestRevision'))->toBeTrue();
+    expect($result->latestRevision)->toBeNull();
+    expect($result->toJson())->not->toContain('Configuración técnica sin aprobar');
+});
+
+test('refuses to return detail when a pending revision becomes current during the lookup', function () {
+    $experience = Experience::create([
+        'user_id' => User::factory()->create()->id,
+        'status' => Experience::STATUS_APPROVED,
+    ]);
+    recordApprovalForApprovedList(createRevisionForApprovedList($experience, 1));
+    insertPendingRevisionDuringApprovedLookup($experience);
+
+    expect(fn () => app(GetApprovedExperienceDetail::class)->execute($experience->id))
+        ->toThrow(ModelNotFoundException::class);
+});
+
+test('preserves builder composition and provides the same approved revision as the detail', function () {
+    $owner = User::factory()->create();
+    $revisions = [];
+    foreach ([$owner, $owner, User::factory()->create()] as $author) {
+        $experience = Experience::create([
+            'user_id' => $author->id,
+            'status' => Experience::STATUS_APPROVED,
+        ]);
+        $revision = createRevisionForApprovedList($experience, 1);
+        recordApprovalForApprovedList($revision);
+        $revisions[] = $revision;
+    }
+
+    $query = app(ListApprovedExperiences::class)->execute();
+    expect($query)->toBeInstanceOf(Builder::class);
+
+    $page = $query->whereBelongsTo($owner, 'user')->orderByDesc('id')->paginate(1);
+    $listed = $page->getCollection()->sole();
+    $detail = app(GetApprovedExperienceDetail::class);
+
+    expect($page->total())->toBe(2);
+    expect($listed->latestRevision->id)->toBe($revisions[1]->id);
+    expect($detail->execute($listed->id)['revision']['id'])->toBe($revisions[1]->id);
 });
 
 test('hides a resubmitted experience until its new revision is approved', function () {
