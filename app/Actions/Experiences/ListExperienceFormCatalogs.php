@@ -39,13 +39,13 @@ class ListExperienceFormCatalogs
 
         return [
             'materials' => Material::query()
-                ->where('active', true)
+                ->active()
                 ->orderBy('name')
                 ->orderBy('id')
                 ->get(),
 
             'work_types' => WorkType::query()
-                ->where('active', true)
+                ->active()
                 ->orderBy('name')
                 ->orderBy('id')
                 ->get(),
