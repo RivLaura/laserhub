@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Categories\CreateCategory;
+use App\Actions\Categories\UpdateCategory;
 use App\Models\Category;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -33,8 +34,29 @@ class AdminCategoryController extends Controller
             $validated['description'] ?? null,
         );
 
+        return $this->categoryResponse($category, 201);
+    }
+
+    public function update(Request $request, Category $category, UpdateCategory $action): JsonResponse
+    {
+        Gate::authorize('update', $category);
+
+        /** @var array{name?: string, description?: string|null} $validated */
+        $validated = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
+        ]);
+
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->categoryResponse($action->execute($user, $category, $validated), 200);
+    }
+
+    private function categoryResponse(Category $category, int $status): JsonResponse
+    {
         return response()->json([
             'category' => $category->only(['id', 'name', 'type', 'description', 'active']),
-        ], 201);
+        ], $status);
     }
 }

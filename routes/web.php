@@ -38,6 +38,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/admin/categories', [AdminCategoryController::class, 'store'])
         ->name('admin.categories.store');
 
+    Route::patch('/admin/categories/{category}', [AdminCategoryController::class, 'update'])
+        ->whereNumber('category')
+        ->name('admin.categories.update');
+
     Route::get('/experience-catalogs', ExperienceCatalogController::class)
         ->name('experiences.catalogs.index');
 
