@@ -80,6 +80,8 @@ test('returns each approved experience once with data from its current approved 
     $results = app(ListApprovedExperiences::class)->execute()->whereKey($experience->id)->get();
 
     expect($results->modelKeys())->toBe([$experience->id]);
+    expect(app(ListApprovedExperiences::class)->execute('Grabado')->exists())->toBeFalse()
+        ->and(app(ListApprovedExperiences::class)->execute('Corte')->get()->modelKeys())->toBe([$experience->id]);
     $revision = $results->sole()->latestRevision;
     expect($revision->id)->toBe($current->id)
         ->and($revision->title)->toBe('Corte en acrílico')
@@ -97,6 +99,7 @@ test('excludes an experience whose current state is not approved even with a rec
     recordApprovalForApprovedList(createRevisionForApprovedList($experience, 1));
 
     expect(app(ListApprovedExperiences::class)->execute()->whereKey($experience->id)->exists())->toBeFalse();
+    expect(app(ListApprovedExperiences::class)->execute('Grabado')->exists())->toBeFalse();
 })->with([
     'pending' => Experience::STATUS_PENDING,
     'rejected' => Experience::STATUS_REJECTED,
@@ -111,6 +114,7 @@ test('excludes a soft deleted approved experience', function () {
     $experience->delete();
 
     expect(app(ListApprovedExperiences::class)->execute()->whereKey($experience->id)->exists())->toBeFalse();
+    expect(app(ListApprovedExperiences::class)->execute('Grabado')->exists())->toBeFalse();
 });
 
 test('excludes historical approvals when the current revision is pending or rejected', function (?string $decision) {
@@ -130,12 +134,13 @@ test('excludes historical approvals when the current revision is pending or reje
     }
 
     expect(app(ListApprovedExperiences::class)->execute()->whereKey($experience->id)->exists())->toBeFalse();
+    expect(app(ListApprovedExperiences::class)->execute('Grabado')->exists())->toBeFalse();
 })->with([
     'pending' => [null],
     'rejected' => [Experience::STATUS_REJECTED],
 ]);
 
-test('does not expose a revision inserted between the experience query and eager loading', function () {
+test('does not expose a revision inserted between the experience query and eager loading', function (?string $title) {
     $experience = Experience::create([
         'user_id' => User::factory()->create()->id,
         'status' => Experience::STATUS_APPROVED,
@@ -144,12 +149,45 @@ test('does not expose a revision inserted between the experience query and eager
 
     insertPendingRevisionDuringApprovedLookup($experience);
 
-    $result = app(ListApprovedExperiences::class)->execute()->whereKey($experience->id)->sole();
+    $result = app(ListApprovedExperiences::class)->execute($title)->whereKey($experience->id)->sole();
 
     expect($result->relationLoaded('latestRevision'))->toBeTrue();
     expect($result->latestRevision)->toBeNull();
     expect($result->toJson())->not->toContain('Configuración técnica sin aprobar');
-});
+})->with([
+    'unfiltered' => [null],
+    'filtered' => ['Grabado'],
+]);
+
+test('does not load the new current revision when it no longer matches or lacks approval', function (string $title, string $decision) {
+    $experience = Experience::create([
+        'user_id' => User::factory()->create()->id,
+        'status' => Experience::STATUS_APPROVED,
+    ]);
+    recordApprovalForApprovedList(createRevisionForApprovedList($experience, 1));
+
+    Event::listen('eloquent.retrieved: '.Experience::class, function (Experience $selected) use ($experience, $title, $decision): void {
+        if ($selected->is($experience)) {
+            $current = createRevisionForApprovedList($selected, 2, ['title' => $title, 'submitted_at' => now()]);
+            $current->moderations()->create([
+                'moderator_id' => User::factory()->create()->id,
+                'decision' => $decision,
+                'reason' => $decision === Experience::STATUS_REJECTED ? 'Se requiere corregir la experiencia.' : null,
+                'reviewed_at' => now(),
+            ]);
+        }
+    });
+
+    $page = app(ListApprovedExperiences::class)->execute('Grabado')->paginate(1);
+    $selected = $page->getCollection()->sole();
+
+    expect($page->total())->toBe(1)
+        ->and($selected->relationLoaded('latestRevision'))->toBeTrue()
+        ->and($selected->latestRevision)->toBeNull();
+})->with([
+    'approved without a title match' => ['Corte en MDF', Experience::STATUS_APPROVED],
+    'rejected with a title match' => ['Grabado actualizado', Experience::STATUS_REJECTED],
+]);
 
 test('refuses to return detail when a pending revision becomes current during the lookup', function () {
     $experience = Experience::create([
@@ -166,17 +204,19 @@ test('refuses to return detail when a pending revision becomes current during th
 test('preserves builder composition and provides the same approved revision as the detail', function () {
     $owner = User::factory()->create();
     $revisions = [];
-    foreach ([$owner, $owner, User::factory()->create()] as $author) {
+    foreach ([$owner, $owner, User::factory()->create(), $owner] as $index => $author) {
         $experience = Experience::create([
             'user_id' => $author->id,
             'status' => Experience::STATUS_APPROVED,
         ]);
-        $revision = createRevisionForApprovedList($experience, 1);
+        $revision = createRevisionForApprovedList($experience, 1, [
+            'title' => $index === 3 ? 'Corte en MDF' : 'Grabado en MDF',
+        ]);
         recordApprovalForApprovedList($revision);
         $revisions[] = $revision;
     }
 
-    $query = app(ListApprovedExperiences::class)->execute();
+    $query = app(ListApprovedExperiences::class)->execute('grabado');
     expect($query)->toBeInstanceOf(Builder::class);
 
     $page = $query->whereBelongsTo($owner, 'user')->orderByDesc('id')->paginate(1);
@@ -187,6 +227,46 @@ test('preserves builder composition and provides the same approved revision as t
     expect($listed->latestRevision->id)->toBe($revisions[1]->id);
     expect($detail->execute($listed->id)['revision']['id'])->toBe($revisions[1]->id);
 });
+
+test('matches only the requested literal substring in current approved titles', function (?string $term, array $matchingTitles) {
+    $owner = User::factory()->create();
+    $titles = ["Grabado  50%_! O'Brien C:\\Laser", 'Grabado  en MDF', 'Grabado 50 en MDF'];
+    $experienceIds = [];
+
+    foreach ($titles as $title) {
+        $experience = Experience::create([
+            'user_id' => $owner->id,
+            'status' => Experience::STATUS_APPROVED,
+        ]);
+        recordApprovalForApprovedList(createRevisionForApprovedList($experience, 1, [
+            'title' => $title,
+            'description' => 'Prueba en aluminio',
+        ]));
+        $experienceIds[] = $experience->id;
+    }
+
+    $results = app(ListApprovedExperiences::class)->execute($term)->orderBy('id')->get();
+    $expectedIds = array_map(static fn (int $index): int => $experienceIds[$index], $matchingTitles);
+
+    expect($results->modelKeys())->toBe($expectedIds)
+        ->and($results->pluck('latestRevision.title')->all())->toBe(
+            array_map(static fn (int $index): string => $titles[$index], $matchingTitles),
+        );
+})->with([
+    'partial match with mixed ASCII case and trimmed edges' => ["  aBaDo\t", [0, 1, 2]],
+    'internal spaces are preserved' => ['grabado  50', [0]],
+    'no match' => ['acero', []],
+    'description only' => ['aluminio', []],
+    'null' => [null, [0, 1, 2]],
+    'empty' => ['', [0, 1, 2]],
+    'whitespace only' => [" \t\n", [0, 1, 2]],
+    'zero' => ['0', [0, 2]],
+    'literal percent' => ['%', [0]],
+    'literal underscore' => ['_', [0]],
+    'literal exclamation mark' => ['!', [0]],
+    'apostrophe' => ["O'Brien", [0]],
+    'backslash' => ['C:\\', [0]],
+]);
 
 test('hides a resubmitted experience until its new revision is approved', function () {
     $this->seed(RolePermissionSeeder::class);
@@ -229,7 +309,7 @@ test('loads the current revision and both catalogs without queries per experienc
 
     $this->expectsDatabaseQueryCount(4);
 
-    $results = app(ListApprovedExperiences::class)->execute()->get();
+    $results = app(ListApprovedExperiences::class)->execute('Grabado')->get();
 
     expect($results)->toHaveCount(3);
     foreach ($results as $experience) {
