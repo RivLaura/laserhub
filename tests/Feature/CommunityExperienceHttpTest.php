@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Category;
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\Material;
@@ -73,6 +74,60 @@ test('authenticated users can consult all three community endpoints', function (
     $this->getJson(route('experiences.filter-options.index'))->assertOk();
     $this->getJson(route('experiences.show', $experience->id))->assertOk();
 })->with(['verified' => [true], 'unverified' => [false]]);
+
+test('an approved experience remains visible and filterable after category deactivation', function (string $type, string $filter, string $optionsKey) {
+    $this->seed(RolePermissionSeeder::class);
+    $administrator = User::factory()->create()->assignRole('administrador');
+    $owner = User::factory()->create()->assignRole('usuario');
+    $experience = createCommunityExperience($owner)->refresh();
+    $revision = $experience->latestRevision()->firstOrFail();
+    $approval = $revision->moderations()->sole();
+    $material = $revision->material()->firstOrFail();
+    $workType = $revision->workType()->firstOrFail();
+    $category = Category::create(['name' => 'Catálogo de prueba', 'type' => $type, 'active' => true]);
+    $catalog = $type === 'material' ? $material : $workType;
+    $association = $type === 'material' ? $category->materials() : $category->workTypes();
+    $association->attach($catalog);
+
+    $listUrl = route('experiences.index', [$filter => $catalog->id]);
+    $detailUrl = route('experiences.show', $experience);
+    $optionsUrl = route('experiences.filter-options.index');
+
+    $this->actingAs($owner);
+    $this->getJson($listUrl)->assertOk()
+        ->assertJsonPath('data.0.id', $experience->id);
+    $this->getJson($detailUrl)->assertOk()
+        ->assertJsonPath('revision.id', $revision->id);
+    $this->getJson($optionsUrl)->assertOk()
+        ->assertJsonPath($optionsKey.'.0.id', $catalog->id);
+
+    $this->actingAs($administrator)
+        ->patchJson(route('admin.categories.status.update', $category), ['active' => false])
+        ->assertOk()
+        ->assertJsonPath('category.active', false);
+
+    $this->actingAs($owner);
+    $this->getJson($listUrl)->assertOk()
+        ->assertJsonPath('data.0.id', $experience->id)
+        ->assertJsonPath('data.0.latest_revision.id', $revision->id);
+    $this->getJson($detailUrl)->assertOk()
+        ->assertJsonPath('experience.status', Experience::STATUS_APPROVED)
+        ->assertJsonPath('revision.id', $revision->id)
+        ->assertJsonPath('revision.material.id', $material->id)
+        ->assertJsonPath('revision.work_type.id', $workType->id);
+    $this->getJson($optionsUrl)->assertOk()
+        ->assertJsonPath($optionsKey, [$catalog->only(['id', 'name'])]);
+
+    $this->assertDatabaseHas('categories', ['id' => $category->id, 'active' => false]);
+    $this->assertDatabaseHas($association->getTable(), ['category_id' => $category->id, $filter => $catalog->id]);
+    $this->assertDatabaseCount($association->getTable(), 1);
+    foreach ([$experience, $revision, $approval, $material, $workType] as $record) {
+        expect($record->fresh()->getAttributes())->toBe($record->getAttributes());
+    }
+})->with([
+    'material category' => ['material', 'material_id', 'materials'],
+    'work type category' => ['work_type', 'work_type_id', 'work_types'],
+]);
 
 test('guests receive a JSON authentication error on all community endpoints', function () {
     foreach ([

@@ -1,6 +1,7 @@
 
 <?php
 
+use App\Models\Category;
 use App\Models\Experience;
 use App\Models\Material;
 use App\Models\User;
@@ -18,7 +19,8 @@ beforeEach(function () {
 function createScrum212QueueRevision(
     string $title,
     string $status = Experience::STATUS_PENDING,
-    bool $submitted = true
+    bool $submitted = true,
+    int $version = 1,
 ): array {
     $owner = User::factory()->create();
     $owner->assignRole('usuario');
@@ -39,7 +41,7 @@ function createScrum212QueueRevision(
     ]);
 
     $revision = $experience->revisions()->create([
-        'version_number' => 1,
+        'version_number' => $version,
         'material_id' => $material->id,
         'work_type_id' => $workType->id,
         'title' => $title,
@@ -88,6 +90,76 @@ test('administrator can view the moderation queue through HTTP', function () {
         ->assertJsonPath('data.0.photo_count', 1)
         ->assertJsonMissingPath('data.0.path')
         ->assertJsonMissingPath('data.0.photos');
+});
+
+test('a submitted revision and its history remain accessible after category deactivation', function () {
+    [$owner, $experience, $current] = createScrum212QueueRevision('Revisión enviada', version: 2);
+    $administrator = User::factory()->create()->assignRole('administrador');
+    $historical = $experience->revisions()->create([
+        ...$current->only(['material_id', 'work_type_id', 'description', 'result']),
+        'title' => 'Revisión histórica',
+        'version_number' => 1,
+        'submitted_at' => now()->subDays(2),
+    ])->refresh();
+    $rejection = $historical->moderations()->create([
+        'moderator_id' => $administrator->id,
+        'decision' => Experience::STATUS_REJECTED,
+        'reason' => 'Se requieren correcciones.',
+        'reviewed_at' => now()->subDay(),
+    ])->refresh();
+
+    $experience->refresh();
+    $current->refresh();
+    $photo = $current->photos()->sole();
+    $material = $current->material()->firstOrFail();
+    $workType = $current->workType()->firstOrFail();
+    $materialCategory = Category::create(['name' => 'Maderas', 'type' => 'material', 'active' => true]);
+    $workCategory = Category::create(['name' => 'Técnicas', 'type' => 'work_type', 'active' => true]);
+    $materialCategory->materials()->attach($material);
+    $workCategory->workTypes()->attach($workType);
+
+    $this->actingAs($administrator);
+    foreach ([$materialCategory, $workCategory] as $category) {
+        $this->patchJson(route('admin.categories.status.update', $category), ['active' => false])
+            ->assertOk()
+            ->assertJsonPath('category.active', false);
+        $this->assertDatabaseHas('categories', ['id' => $category->id, 'active' => false]);
+    }
+
+    $this->getJson(route('moderation.revisions.index'))
+        ->assertOk()
+        ->assertJsonPath('total', 1)
+        ->assertJsonPath('data.0.experience_id', $experience->id)
+        ->assertJsonPath('data.0.revision_id', $current->id);
+
+    $this->getJson(route('moderation.revisions.show', ['experience' => $experience, 'revision' => $current]))
+        ->assertOk()
+        ->assertJsonPath('experience.status', Experience::STATUS_PENDING)
+        ->assertJsonPath('revision.id', $current->id)
+        ->assertJsonPath('revision.version_number', 2)
+        ->assertJsonPath('revision.material.id', $material->id)
+        ->assertJsonPath('revision.work_type.id', $workType->id)
+        ->assertJsonPath('revision.photos.0.id', $photo->id);
+
+    $this->actingAs($owner)
+        ->getJson(route('experiences.own.show', ['experience' => $experience, 'revision_id' => $historical->id]))
+        ->assertOk()
+        ->assertJsonPath('experience.id', $experience->id)
+        ->assertJsonPath('experience.status', Experience::STATUS_PENDING)
+        ->assertJsonPath('revision.id', $historical->id)
+        ->assertJsonPath('revision.version_number', 1)
+        ->assertJsonPath('revision.material.id', $material->id)
+        ->assertJsonPath('revision.work_type.id', $workType->id);
+
+    $this->assertDatabaseHas('category_material', ['category_id' => $materialCategory->id, 'material_id' => $material->id]);
+    $this->assertDatabaseHas('category_work_type', ['category_id' => $workCategory->id, 'work_type_id' => $workType->id]);
+    $this->assertDatabaseCount('category_material', 1);
+    $this->assertDatabaseCount('category_work_type', 1);
+    $this->assertDatabaseCount('experience_revisions', 2);
+    $this->assertDatabaseCount('moderations', 1);
+    foreach ([$experience, $current, $historical, $rejection, $photo, $material, $workType] as $record) {
+        expect($record->fresh()->getAttributes())->toBe($record->getAttributes());
+    }
 });
 
 test('moderation queue excludes revisions that are not pending review', function () {
