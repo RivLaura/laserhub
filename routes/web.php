@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\AdminCategoryController;
+use App\Http\Controllers\CommunityExperienceController;
 use App\Http\Controllers\ExperienceCatalogController;
 use App\Http\Controllers\ExperiencePhotoController;
 use App\Http\Controllers\ModerationDecisionController;
@@ -20,6 +22,16 @@ Route::view('/', 'welcome')->name('home');
 // RF04: el dashboard exige autenticación, no verificación.
 Route::middleware(['auth'])->group(function () {
     Route::view('dashboard', 'dashboard')->name('dashboard');
+
+    Route::get('/experiences', [CommunityExperienceController::class, 'index'])
+        ->name('experiences.index');
+
+    Route::get('/experiences/filter-options', [CommunityExperienceController::class, 'filterOptions'])
+        ->name('experiences.filter-options.index');
+
+    Route::get('/experiences/{experience}', [CommunityExperienceController::class, 'show'])
+        ->where('experience', '[1-9][0-9]*')
+        ->name('experiences.show');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -28,6 +40,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('mis-experiencias/nueva', 'pages::experiences.create')
         ->name('my-experiences.create');
     // --- Fin SCRUM-78 ---
+
+    Route::post('/admin/categories', [AdminCategoryController::class, 'store'])
+        ->name('admin.categories.store');
+
+    Route::patch('/admin/categories/{category}', [AdminCategoryController::class, 'update'])
+        ->whereNumber('category')
+        ->name('admin.categories.update');
 
     Route::get('/experience-catalogs', ExperienceCatalogController::class)
         ->name('experiences.catalogs.index');

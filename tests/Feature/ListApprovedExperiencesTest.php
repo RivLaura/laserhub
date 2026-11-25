@@ -222,6 +222,72 @@ test('does not load the new current revision when it no longer matches or lacks 
     'combined filters with a rejected revision' => ['Grabado actualizado', Experience::STATUS_REJECTED, false, false, true],
 ]);
 
+test('hides approved revision data when its experience becomes unavailable before eager loading', function (?string $status) {
+    $experience = Experience::create([
+        'user_id' => User::factory()->create()->id,
+        'status' => Experience::STATUS_APPROVED,
+    ]);
+    $revision = createRevisionForApprovedList($experience, 1, [
+        'design_characteristics' => 'Configuración técnica de la revisión aprobada',
+    ]);
+    recordApprovalForApprovedList($revision);
+
+    Event::listen('eloquent.retrieved: '.Experience::class, function (Experience $selected) use ($experience, $status): void {
+        if (! $selected->is($experience)) {
+            return;
+        }
+
+        if ($status === null) {
+            $experience->delete();
+        } else {
+            $experience->update(['status' => $status]);
+        }
+    });
+
+    $page = app(ListApprovedExperiences::class)->execute()->whereKey($experience->id)->paginate(1);
+    $selected = $page->getCollection()->sole();
+
+    expect($page->total())->toBe(1);
+    expect($selected->id)->toBe($experience->id);
+    expect($selected->relationLoaded('latestRevision'))->toBeTrue();
+    expect($selected->latestRevision)->toBeNull();
+    expect($selected->toJson())->not->toContain('Configuración técnica de la revisión aprobada');
+})->with([
+    'changed to pending' => [Experience::STATUS_PENDING],
+    'changed to rejected' => [Experience::STATUS_REJECTED],
+    'soft deleted' => [null],
+]);
+
+test('refuses to return technical detail when its experience becomes unavailable before eager loading', function (?string $status) {
+    $experience = Experience::create([
+        'user_id' => User::factory()->create()->id,
+        'status' => Experience::STATUS_APPROVED,
+    ]);
+    recordApprovalForApprovedList(createRevisionForApprovedList($experience, 1));
+
+    Event::listen('eloquent.retrieved: '.Experience::class, function (Experience $selected) use ($experience, $status): void {
+        if (! $selected->is($experience)) {
+            return;
+        }
+
+        if ($status === null) {
+            $experience->delete();
+        } else {
+            $experience->update(['status' => $status]);
+        }
+    });
+
+    expect(fn () => app(GetApprovedExperienceDetail::class)->execute($experience->id))
+        ->toThrow(ModelNotFoundException::class);
+
+    expect($experience->trashed())->toBe($status === null);
+    expect($experience->status)->toBe($status ?? Experience::STATUS_APPROVED);
+})->with([
+    'changed to pending' => [Experience::STATUS_PENDING],
+    'changed to rejected' => [Experience::STATUS_REJECTED],
+    'soft deleted' => [null],
+]);
+
 test('refuses to return detail when a pending revision becomes current during the lookup', function () {
     $experience = Experience::create([
         'user_id' => User::factory()->create()->id,

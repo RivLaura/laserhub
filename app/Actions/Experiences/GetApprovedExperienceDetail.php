@@ -46,12 +46,14 @@ class GetApprovedExperienceDetail
      */
     public function execute(int $experienceId): array
     {
-        $experience = $this->listApprovedExperiences->execute()
-            ->with('latestRevision.moderations', function (HasMany $query): void {
+        $query = $this->listApprovedExperiences->execute();
+        $experience = $query->with([
+            ...$query->getEagerLoads(),
+            'latestRevision.moderations' => function (HasMany $query): void {
                 $query->where('decision', Experience::STATUS_APPROVED)
                     ->select('id', 'experience_revision_id', 'decision');
-            })
-            ->findOrFail($experienceId);
+            },
+        ])->findOrFail($experienceId);
 
         $revision = $this->publishableExperiences->revisionFor($experience);
 
