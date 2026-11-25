@@ -16,6 +16,8 @@ class ListApprovedExperiences
 
     /**
      * La equivalencia de acentos depende de la semántica LIKE y la colación del motor.
+     * El futuro listado HTTP deberá descartar las filas con latestRevision === null
+     * cuando la experiencia deje de ser publicable entre consultas.
      *
      * @return Builder<Experience>
      */
@@ -41,16 +43,17 @@ class ListApprovedExperiences
             }
         };
 
-        $query = $this->publishableExperiences->query();
+        $publishableExperiences = $this->publishableExperiences->query();
+        $query = clone $publishableExperiences;
         if ($pattern !== null || $materialId !== null || $workTypeId !== null) {
             $query->whereHas('latestRevision', $matchesFilters);
         }
 
         return $query->withOnly([
-            'latestRevision' => static function (HasOne $revision) use ($matchesFilters): void {
-                $revision->whereHas(
-                    'moderations',
-                    static fn (Builder $moderation) => $moderation->where('decision', Experience::STATUS_APPROVED),
+            'latestRevision' => static function (HasOne $revision) use ($publishableExperiences, $matchesFilters): void {
+                $revision->whereIn(
+                    'experience_revisions.experience_id',
+                    (clone $publishableExperiences)->select('experiences.id'),
                 );
                 $matchesFilters($revision->getQuery());
             },
