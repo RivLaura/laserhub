@@ -6,6 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property-read numeric-string|null $material_thickness
+ * @property-write numeric-string|int|float|null $material_thickness
+ */
 class ExperienceRevision extends Model
 {
     protected $fillable = [

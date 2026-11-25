@@ -14,7 +14,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * @phpstan-type CatalogEntry array{id: int, name: string, active: bool}
  * @phpstan-type Parameter array{id: int, name: string, value: string, unit: ?string, value_type: string, display_order: ?int}
- * @phpstan-type TechnicalDetail Parameter&array{observation: ?string}
+ * @phpstan-type TechnicalDetail array{id: int, name: string, value: string, unit: ?string, value_type: string, observation: ?string, display_order: ?int}
+ * @phpstan-type MachineDetail array{id: int, name: string, brand: ?string, nominal_power: ?string, laser_technology_id: int, active: bool}
+ * @phpstan-type SoftwareDetail array{id: int, name: string, version: ?string, active: bool}
  * @phpstan-type HatchDetail array{id: int, name: string, observation: ?string, display_order: ?int, parameters: list<Parameter>}
  * @phpstan-type PhotoDetail array{id: int, file_name: string, mime_type: string, file_size: int, alt_text: ?string, display_order: ?int, url: string}
  */
@@ -34,8 +36,7 @@ class GetApprovedExperienceDetail
      *         material_color: ?string, material_variant: ?string, material_thickness: ?string,
      *         material_thickness_unit: ?string, material: ?CatalogEntry, work_type: ?CatalogEntry,
      *         laser_technology: ?CatalogEntry,
-     *         machine: (CatalogEntry&array{brand: ?string, nominal_power: ?string, laser_technology_id: int})|null,
-     *         software: (CatalogEntry&array{version: ?string})|null,
+     *         machine: ?MachineDetail, software: ?SoftwareDetail,
      *         technical_parameters: list<TechnicalDetail>, hatch_configurations: list<HatchDetail>,
      *         photos: list<PhotoDetail>
      *     }
@@ -100,27 +101,27 @@ class GetApprovedExperienceDetail
                     'id', 'name', 'brand', 'nominal_power', 'laser_technology_id', 'active',
                 ]),
                 'software' => $revision->software?->only(['id', 'name', 'version', 'active']),
-                'technical_parameters' => $revision->technicalParameters
+                'technical_parameters' => array_values($revision->technicalParameters
                     ->map(fn (TechnicalParameter $parameter): array => $parameter->only([
                         'id', 'name', 'value', 'unit', 'value_type', 'observation', 'display_order',
                     ]))
-                    ->all(),
-                'hatch_configurations' => $revision->hatchConfigurations
+                    ->all()),
+                'hatch_configurations' => array_values($revision->hatchConfigurations
                     ->map(fn (HatchConfiguration $configuration): array => [
                         ...$configuration->only(['id', 'name', 'observation', 'display_order']),
-                        'parameters' => $configuration->hatchParameters
+                        'parameters' => array_values($configuration->hatchParameters
                             ->map(fn (HatchParameter $parameter): array => $parameter->only([
                                 'id', 'name', 'value', 'unit', 'value_type', 'display_order',
                             ]))
-                            ->all(),
+                            ->all()),
                     ])
-                    ->all(),
-                'photos' => $revision->photos
+                    ->all()),
+                'photos' => array_values($revision->photos
                     ->map(fn (Photo $photo): array => [
                         ...$photo->only(['id', 'file_name', 'mime_type', 'file_size', 'alt_text', 'display_order']),
                         'url' => route('experience-photos.show', $photo),
                     ])
-                    ->all(),
+                    ->all()),
             ],
         ];
     }
