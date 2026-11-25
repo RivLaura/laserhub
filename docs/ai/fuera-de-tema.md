@@ -4,7 +4,7 @@
 
 - No llama al modelo, no hace peticiones HTTP y no consulta la base.
 - SCRUM-160 lo llama **antes** de `EvidenceStatus::assess()`. Si la consulta no está en tema, se responde con el aviso, sin recuperar experiencias ni gastar el proveedor de IA.
-- A las consultas fuera de tema no les corresponde el disclaimer de resultados (SCRUM-170).
+- Como toda respuesta, la de fuera de tema lleva igual la advertencia permanente (`disclaimer`, SCRUM-170). Ver [rag.md](rag.md#advertencia-permanente).
 
 ## Reglas
 

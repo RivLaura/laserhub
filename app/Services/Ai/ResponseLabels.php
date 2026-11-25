@@ -14,7 +14,8 @@ namespace App\Services\Ai;
  * community_context tiene answer, y solo ese origen recibe orientation_label.
  *
  * El orden de presentación es notice → orientation_label → answer → sources_label →
- * sources: la falta de evidencia (notice) siempre se informa antes que el texto del modelo.
+ * sources → disclaimer: la falta de evidencia (notice) siempre se informa antes que el
+ * texto del modelo, y la advertencia permanente (SCRUM-170) cierra todas las respuestas.
  *
  * @phpstan-type Labels array{orientation_label: ?string, sources_label: ?string}
  */
