@@ -46,7 +46,11 @@ test('respuesta del modelo con fuentes: community_context, cited según las cita
     }
 });
 
-test('las citas a refs inexistentes se ignoran al calcular cited', function () {
+test('con la validación apagada, las citas a refs inexistentes se ignoran al calcular cited', function () {
+    // Prueba markCited() en sí: con la validación activa (SCRUM-199), [E9] hace descartar
+    // la respuesta antes de llegar acá (lo cubre ValueValidationTest).
+    config(['ai.validation.enabled' => false]);
+
     $response = originQuery('grabado con CO2', 'Según [E2], y también [E9].');
 
     expect($response['origin'])->toBe(RagService::ORIGIN_COMMUNITY_CONTEXT)

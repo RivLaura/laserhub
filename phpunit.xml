@@ -39,7 +39,8 @@
             También fija la orientación adicional (SCRUM-198) en sus valores por defecto,
             AI_ORIENTATION_ENABLED=false y AI_ORIENTATION_PROVIDERS=gemini, para que activarla
             en el .env local no cambie el resultado de los tests; los que la usan la habilitan
-            con config().
+            con config(). AI_VALUE_VALIDATION=true (SCRUM-199) deja la validación de valores
+            técnicos siempre activa en los tests, aunque se apague en el .env local.
             force="true" y las entradas <server> también pisan las variables del entorno del
             sistema (CI o servidor), porque Laravel lee primero $_SERVER.
         -->
@@ -48,10 +49,12 @@
         <env name="GEMINI_API_KEY" value="" force="true"/>
         <env name="AI_ORIENTATION_ENABLED" value="false" force="true"/>
         <env name="AI_ORIENTATION_PROVIDERS" value="gemini" force="true"/>
+        <env name="AI_VALUE_VALIDATION" value="true" force="true"/>
         <server name="AI_PROVIDER" value="ollama" force="true"/>
         <server name="AI_FALLBACK_PROVIDER" value="" force="true"/>
         <server name="GEMINI_API_KEY" value="" force="true"/>
         <server name="AI_ORIENTATION_ENABLED" value="false" force="true"/>
         <server name="AI_ORIENTATION_PROVIDERS" value="gemini" force="true"/>
+        <server name="AI_VALUE_VALIDATION" value="true" force="true"/>
     </php>
 </phpunit>
