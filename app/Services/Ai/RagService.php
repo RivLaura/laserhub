@@ -14,7 +14,10 @@ use App\Services\Ai\Knowledge\RevisionTechnicalText;
  *    sin recuperar experiencias ni llamar al modelo.
  * 2. EvidenceStatus::assess() (SCRUM-159/164/165): recupera, evalúa y clasifica.
  *    EvidenceNotice (SCRUM-166) arma el aviso. Con insufficient no se llama al modelo
- *    (RF19: la insuficiencia se informa antes de cualquier orientación).
+ *    (RF19: la insuficiencia se informa antes de cualquier orientación), salvo que esté
+ *    habilitada la orientación adicional (SCRUM-198, config('ai.orientation')): entonces
+ *    el modelo redacta una orientación general sin contexto ni fuentes, que se presenta
+ *    después del aviso con origin ai_orientation. Si falla, se omite.
  * 3. Con community o partial: Laravel arma el CONTEXTO con el texto técnico de cada hit,
  *    [E1], [E2]…, dentro de max_context_tokens, y el modelo redacta la respuesta citando
  *    esos identificadores. Las fuentes son exactamente los hits que entraron al contexto,
@@ -31,7 +34,8 @@ use App\Services\Ai\Knowledge\RevisionTechnicalText;
  *
  * Origen de la respuesta (SCRUM-168, RF20): cada respuesta indica de dónde sale (origin) y
  * cada fuente, qué experiencia respalda su cita [En] (ref), si el modelo la citó (cited) y
- * dónde consultarla (url, el detalle JSON de experiences.show).
+ * dónde consultarla (url, el detalle JSON de experiences.show). Los orígenes son
+ * community_context, sources_only, ai_orientation (SCRUM-198) y none.
  *
  * Advertencia permanente (SCRUM-170, RNF09): todas las respuestas traen disclaimer, sea
  * cual sea el estado. Es un texto fijo de Laravel (config('ai.messages.disclaimer')); no
@@ -45,8 +49,7 @@ class RagService
     public const OUT_OF_SCOPE = 'out_of_scope';
 
     /*
-     * Origen de la respuesta. SCRUM-169 lo usa para el rótulo diferenciado y SCRUM-198
-     * sumará un origen de orientación general.
+     * Origen de la respuesta. SCRUM-169 lo usa para el rótulo diferenciado.
      */
 
     /** El modelo redactó answer con experiencias de la comunidad como contexto. */
@@ -54,6 +57,12 @@ class RagService
 
     /** Solo se muestran las experiencias: el modelo no estuvo disponible. */
     public const ORIGIN_SOURCES_ONLY = 'sources_only';
+
+    /**
+     * Orientación general del modelo sin experiencias que la respalden (SCRUM-198): solo
+     * con insufficient y la orientación habilitada. Sin fuentes.
+     */
+    public const ORIGIN_AI_ORIENTATION = 'ai_orientation';
 
     /** Sin respaldo y sin respuesta (insufficient y out_of_scope). */
     public const ORIGIN_NONE = 'none';
@@ -93,8 +102,13 @@ class RagService
         $notice = $this->evidenceNotice->notice($classification);
 
         if ($classification['status'] === EvidenceStatus::INSUFFICIENT) {
-            // Las relacionadas no se muestran como respaldo.
-            return $this->response($question, EvidenceStatus::INSUFFICIENT, $notice);
+            // Las relacionadas no se muestran como respaldo. La orientación, si está
+            // habilitada y responde, va después del mismo aviso (RNF09).
+            $orientation = $this->orientation($question);
+
+            return $orientation === null
+                ? $this->response($question, EvidenceStatus::INSUFFICIENT, $notice)
+                : $this->response($question, EvidenceStatus::INSUFFICIENT, $notice, $orientation['text'], [], $orientation['provider']);
         }
 
         [$context, $used] = $this->buildContext($assessment['evaluation']['hits']);
@@ -122,6 +136,39 @@ class RagService
             $this->markCited($sources, $reply['text']),
             $reply['provider'],
         );
+    }
+
+    /**
+     * Orientación general sin evidencia (SCRUM-198). Devuelve null si está apagada, si
+     * ningún proveedor admitido responde o si el texto llega vacío: la orientación es un
+     * extra y la falta de evidencia ya es un resultado válido. Solo se envía la consulta
+     * (AiManager la sanitiza), sin CONTEXTO.
+     *
+     * @return array{text: string, provider: string}|null
+     */
+    private function orientation(string $question): ?array
+    {
+        if (! (bool) config('ai.orientation.enabled', false)) {
+            return null;
+        }
+
+        $configured = config('ai.orientation.providers', []);
+        // Lista vacía: todos los proveedores de la cadena.
+        $providers = is_array($configured)
+            ? array_values(array_filter($configured, fn (mixed $name): bool => is_string($name) && trim($name) !== ''))
+            : [];
+
+        try {
+            $reply = $this->ai->chat(
+                (string) config('ai.orientation.prompt'),
+                [['role' => 'user', 'content' => $question]],
+                $providers,
+            );
+        } catch (AiProviderException) {
+            return null;
+        }
+
+        return trim($reply['text']) === '' ? null : $reply;
     }
 
     /**
@@ -244,6 +291,7 @@ class RagService
         $origin = match (true) {
             $answer !== null && $sources !== [] => self::ORIGIN_COMMUNITY_CONTEXT,
             $sources !== [] => self::ORIGIN_SOURCES_ONLY,
+            $answer !== null => self::ORIGIN_AI_ORIENTATION,
             default => self::ORIGIN_NONE,
         };
         // Rótulos de Laravel (SCRUM-169). Orden de presentación: notice → orientation_label

@@ -22,7 +22,8 @@ EvidenceStatus::assess()
   └─ classify()                       (165: community / partial / insufficient)
   ▼
 EvidenceNotice::notice()  (166: el aviso lo pone Laravel)
-  ├─ insufficient ────────────────────────────────────► sin modelo, sin fuentes
+  ├─ insufficient ────────────────────────────────────► sin fuentes; sin modelo, salvo la
+  │                                                      orientación habilitada (SCRUM-198)
   ▼ community / partial
 buildContext()  [E1], [E2]… con RevisionTechnicalText::technical(), hasta max_context_tokens
   ▼
@@ -81,11 +82,12 @@ SCRUM-168 (RF20). Cada respuesta indica de forma verificable de dónde sale.
 |---|---|---|---|
 | `community_context` | `community` o `partial`, y el modelo respondió | texto del modelo, redactado con las experiencias como contexto | E1…En |
 | `sources_only` | `community` o `partial`, pero ningún proveedor respondió (`degraded: true`) | `null` | E1…En |
-| `none` | `insufficient` y `out_of_scope` | `null` | `[]` |
+| `ai_orientation` | `insufficient`, con la orientación habilitada y un proveedor admitido que respondió ([orientacion.md](orientacion.md)) | orientación general del modelo, sin contexto | `[]` |
+| `none` | `insufficient` (orientación apagada, fallida o vacía) y `out_of_scope` | `null` | `[]` |
 
-Las constantes están en `RagService` (`ORIGIN_COMMUNITY_CONTEXT`, `ORIGIN_SOURCES_ONLY` y `ORIGIN_NONE`).
+Las constantes están en `RagService` (`ORIGIN_COMMUNITY_CONTEXT`, `ORIGIN_SOURCES_ONLY`, `ORIGIN_AI_ORIENTATION` y `ORIGIN_NONE`).
 - SCRUM-169 usa `origin` para los rótulos (ver [Tratamiento diferenciado](#tratamiento-diferenciado)).
-- SCRUM-198 sumará un origen de orientación general.
+- La orientación general (SCRUM-198) está apagada por defecto: ver [orientacion.md](orientacion.md).
 
 Campos de cada fuente:
 - **`ref`:** el identificador `E1`, `E2`… del bloque del contexto. El orden de `sources` es el de los bloques, así que la cita `[En]` del `answer` corresponde a la fuente con esa `ref`.
@@ -122,16 +124,18 @@ SCRUM-169 (RF20 y RNF09). Cada tipo de respuesta se presenta con rótulos que po
 | Respaldada por la comunidad | `community_context` | `community` | `messages.community` | "Redactado por IA a partir de las experiencias aprobadas citadas. Verificá los valores en cada experiencia." | texto del modelo | "Experiencias de la comunidad usadas como respaldo" | E1…En |
 | Respaldo parcial | `community_context` | `partial` | `messages.partial_{motivo}` | "Redactado por IA con respaldo parcial: las experiencias citadas no coinciden del todo con tu consulta. Tomá sus valores solo como referencia." | texto del modelo | "Experiencias de la comunidad usadas como respaldo" | E1…En |
 | Solo experiencias (modelo no disponible) | `sources_only` | `community` o `partial` | `messages.community_without_ai` | `null` | `null` | "Experiencias aprobadas encontradas" | E1…En |
+| Orientación general (sin respaldo) | `ai_orientation` | `insufficient` | `messages.no_experiences` o `messages.insufficient` | "Orientación general generada por IA, sin experiencias de Comunidad Láser que la respalden. No es una configuración comprobada: usala solo como punto de partida para tus pruebas." | texto del modelo | `null` | `[]` |
 | Sin respaldo | `none` | `insufficient` | `messages.no_experiences` o `messages.insufficient` | `null` | `null` | `null` | `[]` |
 | Fuera de tema | `none` | `out_of_scope` | `messages.out_of_scope` o `messages.out_of_scope_related` | `null` | `null` | `null` | `[]` |
 
-Con cualquier otro `origin`, los dos rótulos quedan en `null`. SCRUM-198 sumará el origen de orientación general con su propio rótulo.
+Con cualquier otro `origin`, los dos rótulos quedan en `null`. Con `ai_orientation` el orden es `notice` → `orientation_label` → `answer` → `disclaimer`, sin fuentes.
 
 > **Para el frontend (Alejandro, SCRUM-171):**
 > - **Orden de presentación:** `notice` → `orientation_label` → `answer` → `sources_label` → `sources` → `disclaimer`. Así la falta de evidencia siempre se informa antes que cualquier texto del modelo (RNF09).
 > - Mostrá `notice` **siempre**: es el estado de la evidencia y está en todas las respuestas.
 > - Mostrá `disclaimer` **siempre**, también en las respuestas fuera de tema y sin respaldo, en un lugar fijo y visible al pie de la respuesta. No lo escondas en un tooltip, un ícono ni un desplegable.
 > - **No inventes rótulos en el frontend:** usá los del backend y, si uno viene en `null`, no muestres nada en su lugar.
+> - Una respuesta con `origin: "ai_orientation"` tiene que **verse distinta** de una respaldada (otro estilo, por ejemplo otro color de fondo o borde) y **nunca muestra fuentes**: no es una configuración de la comunidad. El `notice` de falta de evidencia va siempre antes.
 > - Dentro de `sources`, separá las que tienen `cited: false` bajo un subtítulo como "También consultadas".
 
 ## Advertencia permanente
@@ -150,7 +154,6 @@ Todas las respuestas traen `disclaimer`, sin importar `status` ni `origin` (tamb
 
 | Falta | Tarea |
 |---|---|
-| Orientación sin evidencia (insufficient con respuesta del modelo) | SCRUM-198 |
 | Validar que los valores de `answer` estén en el contexto (`unverified_warning`) | SCRUM-199 |
 | Recuperación vectorial (embeddings) con el mismo flujo | SCRUM-192 |
 | Endpoint, tiempo de respuesta y "nunca lanza excepciones" | SCRUM-194 |

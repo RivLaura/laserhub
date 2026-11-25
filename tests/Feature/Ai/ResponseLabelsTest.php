@@ -33,11 +33,12 @@ test('ResponseLabels elige los rótulos según origin y status', function (strin
     'sources_only + partial' => [RagService::ORIGIN_SOURCES_ONLY, EvidenceStatus::PARTIAL, null, 'matching_sources'],
     'none + insufficient' => [RagService::ORIGIN_NONE, EvidenceStatus::INSUFFICIENT, null, null],
     'none + out_of_scope' => [RagService::ORIGIN_NONE, RagService::OUT_OF_SCOPE, null, null],
-    'origin desconocido' => ['orientacion_general', EvidenceStatus::INSUFFICIENT, null, null],
+    'ai_orientation + insufficient' => [RagService::ORIGIN_AI_ORIENTATION, EvidenceStatus::INSUFFICIENT, 'orientation_answer', null],
+    'origin desconocido' => ['origen_inventado', EvidenceStatus::INSUFFICIENT, null, null],
 ]);
 
 test('todos los rótulos están definidos en config', function () {
-    foreach (['community_answer', 'partial_answer', 'backing_sources', 'matching_sources'] as $key) {
+    foreach (['community_answer', 'partial_answer', 'backing_sources', 'matching_sources', 'orientation_answer'] as $key) {
         expect(config("ai.messages.labels.{$key}"))->toBeString()->not->toBeEmpty();
     }
 });
