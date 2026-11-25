@@ -1,0 +1,206 @@
+<?php
+
+namespace App\Services\Ai;
+
+use App\Services\Ai\Exceptions\AiProviderException;
+use App\Services\Ai\Knowledge\RevisionTechnicalText;
+
+/**
+ * Estrategia RAG (SCRUM-160): responde una consulta usando como fuente interna solo las
+ * experiencias aprobadas y pertinentes. Guía: docs/ai/rag.md.
+ *
+ * Flujo:
+ * 1. TopicGuard (SCRUM-196): si la consulta no es del dominio, se responde con su aviso,
+ *    sin recuperar experiencias ni llamar al modelo.
+ * 2. EvidenceStatus::assess() (SCRUM-159/164/165): recupera, evalúa y clasifica.
+ *    EvidenceNotice (SCRUM-166) arma el aviso. Con insufficient no se llama al modelo
+ *    (RF19: la insuficiencia se informa antes de cualquier orientación).
+ * 3. Con community o partial: Laravel arma el CONTEXTO con el texto técnico de cada hit,
+ *    [E1], [E2]…, dentro de max_context_tokens, y el modelo redacta la respuesta citando
+ *    esos identificadores. Las fuentes son exactamente los hits que entraron al contexto,
+ *    con sus experience_id y revision_id (trazabilidad).
+ *
+ * El modelo nunca accede a la base: solo recibe el contexto que arma Laravel, y AiManager
+ * lo sanitiza (SCRUM-173). El RAG no depende del proveedor: AiManager elige Gemini u
+ * Ollama y aplica la contingencia. El aviso, el estado y las fuentes los pone Laravel, no
+ * el modelo. Si ningún proveedor responde, se devuelven igual las experiencias con el aviso
+ * community_without_ai. SCRUM-192 suma la recuperación vectorial sin cambiar este flujo.
+ *
+ * @phpstan-import-type EvaluatedResult from EvidenceEvaluator
+ * @phpstan-import-type Classification from EvidenceStatus
+ *
+ * @phpstan-type Source array{ref: string, experience_id: int, revision_id: int, title: string, material: string, work_type: ?string, technology: ?string, machine: ?string, parameters: list<string>, relevance: string, relevance_reason: string, url: null}
+ * @phpstan-type RagResponse array{question: string, status: string, backed_by_community: bool, notice: string, answer: ?string, orientation_label: null, disclaimer: null, unverified_warning: null, sources: list<Source>, provider: ?string, degraded: bool, timestamp: string}
+ */
+class RagService
+{
+    public const OUT_OF_SCOPE = 'out_of_scope';
+
+    /** Aproximación usada para el presupuesto del contexto. */
+    public const CHARS_PER_TOKEN = 4;
+
+    public function __construct(
+        private readonly TopicGuard $topicGuard,
+        private readonly EvidenceStatus $evidenceStatus,
+        private readonly EvidenceNotice $evidenceNotice,
+        private readonly RevisionTechnicalText $technicalText,
+        private readonly AiManager $ai,
+    ) {}
+
+    /**
+     * @return RagResponse
+     */
+    public function query(string $question): array
+    {
+        if (trim($question) === '') {
+            return $this->response($question, self::OUT_OF_SCOPE, (string) config('ai.messages.out_of_scope'));
+        }
+
+        $topic = $this->topicGuard->check($question);
+
+        if ($topic['topic'] !== TopicGuard::IN_SCOPE) {
+            return $this->response($question, self::OUT_OF_SCOPE, (string) $topic['notice']);
+        }
+
+        $assessment = $this->evidenceStatus->assess($question);
+        $classification = $assessment['classification'];
+        $notice = $this->evidenceNotice->notice($classification);
+
+        if ($classification['status'] === EvidenceStatus::INSUFFICIENT) {
+            // Las relacionadas no se muestran como respaldo.
+            return $this->response($question, EvidenceStatus::INSUFFICIENT, $notice);
+        }
+
+        [$context, $used] = $this->buildContext($assessment['evaluation']['hits']);
+        $sources = $this->sources($used);
+        $messages = [['role' => 'user', 'content' => "CONTEXTO:\n{$context}\n\nCONSULTA:\n{$question}"]];
+
+        try {
+            $reply = $this->ai->chat($this->systemPrompt($classification), $messages);
+        } catch (AiProviderException) {
+            // Sin modelo, las experiencias siguen siendo útiles: se muestran con su aviso.
+            return $this->response(
+                $question,
+                $classification['status'],
+                (string) config('ai.messages.community_without_ai'),
+                sources: $sources,
+                degraded: true,
+            );
+        }
+
+        return $this->response($question, $classification['status'], $notice, $reply['text'], $sources, $reply['provider']);
+    }
+
+    /**
+     * Bloques "[En]\n<texto técnico>" en el orden de los hits, hasta max_context_tokens.
+     * El primero siempre entra (recortado si hace falta); devuelve también los hits usados.
+     *
+     * @param  list<EvaluatedResult>  $hits
+     * @return array{0: string, 1: list<EvaluatedResult>}
+     */
+    public function buildContext(array $hits): array
+    {
+        $tokens = config('ai.rag.max_context_tokens', 3000);
+        $budget = max(1, (is_numeric($tokens) ? (int) $tokens : 3000) * self::CHARS_PER_TOKEN);
+        $blocks = [];
+        $used = [];
+        $length = 0;
+
+        foreach ($hits as $hit) {
+            $block = '[E'.(count($blocks) + 1)."]\n".$this->technicalText->technical($hit['revision']);
+            $separator = $blocks === [] ? 0 : 2;
+
+            if ($blocks !== [] && $length + $separator + mb_strlen($block) > $budget) {
+                break;
+            }
+
+            $block = mb_substr($block, 0, $budget);
+            $blocks[] = $block;
+            $used[] = $hit;
+            $length += $separator + mb_strlen($block);
+        }
+
+        return [implode("\n\n", $blocks), $used];
+    }
+
+    /**
+     * Instrucción base más la de cada motivo parcial, en orden de prioridad.
+     *
+     * @param  Classification  $classification
+     */
+    public function systemPrompt(array $classification): string
+    {
+        $prompt = (string) config('ai.rag.community_prompt');
+
+        foreach ($classification['partial_reasons'] as $reason) {
+            $instruction = config("ai.rag.partial_instructions.{$reason}");
+
+            if (is_string($instruction) && $instruction !== '') {
+                $prompt .= ' '.strtr($instruction, $this->evidenceNotice->replacements($classification, $reason === EvidenceStatus::REASON_WORK));
+            }
+        }
+
+        return $prompt;
+    }
+
+    /**
+     * @param  list<EvaluatedResult>  $hits
+     * @return list<Source>
+     */
+    private function sources(array $hits): array
+    {
+        $sources = [];
+
+        foreach ($hits as $index => $hit) {
+            $summary = $this->technicalText->summary($hit['revision']);
+
+            $sources[] = [
+                'ref' => 'E'.($index + 1),
+                'experience_id' => (int) $hit['experience']->id,
+                'revision_id' => (int) $hit['revision']->id,
+                'title' => $summary['title'],
+                'material' => $summary['material'],
+                'work_type' => $summary['work_type'],
+                'technology' => $summary['technology'],
+                'machine' => $summary['machine'],
+                'parameters' => $summary['parameters'],
+                'relevance' => $hit['relevance'],
+                'relevance_reason' => $hit['relevance_reason'],
+                // Hasta que exista la vista de detalle de experiencias (Sprint 3).
+                'url' => null,
+            ];
+        }
+
+        return $sources;
+    }
+
+    /**
+     * @param  list<Source>  $sources
+     * @return RagResponse
+     */
+    private function response(
+        string $question,
+        string $status,
+        string $notice,
+        ?string $answer = null,
+        array $sources = [],
+        ?string $provider = null,
+        bool $degraded = false,
+    ): array {
+        return [
+            'question' => $question,
+            'status' => $status,
+            'backed_by_community' => in_array($status, [EvidenceStatus::COMMUNITY, EvidenceStatus::PARTIAL], true),
+            'notice' => $notice,
+            'answer' => $answer,
+            // Se completan en SCRUM-169, SCRUM-170 y SCRUM-199.
+            'orientation_label' => null,
+            'disclaimer' => null,
+            'unverified_warning' => null,
+            'sources' => $sources,
+            'provider' => $provider,
+            'degraded' => $degraded,
+            'timestamp' => now()->toIso8601String(),
+        ];
+    }
+}
