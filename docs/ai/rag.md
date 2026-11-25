@@ -54,14 +54,14 @@ respuesta: aviso + answer del modelo + fuentes (E1…En = los bloques del contex
 ## Contrato de respuesta
 
 ```
-question, status (community|partial|insufficient|out_of_scope), backed_by_community, notice, answer,
+question, status (community|partial|insufficient|out_of_scope), origin, backed_by_community, notice, answer,
 orientation_label (null), disclaimer (null), unverified_warning (null),
 sources: [{ref, experience_id, revision_id, title, material, work_type, technology, machine,
-           parameters[], relevance, relevance_reason, url (null)}],
+           parameters[], relevance, relevance_reason, cited, url}],
 provider, degraded, timestamp (ISO-8601)
 ```
 
-`backed_by_community` es `true` solo en `community` y `partial`. Las fuentes no traen datos del autor. `url` queda en `null` hasta que exista la vista de detalle (Sprint 3).
+`backed_by_community` es `true` solo en `community` y `partial`. Las fuentes no traen datos del autor. `origin`, `cited` y `url` se explican en [Origen de la respuesta](#origen-de-la-respuesta).
 
 **Ejemplos** (datos demo, respuesta real de Gemini):
 
@@ -72,6 +72,43 @@ provider, degraded, timestamp (ISO-8601)
 | ¿Cómo grabo corcho? | `insufficient` | La base de conocimiento no tiene experiencias aprobadas sobre corcho… | `null` | — |
 | ¿Cuál es la capital de Francia? | `out_of_scope` | Solo puedo ayudarte con grabado y corte láser… | `null` | — |
 | (proveedor caído) pino con diodo | `community`, `degraded: true` | El asistente de IA no está disponible, pero estas experiencias aprobadas coinciden con tu consulta. | `null` | E1 pino |
+
+## Origen de la respuesta
+
+SCRUM-168 (RF20). Cada respuesta indica de forma verificable de dónde sale.
+
+| `origin` | Cuándo | `answer` | `sources` |
+|---|---|---|---|
+| `community_context` | `community` o `partial`, y el modelo respondió | texto del modelo, redactado con las experiencias como contexto | E1…En |
+| `sources_only` | `community` o `partial`, pero ningún proveedor respondió (`degraded: true`) | `null` | E1…En |
+| `none` | `insufficient` y `out_of_scope` | `null` | `[]` |
+
+Las constantes están en `RagService` (`ORIGIN_COMMUNITY_CONTEXT`, `ORIGIN_SOURCES_ONLY` y `ORIGIN_NONE`).
+- SCRUM-169 usa `origin` para el rótulo diferenciado.
+- SCRUM-198 sumará un origen de orientación general.
+
+Campos de cada fuente:
+- **`ref`:** el identificador `E1`, `E2`… del bloque del contexto. El orden de `sources` es el de los bloques, así que la cita `[En]` del `answer` corresponde a la fuente con esa `ref`.
+- **`cited`:** `true` si `answer` contiene exactamente `[En]` con su `ref`. Si no hay `answer`, todas quedan en `false`. Las citas a refs inexistentes (por ejemplo `[E9]` con 2 fuentes) se ignoran acá: las valida SCRUM-199.
+- **`relevance`** y **`relevance_reason`:** la pertinencia que asignó el evaluador (`exacta`, `parcial`…) y por qué (SCRUM-164).
+- **`url`:** ruta relativa al detalle de la experiencia, `route('experiences.show', …, false)`, por ejemplo `/experiences/12`. Se arma relativa para no depender de `APP_URL`.
+
+```json
+{
+  "status": "community",
+  "origin": "community_context",
+  "answer": "… Potencia: 60 %; Velocidad: 2000 mm/min … [E1].",
+  "degraded": false,
+  "sources": [
+    { "ref": "E1", "experience_id": 1, "revision_id": 1, "relevance": "exacta", "cited": true, "url": "/experiences/1" },
+    { "ref": "E2", "experience_id": 7, "revision_id": 9, "relevance": "parcial", "cited": false, "url": "/experiences/7" }
+  ]
+}
+```
+
+> **Para el frontend (Alejandro, SCRUM-171 y SCRUM-197):**
+> - `url` no es una página: es un endpoint **JSON** (`GET /experiences/{id}`, de `CommunityExperienceController::show`) que **requiere sesión iniciada**. Sin sesión, una petición con `Accept: application/json` recibe 401; una navegación común redirige al login. Devuelve `experience` y `revision` (la revisión vigente aprobada).
+> - Una fuente con `cited: false` **se consultó** (estaba en el contexto del modelo), pero el modelo no la citó en `answer`. Conviene mostrarla aparte de las citadas, por ejemplo como "también consultadas".
 
 ## Qué no hace todavía
 
