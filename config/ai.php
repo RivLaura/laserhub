@@ -93,7 +93,11 @@ return [
     | elige el aviso según la clasificación de la evidencia y completa los
     | marcadores. Ninguno presenta la respuesta como certificada. ai_unavailable
     | es solo para fallas de infraestructura, nunca para la falta de evidencia.
-    | 'disclaimer' se agrega en SCRUM-170.
+    |
+    | 'disclaimer' (SCRUM-170, RNF09) es la advertencia permanente: va en
+    | TODAS las respuestas, incluidas las de fuera de tema y sin respaldo, y
+    | no depende del estado. Es un texto fijo de Laravel: no se envía al
+    | modelo ni se le pide que lo escriba.
     |
     */
 
@@ -114,6 +118,9 @@ return [
         'community_without_ai' => 'El asistente de IA no está disponible, pero estas experiencias aprobadas coinciden con tu consulta.',
         'out_of_scope_related' => 'Este tema se relaciona con el grabado láser, pero no es la especialidad de Comunidad Láser. Para esto conviene consultar una fuente especializada.',
 
+        // Advertencia permanente (SCRUM-170, RNF09): en todas las respuestas.
+        'disclaimer' => 'Respuesta orientativa: los resultados pueden variar según la máquina, el material y las condiciones de trabajo. No es una configuración certificada ni garantiza un resultado. Probá siempre primero en material de descarte.',
+
         /*
         |----------------------------------------------------------------------
         | Rótulos de la respuesta (SCRUM-169, RNF09)
@@ -131,7 +138,7 @@ return [
             'community_answer' => 'Redactado por IA a partir de las experiencias aprobadas citadas. Verificá los valores en cada experiencia.',
             'partial_answer' => 'Redactado por IA con respaldo parcial: las experiencias citadas no coinciden del todo con tu consulta. Tomá sus valores solo como referencia.',
             'backing_sources' => 'Experiencias de la comunidad usadas como respaldo',
-            'matching_sources' => 'Experiencias aprobadas que coinciden con tu consulta',
+            'matching_sources' => 'Experiencias aprobadas encontradas',
         ],
     ],
 

@@ -24,8 +24,8 @@ use App\Services\Ai\Retrieval\StructuredRetriever;
  *    en tema.
  *
  * SCRUM-160 llama a check() ANTES de EvidenceStatus::assess(). Si la consulta no es
- * in_scope, devuelve el aviso sin recuperar experiencias ni llamar al modelo. Para las
- * consultas fuera de tema no corresponde el disclaimer de resultados (lo define SCRUM-170).
+ * in_scope, devuelve el aviso sin recuperar experiencias ni llamar al modelo. Como toda
+ * respuesta, lleva igual la advertencia permanente que agrega RagService (SCRUM-170).
  */
 class TopicGuard
 {
