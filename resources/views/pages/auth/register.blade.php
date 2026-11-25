@@ -13,7 +13,7 @@
         <!-- Session Status -->
         <x-auth-session-status class="text-center" :status="session('status')" />
 
-        <form method="POST" action="{{ route('register.store') }}" class="flex flex-col gap-6">
+        <form method="POST" action="{{ route('register.store') }}" class="auth-fields flex flex-col gap-6">
             @csrf
             <!-- Nombre -->
             <flux:input
@@ -86,9 +86,17 @@
         <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-slate-600">
             <span>{{ __('¿Ya tenés una cuenta?') }}</span>
             <a href="{{ route('login') }}" wire:navigate
-                class="font-medium text-[#3156A3] transition hover:text-[#8050C7]">
+                class="inline-flex min-h-11 items-center font-medium text-[#3156A3] transition hover:text-[#8050C7]">
                 {{ __('Iniciá sesión') }}
             </a>
         </div>
     </div>
+
+    {{-- SCRUM-69: el toggle de Flux mide 32px; se eleva a 44px sin tocar el vendor. --}}
+    <style>
+        .auth-fields button[aria-label="Toggle password visibility"] {
+            min-width: 44px;
+            min-height: 44px;
+        }
+    </style>
 </x-layouts::auth.comunidad>

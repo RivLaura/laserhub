@@ -11,13 +11,13 @@
         <!-- Encabezado de escritorio -->
         <header class="[grid-area:header] hidden border-b border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:block dark:border-zinc-700 dark:bg-zinc-900">
             <div class="mx-auto flex h-[72px] w-full max-w-7xl items-center gap-8 px-6 lg:px-8">
-                <x-app-logo href="{{ route('dashboard') }}" wire:navigate />
+                <x-app-logo href="{{ route('dashboard') }}" wire:navigate class="min-h-11" />
 
                 <nav aria-label="{{ __('Navegación principal') }}" class="flex flex-1 items-center justify-center gap-4 xl:gap-8">
                     <a
                         href="{{ route('dashboard') }}"
                         @if (request()->routeIs('dashboard')) aria-current="page" @endif
-                        class="flex h-[72px] items-center border-b-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] {{ request()->routeIs('dashboard') ? 'border-[#8050C7] text-[#8050C7] dark:border-[#c4b5fd] dark:text-[#c4b5fd]' : 'border-transparent text-[#334155] hover:text-[#8050C7] dark:text-zinc-300 dark:hover:text-[#c4b5fd]' }}"
+                        class="flex h-[72px] items-center border-b-2 px-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] {{ request()->routeIs('dashboard') ? 'border-[#8050C7] text-[#8050C7] dark:border-[#c4b5fd] dark:text-[#c4b5fd]' : 'border-transparent text-[#334155] hover:text-[#8050C7] dark:text-zinc-300 dark:hover:text-[#c4b5fd]' }}"
                     >
                         {{ __('Inicio') }}
                     </a>
@@ -72,7 +72,7 @@
                     <button
                         type="button"
                         aria-label="{{ __('Abrir menú') }}"
-                        class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-[#172554] hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-zinc-100 dark:hover:bg-zinc-800"
+                        class="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-[#172554] hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-zinc-100 dark:hover:bg-zinc-800"
                     >
                         <flux:icon.bars-3 class="size-6" aria-hidden="true" />
                     </button>
@@ -109,7 +109,7 @@
                 </flux:dropdown>
 
                 <div class="min-w-0 [&_span]:hidden sm:[&_span]:block">
-                    <x-app-logo href="{{ route('dashboard') }}" wire:navigate aria-label="{{ __('Comunidad Láser') }}" />
+                    <x-app-logo href="{{ route('dashboard') }}" wire:navigate aria-label="{{ __('Comunidad Láser') }}" class="min-h-11 min-w-11" />
                 </div>
 
                 <div class="ms-auto shrink-0">

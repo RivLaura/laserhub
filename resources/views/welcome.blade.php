@@ -17,7 +17,7 @@
         <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
 
             <!-- LOGO -->
-            <a href="#inicio" class="flex items-center gap-3">
+            <a href="#inicio" class="flex min-h-11 items-center gap-3">
                 <img
                     src="{{ asset('images/comunidad-laser-simbolo.png') }}"
                     alt="Logo Comunidad Láser"
@@ -35,22 +35,22 @@
                 class="flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-6 text-sm font-medium text-[#334155]">
 
                 <a href="#inicio"
-                    class="rounded-sm py-3 -my-3 transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                    class="rounded-sm px-2 py-3 transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                     Inicio
                 </a>
 
                 <a href="#informacion"
-                    class="rounded-sm py-3 -my-3 transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                    class="rounded-sm px-2 py-3 transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                     Información
                 </a>
 
                 <a href="#experiencias"
-                    class="rounded-sm py-3 -my-3 transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                    class="rounded-sm px-2 py-3 transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                     Experiencias
                 </a>
 
                 <a href="#materiales"
-                    class="rounded-sm py-3 -my-3 transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                    class="rounded-sm px-2 py-3 transition hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                     Materiales
                 </a>
 
@@ -61,17 +61,17 @@
 
                 @guest
                     <a href="{{ route('login') }}"
-                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-[#172554] transition hover:border-[#3156A3] hover:text-[#3156A3]">
+                        class="rounded-lg border border-slate-300 px-4 py-3 text-sm font-medium text-[#172554] transition hover:border-[#3156A3] hover:text-[#3156A3]">
                         Iniciar sesión
                     </a>
 
                     <a href="{{ route('register') }}"
-                        class="rounded-lg bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                        class="rounded-lg bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                         Registrarse
                     </a>
                 @else
                     <a href="{{ route('dashboard') }}"
-                        class="rounded-lg bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                        class="rounded-lg bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                         Ir al Dashboard
                     </a>
                 @endguest
@@ -383,7 +383,7 @@
 
         <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 md:flex-row">
 
-            <a href="#inicio" class="flex items-center gap-3">
+            <a href="#inicio" class="flex min-h-11 items-center gap-3">
 
                 <img
                     src="{{ asset('images/comunidad-laser-simbolo.png') }}"
@@ -416,7 +416,7 @@
                     </a>
                 @else
                     <a href="{{ route('dashboard') }}"
-                        class="rounded-sm font-semibold text-[#3156A3] transition hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                        class="rounded-sm py-3 -my-3 font-semibold text-[#3156A3] transition hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
                         Ir al Dashboard
                     </a>
                 @endguest
