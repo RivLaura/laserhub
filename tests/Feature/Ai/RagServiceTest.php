@@ -114,21 +114,22 @@ test('pino con diodo: community con el contexto controlado y la fuente exacta', 
             'material' => 'Madera (Pino, 3 mm)',
             'technology' => 'Diodo',
             'relevance' => 'exacta',
-            'url' => null,
+            'cited' => true,
+            'url' => '/experiences/'.$pine->id,
         ]);
 });
 
 test('el contrato de respuesta tiene todas las claves', function () {
     $response = rag('grabar madera de pino con diodo');
 
-    expect(array_keys($response))->toBe(['question', 'status', 'backed_by_community', 'notice', 'answer', 'orientation_label',
+    expect(array_keys($response))->toBe(['question', 'status', 'origin', 'backed_by_community', 'notice', 'answer', 'orientation_label',
         'disclaimer', 'unverified_warning', 'sources', 'provider', 'degraded', 'timestamp'])
         ->and($response['orientation_label'])->toBeNull()
         ->and($response['disclaimer'])->toBeNull()
         ->and($response['unverified_warning'])->toBeNull()
         ->and(strtotime($response['timestamp']))->not->toBeFalse()
         ->and(array_keys($response['sources'][0]))->toBe(['ref', 'experience_id', 'revision_id', 'title', 'material', 'work_type',
-            'technology', 'machine', 'parameters', 'relevance', 'relevance_reason', 'url']);
+            'technology', 'machine', 'parameters', 'relevance', 'relevance_reason', 'cited', 'url']);
 });
 
 test('madera genérica: partial con la instrucción de material genérico completa', function () {

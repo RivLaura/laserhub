@@ -29,12 +29,30 @@ use App\Services\Ai\Knowledge\RevisionTechnicalText;
  * @phpstan-import-type EvaluatedResult from EvidenceEvaluator
  * @phpstan-import-type Classification from EvidenceStatus
  *
- * @phpstan-type Source array{ref: string, experience_id: int, revision_id: int, title: string, material: string, work_type: ?string, technology: ?string, machine: ?string, parameters: list<string>, relevance: string, relevance_reason: string, url: null}
- * @phpstan-type RagResponse array{question: string, status: string, backed_by_community: bool, notice: string, answer: ?string, orientation_label: null, disclaimer: null, unverified_warning: null, sources: list<Source>, provider: ?string, degraded: bool, timestamp: string}
+ * Origen de la respuesta (SCRUM-168, RF20): cada respuesta indica de dónde sale (origin) y
+ * cada fuente, qué experiencia respalda su cita [En] (ref), si el modelo la citó (cited) y
+ * dónde consultarla (url, el detalle JSON de experiences.show).
+ *
+ * @phpstan-type Source array{ref: string, experience_id: int, revision_id: int, title: string, material: string, work_type: ?string, technology: ?string, machine: ?string, parameters: list<string>, relevance: string, relevance_reason: string, cited: bool, url: string}
+ * @phpstan-type RagResponse array{question: string, status: string, origin: string, backed_by_community: bool, notice: string, answer: ?string, orientation_label: null, disclaimer: null, unverified_warning: null, sources: list<Source>, provider: ?string, degraded: bool, timestamp: string}
  */
 class RagService
 {
     public const OUT_OF_SCOPE = 'out_of_scope';
+
+    /*
+     * Origen de la respuesta. SCRUM-169 lo usa para el rótulo diferenciado y SCRUM-198
+     * sumará un origen de orientación general.
+     */
+
+    /** El modelo redactó answer con experiencias de la comunidad como contexto. */
+    public const ORIGIN_COMMUNITY_CONTEXT = 'community_context';
+
+    /** Solo se muestran las experiencias: el modelo no estuvo disponible. */
+    public const ORIGIN_SOURCES_ONLY = 'sources_only';
+
+    /** Sin respaldo y sin respuesta (insufficient y out_of_scope). */
+    public const ORIGIN_NONE = 'none';
 
     /** Aproximación usada para el presupuesto del contexto. */
     public const CHARS_PER_TOKEN = 4;
@@ -88,7 +106,14 @@ class RagService
             );
         }
 
-        return $this->response($question, $classification['status'], $notice, $reply['text'], $sources, $reply['provider']);
+        return $this->response(
+            $question,
+            $classification['status'],
+            $notice,
+            $reply['text'],
+            $this->markCited($sources, $reply['text']),
+            $reply['provider'],
+        );
     }
 
     /**
@@ -166,9 +191,30 @@ class RagService
                 'parameters' => $summary['parameters'],
                 'relevance' => $hit['relevance'],
                 'relevance_reason' => $hit['relevance_reason'],
-                // Hasta que exista la vista de detalle de experiencias (Sprint 3).
-                'url' => null,
+                'cited' => false,
+                // Relativa, para no depender de APP_URL.
+                'url' => route('experiences.show', ['experience' => (int) $hit['experience']->id], false),
             ];
+        }
+
+        return $sources;
+    }
+
+    /**
+     * Marca cited en las fuentes cuya ref aparece como "[En]" en la respuesta. Las citas a
+     * refs inexistentes (por ejemplo [E9] con 2 fuentes) se ignoran: las valida SCRUM-199.
+     * No cambia el orden, que sigue coincidiendo con [E1], [E2]…
+     *
+     * @param  list<Source>  $sources
+     * @return list<Source>
+     */
+    private function markCited(array $sources, string $answer): array
+    {
+        preg_match_all('/\[E(\d+)\]/', $answer, $matches);
+        $cited = array_flip(array_map(fn (string $number): string => 'E'.$number, $matches[1]));
+
+        foreach ($sources as $index => $source) {
+            $sources[$index]['cited'] = isset($cited[$source['ref']]);
         }
 
         return $sources;
@@ -190,6 +236,11 @@ class RagService
         return [
             'question' => $question,
             'status' => $status,
+            'origin' => match (true) {
+                $answer !== null && $sources !== [] => self::ORIGIN_COMMUNITY_CONTEXT,
+                $sources !== [] => self::ORIGIN_SOURCES_ONLY,
+                default => self::ORIGIN_NONE,
+            },
             'backed_by_community' => in_array($status, [EvidenceStatus::COMMUNITY, EvidenceStatus::PARTIAL], true),
             'notice' => $notice,
             'answer' => $answer,
