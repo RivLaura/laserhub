@@ -1,6 +1,8 @@
 <x-layouts::app :title="__('Dashboard')">
     @php
         $verified = auth()->user()->hasVerifiedEmail();
+        // SCRUM-78: el acceso a "Publicar experiencia" lo decide la política del backend.
+        $canCreateExperience = auth()->user()->can('create', \App\Models\Experience::class);
     @endphp
 
     <div class="mx-auto w-full max-w-7xl lg:px-3">
@@ -102,7 +104,7 @@
             </article>
 
             <!-- Publicar experiencia -->
-            <article class="flex min-w-0 items-start gap-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-700 dark:bg-zinc-800">
+            <article class="relative flex min-w-0 items-start gap-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-700 dark:bg-zinc-800 {{ $canCreateExperience ? 'transition hover:border-[#8050C7] hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#8050C7]' : '' }}">
                 <div class="flex size-14 shrink-0 items-center justify-center rounded-xl bg-[linear-gradient(135deg,#8050C7_0%,#3156A3_100%)] text-white lg:size-16">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="size-8 lg:size-9" aria-hidden="true">
                         <path d="M12 5v14M5 12h14" />
@@ -111,15 +113,21 @@
 
                 <div class="min-w-0 flex-1">
                     <h2 class="text-lg font-bold leading-snug text-[#172554] dark:text-zinc-100">
-                        Publicar experiencia
+                        @if ($canCreateExperience)
+                            <a href="{{ route('my-experiences.create') }}" wire:navigate class="after:absolute after:inset-0 focus-visible:outline-none">
+                                Publicar experiencia
+                            </a>
+                        @else
+                            Publicar experiencia
+                        @endif
                     </h2>
 
                     <p class="mt-1 min-h-12 text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
                         Documentá un nuevo trabajo de grabado láser.
                     </p>
 
-                    <span class="mt-2 inline-block text-[11px] font-semibold uppercase tracking-wide {{ $verified ? 'text-[#64748b] dark:text-zinc-400' : 'text-amber-700 dark:text-amber-300' }}">
-                        {{ $verified ? 'Próximamente' : 'Requiere verificación' }}
+                    <span class="mt-2 inline-block text-[11px] font-semibold uppercase tracking-wide {{ $canCreateExperience ? 'text-[#8050C7] dark:text-[#c4b5fd]' : ($verified ? 'text-[#64748b] dark:text-zinc-400' : 'text-amber-700 dark:text-amber-300') }}">
+                        {{ $canCreateExperience ? 'Disponible' : ($verified ? 'Próximamente' : 'Requiere verificación') }}
                     </span>
                 </div>
 
