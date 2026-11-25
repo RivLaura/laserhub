@@ -34,7 +34,7 @@ use App\Services\Ai\Knowledge\RevisionTechnicalText;
  * dónde consultarla (url, el detalle JSON de experiences.show).
  *
  * @phpstan-type Source array{ref: string, experience_id: int, revision_id: int, title: string, material: string, work_type: ?string, technology: ?string, machine: ?string, parameters: list<string>, relevance: string, relevance_reason: string, cited: bool, url: string}
- * @phpstan-type RagResponse array{question: string, status: string, origin: string, backed_by_community: bool, notice: string, answer: ?string, orientation_label: null, disclaimer: null, unverified_warning: null, sources: list<Source>, provider: ?string, degraded: bool, timestamp: string}
+ * @phpstan-type RagResponse array{question: string, status: string, origin: string, backed_by_community: bool, notice: string, answer: ?string, orientation_label: ?string, disclaimer: null, unverified_warning: null, sources: list<Source>, sources_label: ?string, provider: ?string, degraded: bool, timestamp: string}
  */
 class RagService
 {
@@ -63,6 +63,7 @@ class RagService
         private readonly EvidenceNotice $evidenceNotice,
         private readonly RevisionTechnicalText $technicalText,
         private readonly AiManager $ai,
+        private readonly ResponseLabels $labels,
     ) {}
 
     /**
@@ -233,22 +234,28 @@ class RagService
         ?string $provider = null,
         bool $degraded = false,
     ): array {
+        $origin = match (true) {
+            $answer !== null && $sources !== [] => self::ORIGIN_COMMUNITY_CONTEXT,
+            $sources !== [] => self::ORIGIN_SOURCES_ONLY,
+            default => self::ORIGIN_NONE,
+        };
+        // Rótulos de Laravel (SCRUM-169). Orden de presentación: notice → orientation_label
+        // → answer → sources_label → sources.
+        $labels = $this->labels->for($origin, $status);
+
         return [
             'question' => $question,
             'status' => $status,
-            'origin' => match (true) {
-                $answer !== null && $sources !== [] => self::ORIGIN_COMMUNITY_CONTEXT,
-                $sources !== [] => self::ORIGIN_SOURCES_ONLY,
-                default => self::ORIGIN_NONE,
-            },
+            'origin' => $origin,
             'backed_by_community' => in_array($status, [EvidenceStatus::COMMUNITY, EvidenceStatus::PARTIAL], true),
             'notice' => $notice,
             'answer' => $answer,
-            // Se completan en SCRUM-169, SCRUM-170 y SCRUM-199.
-            'orientation_label' => null,
+            'orientation_label' => $labels['orientation_label'],
+            // Se completan en SCRUM-170 y SCRUM-199.
             'disclaimer' => null,
             'unverified_warning' => null,
             'sources' => $sources,
+            'sources_label' => $labels['sources_label'],
             'provider' => $provider,
             'degraded' => $degraded,
             'timestamp' => now()->toIso8601String(),

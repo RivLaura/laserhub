@@ -93,7 +93,7 @@ return [
     | elige el aviso según la clasificación de la evidencia y completa los
     | marcadores. Ninguno presenta la respuesta como certificada. ai_unavailable
     | es solo para fallas de infraestructura, nunca para la falta de evidencia.
-    | 'disclaimer' y 'orientation_label' se agregan en SCRUM-170 y SCRUM-169.
+    | 'disclaimer' se agrega en SCRUM-170.
     |
     */
 
@@ -113,6 +113,26 @@ return [
         // El modelo no respondió, pero hay evidencia: se muestran las experiencias (SCRUM-160).
         'community_without_ai' => 'El asistente de IA no está disponible, pero estas experiencias aprobadas coinciden con tu consulta.',
         'out_of_scope_related' => 'Este tema se relaciona con el grabado láser, pero no es la especialidad de Comunidad Láser. Para esto conviene consultar una fuente especializada.',
+
+        /*
+        |----------------------------------------------------------------------
+        | Rótulos de la respuesta (SCRUM-169, RNF09)
+        |----------------------------------------------------------------------
+        |
+        | ResponseLabels elige el rótulo según el origen de la respuesta: el
+        | de answer dice quién redactó el texto y con qué respaldo, y el de
+        | sources dice qué son las experiencias listadas. Los pone Laravel,
+        | nunca el modelo, y no prometen resultados. Sin answer no hay rótulo
+        | de answer; sin fuentes, tampoco de fuentes.
+        |
+        */
+
+        'labels' => [
+            'community_answer' => 'Redactado por IA a partir de las experiencias aprobadas citadas. Verificá los valores en cada experiencia.',
+            'partial_answer' => 'Redactado por IA con respaldo parcial: las experiencias citadas no coinciden del todo con tu consulta. Tomá sus valores solo como referencia.',
+            'backing_sources' => 'Experiencias de la comunidad usadas como respaldo',
+            'matching_sources' => 'Experiencias aprobadas que coinciden con tu consulta',
+        ],
     ],
 
     /*
