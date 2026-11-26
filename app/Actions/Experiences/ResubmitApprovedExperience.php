@@ -46,7 +46,7 @@ class ResubmitApprovedExperience
 
             if ($experience->status !== Experience::STATUS_APPROVED) {
                 throw ValidationException::withMessages([
-                    'experience' => 'Solo una experiencia aprobada puede reenviarse mediante este flujo.',
+                    'experience' => __('experiences.version_requires_approved_experience'),
                 ]);
             }
 
@@ -59,7 +59,7 @@ class ResubmitApprovedExperience
                 || $latestRevision->id !== $revision->id
             ) {
                 throw ValidationException::withMessages([
-                    'revision' => 'Solo la revisión vigente aprobada puede utilizarse para generar una nueva versión.',
+                    'revision' => __('experiences.version_requires_current_revision'),
                 ]);
             }
 

@@ -65,7 +65,7 @@ class TechnicalParametersValidator
                     || (is_float($value) && ! is_finite($value))
                 ) {
                     throw ValidationException::withMessages([
-                        "parameters.{$index}.value" => 'El valor debe ser numérico.',
+                        "parameters.{$index}.value" => __('experiences.parameter_numeric'),
                     ]);
                 }
 
@@ -75,7 +75,7 @@ class TechnicalParametersValidator
                     true, false, 0, 1, '0', '1',
                 ], true)) {
                     throw ValidationException::withMessages([
-                        "parameters.{$index}.value" => 'El valor debe ser booleano.',
+                        "parameters.{$index}.value" => __('experiences.parameter_boolean'),
                     ]);
                 }
 
@@ -90,7 +90,7 @@ class TechnicalParametersValidator
                     || trim($value) === ''
                 ) {
                     throw ValidationException::withMessages([
-                        "parameters.{$index}.value" => 'El valor debe ser un texto no vacío.',
+                        "parameters.{$index}.value" => __('experiences.parameter_text'),
                     ]);
                 }
 
@@ -99,7 +99,7 @@ class TechnicalParametersValidator
 
             if (mb_strlen($normalized) > 255) {
                 throw ValidationException::withMessages([
-                    "parameters.{$index}.value" => 'El valor no puede superar los 255 caracteres.',
+                    "parameters.{$index}.value" => __('experiences.parameter_max_length'),
                 ]);
             }
 

@@ -347,6 +347,8 @@ it('muestra juntos los seis errores obligatorios al guardar el formulario vacío
         ->test('pages::experiences.create')
         ->call('save')
         ->assertHasErrors(['title', 'description', 'result', 'material_id', 'work_type_id', 'laser_technology_id'])
+        ->assertSee('El campo título es obligatorio.')
+        ->assertSee('Debe seleccionar un material.')
         ->assertDispatched('experience-form-invalid')
         ->assertSee('No pudimos guardar el borrador. Revisá los campos marcados.');
 

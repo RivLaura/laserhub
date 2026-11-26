@@ -44,7 +44,7 @@ class RejectExperienceRevision
 
             if ($experience->status !== Experience::STATUS_PENDING) {
                 throw ValidationException::withMessages([
-                    'experience' => 'Solo una experiencia pendiente puede ser rechazada.',
+                    'experience' => __('moderation.rejection_pending_experience'),
                 ]);
             }
 
@@ -55,7 +55,7 @@ class RejectExperienceRevision
 
             if ((int) $latestRevisionId !== $revision->id) {
                 throw ValidationException::withMessages([
-                    'revision' => 'Solo la revisión vigente puede ser rechazada.',
+                    'revision' => __('moderation.rejection_current_revision'),
                 ]);
             }
 
@@ -65,19 +65,19 @@ class RejectExperienceRevision
 
             if ($currentRevision->submitted_at === null) {
                 throw ValidationException::withMessages([
-                    'revision' => 'La revisión debe enviarse a moderación antes de ser rechazada.',
+                    'revision' => __('moderation.rejection_submitted_revision'),
                 ]);
             }
 
             if ($currentRevision->moderations()->exists()) {
                 throw ValidationException::withMessages([
-                    'revision' => 'Esta revisión ya tiene una decisión de moderación.',
+                    'revision' => __('moderation.already_decided'),
                 ]);
             }
 
             if (trim($reason) === '') {
                 throw ValidationException::withMessages([
-                    'reason' => 'Debe indicar el motivo del rechazo.',
+                    'reason' => __('moderation.rejection_reason_required'),
                 ]);
             }
 

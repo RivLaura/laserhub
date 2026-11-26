@@ -18,7 +18,10 @@ beforeEach(function () {
 test('registration screen can be rendered', function () {
     $response = $this->get(route('register'));
 
-    $response->assertOk();
+    $response->assertOk()
+        ->assertSee('lang="es"', escape: false)
+        ->assertSee('aria-label="Mostrar u ocultar la contraseña"', escape: false)
+        ->assertSee('x-data="fluxInputViewable"', escape: false);
 });
 
 test('new users can register', function () {
@@ -61,7 +64,7 @@ test('users cannot register with a duplicated email', function () {
         'password_confirmation' => 'password',
     ]);
 
-    $response->assertSessionHasErrors('email');
+    $response->assertSessionHasErrors(['email' => 'El valor del campo correo electrónico ya está en uso.']);
 
     $this->assertGuest();
 });
@@ -70,10 +73,10 @@ test('users cannot register with required fields missing', function () {
     $response = $this->post(route('register.store'), []);
 
     $response->assertSessionHasErrors([
-        'name',
-        'last_name',
-        'email',
-        'password',
+        'name' => 'El campo nombre es obligatorio.',
+        'last_name' => 'El campo apellido es obligatorio.',
+        'email' => 'El campo correo electrónico es obligatorio.',
+        'password' => 'El campo contraseña es obligatorio.',
     ]);
 
     $this->assertGuest();
@@ -89,8 +92,8 @@ test('users cannot register with invalid data', function () {
     ]);
 
     $response->assertSessionHasErrors([
-        'email',
-        'password',
+        'email' => 'El campo correo electrónico debe ser una dirección de correo electrónico válida.',
+        'password' => 'La confirmación del campo contraseña no coincide.',
     ]);
 
     $this->assertGuest();

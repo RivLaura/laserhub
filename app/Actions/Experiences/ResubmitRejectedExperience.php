@@ -24,7 +24,7 @@ class ResubmitRejectedExperience
 
         if ($experience->status !== Experience::STATUS_REJECTED) {
             throw ValidationException::withMessages([
-                'experience' => 'Solo una experiencia rechazada puede reenviarse mediante este flujo.',
+                'experience' => __('experiences.resubmission_requires_rejected_experience'),
             ]);
         }
 

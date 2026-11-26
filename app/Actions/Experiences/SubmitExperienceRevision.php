@@ -36,13 +36,13 @@ class SubmitExperienceRevision
                 Experience::STATUS_REJECTED,
             ], true)) {
                 throw ValidationException::withMessages([
-                    'experience' => 'La experiencia no puede enviarse en su estado actual.',
+                    'experience' => __('experiences.submission_invalid_status'),
                 ]);
             }
 
             if ($currentRevision->submitted_at !== null) {
                 throw ValidationException::withMessages([
-                    'revision' => 'Esta revisión ya fue enviada a moderación.',
+                    'revision' => __('experiences.submission_already_submitted'),
                 ]);
             }
 
@@ -52,13 +52,13 @@ class SubmitExperienceRevision
 
             if ($latestRevisionId !== $currentRevision->id) {
                 throw ValidationException::withMessages([
-                    'revision' => 'Solo puede enviarse la revisión vigente.',
+                    'revision' => __('experiences.submission_current_revision'),
                 ]);
             }
 
             if ($currentRevision->moderations()->exists()) {
                 throw ValidationException::withMessages([
-                    'revision' => 'Una revisión moderada no puede volver a enviarse.',
+                    'revision' => __('experiences.submission_already_moderated'),
                 ]);
             }
 
@@ -67,20 +67,20 @@ class SubmitExperienceRevision
             foreach (['title', 'description', 'result'] as $field) {
                 if (trim((string) $currentRevision->getAttribute($field)) === '') {
                     throw ValidationException::withMessages([
-                        $field => 'Debe completar los datos obligatorios de la experiencia.',
+                        $field => __('experiences.required_content'),
                     ]);
                 }
             }
 
             if (! $currentRevision->material_id || ! $currentRevision->work_type_id) {
                 throw ValidationException::withMessages([
-                    'revision' => 'Debe indicar el material y el tipo de trabajo.',
+                    'revision' => __('experiences.submission_required_catalogs'),
                 ]);
             }
 
             if (! $this->photoValidator->hasValidPhoto($currentRevision)) {
                 throw ValidationException::withMessages([
-                    'photos' => 'Debe incorporar al menos una fotografía válida.',
+                    'photos' => __('experiences.submission_required_photo'),
                 ]);
             }
 

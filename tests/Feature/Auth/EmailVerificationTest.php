@@ -106,7 +106,15 @@ test('verification email can be resent', function () {
 
     $response = $this->actingAs($user)->post(route('verification.send'));
 
-    Notification::assertSentTo($user, VerifyEmail::class);
+    Notification::assertSentTo($user, VerifyEmail::class, function (VerifyEmail $notification) use ($user) {
+        $message = $notification->toMail($user);
+
+        expect($message->subject)->toBe('Verificá tu correo electrónico')
+            ->and($message->actionText)->toBe('Verificar correo electrónico')
+            ->and((string) $message->render())->toContain('Hacé clic en el botón para verificar tu correo electrónico.', 'Saludos,', '¡Hola!');
+
+        return true;
+    });
 
     $response->assertSessionHas('status', 'verification-link-sent');
 });
@@ -235,7 +243,7 @@ test('unverified users can resend the verification email from Livewire', functio
 
     Livewire::actingAs($user)->test('pages::settings.profile')
         ->call('resendVerificationNotification')
-        ->assertSee('A new verification link has been sent to your email address.');
+        ->assertSee('Te enviamos un nuevo enlace de verificación a tu correo electrónico.');
 
     Notification::assertSentToTimes($user, VerifyEmail::class, 1);
 });
@@ -260,7 +268,7 @@ test('SMTP failures in Livewire resend show a safe retry notice and preserve unv
     Livewire::actingAs($user)->test('pages::settings.profile')
         ->call('resendVerificationNotification')
         ->assertDispatched('toast-show', slots: ['text' => 'No pudimos enviar el correo de verificación. Volvé a solicitarlo en unos minutos.'])
-        ->assertDontSee('A new verification link has been sent to your email address.');
+        ->assertDontSee('Te enviamos un nuevo enlace de verificación a tu correo electrónico.');
 
     expect($user->refresh()->hasVerifiedEmail())->toBeFalse();
 });

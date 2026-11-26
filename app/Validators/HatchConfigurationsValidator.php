@@ -76,7 +76,7 @@ class HatchConfigurationsValidator
             foreach ($normalized as $parameterIndex => $parameter) {
                 if (array_key_exists('observation', $parameter)) {
                     throw ValidationException::withMessages([
-                        "configurations.{$index}.parameters.{$parameterIndex}.observation" => 'Los parámetros Hatch no admiten observaciones individuales.',
+                        "configurations.{$index}.parameters.{$parameterIndex}.observation" => __('experiences.hatch_parameter_observation'),
                     ]);
                 }
             }

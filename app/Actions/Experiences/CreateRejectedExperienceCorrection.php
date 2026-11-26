@@ -36,7 +36,7 @@ class CreateRejectedExperienceCorrection
 
             if ($experience->status !== Experience::STATUS_REJECTED) {
                 throw ValidationException::withMessages([
-                    'experience' => 'Solo una experiencia rechazada puede corregirse mediante este flujo.',
+                    'experience' => __('experiences.correction_requires_rejected_experience'),
                 ]);
             }
 
@@ -49,7 +49,7 @@ class CreateRejectedExperienceCorrection
                 || $latestRevision->id !== $revision->id
             ) {
                 throw ValidationException::withMessages([
-                    'revision' => 'Solo la revisión vigente rechazada puede utilizarse para generar una corrección.',
+                    'revision' => __('experiences.correction_requires_current_revision'),
                 ]);
             }
 
@@ -59,7 +59,7 @@ class CreateRejectedExperienceCorrection
                     ->exists()
             ) {
                 throw ValidationException::withMessages([
-                    'revision' => 'Solo puede generarse una corrección desde una revisión que haya sido rechazada por moderación.',
+                    'revision' => __('experiences.correction_requires_rejection'),
                 ]);
             }
 

@@ -44,7 +44,7 @@ class ApproveExperienceRevision
 
             if ($experience->status !== Experience::STATUS_PENDING) {
                 throw ValidationException::withMessages([
-                    'experience' => 'Solo una experiencia pendiente puede ser aprobada.',
+                    'experience' => __('moderation.approval_pending_experience'),
                 ]);
             }
 
@@ -55,7 +55,7 @@ class ApproveExperienceRevision
 
             if ((int) $latestRevisionId !== $revision->id) {
                 throw ValidationException::withMessages([
-                    'revision' => 'Solo la revisión vigente puede ser aprobada.',
+                    'revision' => __('moderation.approval_current_revision'),
                 ]);
             }
 
@@ -65,13 +65,13 @@ class ApproveExperienceRevision
 
             if ($currentRevision->submitted_at === null) {
                 throw ValidationException::withMessages([
-                    'revision' => 'La revisión debe enviarse a moderación antes de ser aprobada.',
+                    'revision' => __('moderation.approval_submitted_revision'),
                 ]);
             }
 
             if ($currentRevision->moderations()->exists()) {
                 throw ValidationException::withMessages([
-                    'revision' => 'Esta revisión ya tiene una decisión de moderación.',
+                    'revision' => __('moderation.already_decided'),
                 ]);
             }
 
@@ -80,14 +80,14 @@ class ApproveExperienceRevision
             foreach (['title', 'description', 'result'] as $field) {
                 if (trim((string) $currentRevision->getAttribute($field)) === '') {
                     throw ValidationException::withMessages([
-                        $field => 'Debe completar los datos obligatorios de la experiencia.',
+                        $field => __('experiences.required_content'),
                     ]);
                 }
             }
 
             if (! $this->photoValidator->hasValidPhoto($currentRevision)) {
                 throw ValidationException::withMessages([
-                    'photos' => 'La revisión debe tener al menos una fotografía válida y disponible para ser aprobada.',
+                    'photos' => __('moderation.approval_available_photo_required'),
                 ]);
             }
 
