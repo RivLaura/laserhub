@@ -48,6 +48,10 @@ use Illuminate\Support\Facades\Log;
  * siguen, se descarta el texto y se avisa con unverified_warning. En community/partial
  * quedan las fuentes (origin sources_only); en la orientación, origin none.
  *
+ * status: community, partial, insufficient, out_of_scope o unavailable. unavailable es
+ * solo para fallas inesperadas y lo arma unavailable() a pedido de ChatbotService
+ * (SCRUM-194); las caídas de proveedor siguen como siempre: sources_only y degraded.
+ *
  * @phpstan-type Reply array{text: string, provider: string}
  * @phpstan-type Orientation array{reply: ?Reply, discarded: bool}
  * @phpstan-type Source array{ref: string, experience_id: int, revision_id: int, title: string, material: string, work_type: ?string, technology: ?string, machine: ?string, parameters: list<string>, relevance: string, relevance_reason: string, cited: bool, url: string}
@@ -56,6 +60,13 @@ use Illuminate\Support\Facades\Log;
 class RagService
 {
     public const OUT_OF_SCOPE = 'out_of_scope';
+
+    /**
+     * Falla inesperada (SCRUM-194): ChatbotService la usa cuando query() lanza. No se usa
+     * para la caída de un proveedor (eso es sources_only + degraded) ni para la falta de
+     * evidencia (insufficient).
+     */
+    public const UNAVAILABLE = 'unavailable';
 
     /*
      * Origen de la respuesta. SCRUM-169 lo usa para el rótulo diferenciado.
@@ -94,6 +105,18 @@ class RagService
         private readonly ResponseLabels $labels,
         private readonly TechnicalValueValidator $validator,
     ) {}
+
+    /**
+     * Respuesta para una falla inesperada (SCRUM-194): status unavailable, aviso
+     * messages.ai_unavailable, degraded, sin answer ni fuentes (origin none) y con el
+     * disclaimer de siempre. Usa response(), así el contrato queda en un solo lugar.
+     *
+     * @return RagResponse
+     */
+    public function unavailable(string $question): array
+    {
+        return $this->response($question, self::UNAVAILABLE, (string) config('ai.messages.ai_unavailable'), degraded: true);
+    }
 
     /**
      * @return RagResponse
@@ -421,7 +444,7 @@ class RagService
             default => self::ORIGIN_NONE,
         };
         // Rótulos de Laravel (SCRUM-169). Orden de presentación: notice → orientation_label
-        // → answer → sources_label → sources → disclaimer.
+        // → answer → unverified_warning → sources_label → sources → disclaimer.
         $labels = $this->labels->for($origin, $status);
 
         return [

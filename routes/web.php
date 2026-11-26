@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminCategoryController;
+use App\Http\Controllers\AssistantController;
 use App\Http\Controllers\CommunityExperienceController;
 use App\Http\Controllers\ExperienceCatalogController;
 use App\Http\Controllers\ExperiencePhotoController;
@@ -40,6 +41,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('mis-experiencias/nueva', 'pages::experiences.create')
         ->name('my-experiences.create');
     // --- Fin SCRUM-78 ---
+
+    // --- SCRUM-194 (asistente de IA) ---
+    // Bloque aislado del módulo de IA. Contrato: docs/assistant-http-contract.md.
+    // El límite de consultas (throttle) lo agrega SCRUM-200.
+    Route::post('/assistant/ask', AssistantController::class)
+        ->name('assistant.ask');
+    // --- Fin SCRUM-194 ---
 
     Route::post('/admin/categories', [AdminCategoryController::class, 'store'])
         ->name('admin.categories.store');

@@ -60,7 +60,7 @@ respuesta: aviso + answer del modelo + fuentes (E1…En = los bloques del contex
 ## Contrato de respuesta
 
 ```
-question, status (community|partial|insufficient|out_of_scope), origin, backed_by_community, notice, answer,
+question, status (community|partial|insufficient|out_of_scope|unavailable), origin, backed_by_community, notice, answer,
 orientation_label (?string), disclaimer (string, siempre presente), unverified_warning (?string),
 sources: [{ref, experience_id, revision_id, title, material, work_type, technology, machine,
            parameters[], relevance, relevance_reason, cited, url}],
@@ -68,6 +68,8 @@ sources_label (?string), provider, degraded, timestamp (ISO-8601)
 ```
 
 `backed_by_community` es `true` solo en `community` y `partial`. Las fuentes no traen datos del autor. `origin`, `cited` y `url` se explican en [Origen de la respuesta](#origen-de-la-respuesta); `orientation_label` y `sources_label`, en [Tratamiento diferenciado](#tratamiento-diferenciado); `disclaimer`, en [Advertencia permanente](#advertencia-permanente); `unverified_warning`, en [Validación de valores técnicos](#validación-de-valores-técnicos).
+
+**Endpoint (SCRUM-194).** El frontend lo consume con `POST /assistant/ask` (`AssistantController` → `ChatbotService::ask()`), solo para usuarios verificados. `ChatbotService` nunca lanza: agrega `response_time_ms` al final y, ante una falla inesperada, responde con `status: unavailable` (`RagService::unavailable()`: aviso `ai_unavailable`, `degraded: true`, sin `answer` ni fuentes). La caída de un proveedor no es `unavailable`: sigue siendo `sources_only` con `degraded: true`. Contrato HTTP completo: [docs/assistant-http-contract.md](../assistant-http-contract.md).
 
 **Ejemplos** (datos demo, respuesta real de Gemini):
 
@@ -193,4 +195,3 @@ Se registra con `Log::info` la cantidad de valores, el proveedor y el resultado;
 | Falta | Tarea |
 |---|---|
 | Recuperación vectorial (embeddings) con el mismo flujo | SCRUM-192 |
-| Endpoint, tiempo de respuesta y "nunca lanza excepciones" | SCRUM-194 |
