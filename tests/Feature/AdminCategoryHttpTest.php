@@ -99,16 +99,26 @@ test('a duplicate name and type returns 422 and preserves the existing category'
     expect($category->fresh()->getAttributes())->toBe($category->getAttributes());
 });
 
-test('the create category action rejects a regular user even with an administrator session', function () {
+test('the action rejects the supplied user even with an authorized administrator session', function (string $role, bool $verified, bool $hasPermission) {
     $administrator = User::factory()->create()->assignRole('administrador');
-    $user = User::factory()->create()->assignRole('usuario');
+    $administrator->givePermissionTo('categories.manage');
+    $factory = User::factory();
+    $user = ($verified ? $factory : $factory->unverified())->create()->assignRole($role);
+
+    if (! $hasPermission && $role === 'administrador') {
+        Role::findByName($role)->revokePermissionTo('categories.manage');
+    }
     $this->actingAs($administrator);
 
     expect(fn () => app(CreateCategory::class)->execute($user, 'Maderas', 'material', null))
         ->toThrow(AuthorizationException::class);
 
     $this->assertDatabaseCount('categories', 0);
-});
+})->with([
+    'regular user' => ['usuario', true, false],
+    'administrator without verification' => ['administrador', false, true],
+    'administrator without permission' => ['administrador', true, false],
+]);
 
 test('a name with surrounding spaces is stored trimmed and rejected with 422 on reuse', function () {
     $administrator = User::factory()->create()->assignRole('administrador');

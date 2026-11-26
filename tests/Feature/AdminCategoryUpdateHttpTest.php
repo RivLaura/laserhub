@@ -170,9 +170,15 @@ test('an authenticated user without administrative access receives 403', functio
     'administrator without permission' => ['administrador', true, false],
 ]);
 
-test('the update action authorizes the supplied user even with an administrator session', function () {
+test('the action rejects the supplied user even with an authorized administrator session', function (string $role, bool $verified, bool $hasPermission) {
     $administrator = User::factory()->create()->assignRole('administrador');
-    $user = User::factory()->create()->assignRole('usuario');
+    $administrator->givePermissionTo('categories.manage');
+    $factory = User::factory();
+    $user = ($verified ? $factory : $factory->unverified())->create()->assignRole($role);
+
+    if (! $hasPermission && $role === 'administrador') {
+        Role::findByName($role)->revokePermissionTo('categories.manage');
+    }
     $category = Category::create(['name' => 'Maderas', 'type' => 'material'])->refresh();
     $this->actingAs($administrator);
 
@@ -180,4 +186,8 @@ test('the update action authorizes the supplied user even with an administrator 
         ->toThrow(AuthorizationException::class);
 
     expect($category->fresh()->getAttributes())->toBe($category->getAttributes());
-});
+})->with([
+    'regular user' => ['usuario', true, false],
+    'administrator without verification' => ['administrador', false, true],
+    'administrator without permission' => ['administrador', true, false],
+]);
