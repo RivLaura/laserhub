@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Validators\ExperienceTechnicalDataValidator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Validator;
 
 class CreateExperience
 {
@@ -25,18 +24,15 @@ class CreateExperience
             Experience::class
         );
 
-        $technicalData = $this->technicalValidator->validate($data);
-
-        $contentData = Validator::make($data, [
+        $validated = $this->technicalValidator->validateForCreation($data, [
             'title' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string'],
             'result' => ['required', 'string'],
-        ])->validate();
+        ]);
 
         return DB::transaction(function () use (
             $user,
-            $technicalData,
-            $contentData
+            $validated
         ): Experience {
             $experience = $user->experiences()->create([
                 'status' => Experience::STATUS_PENDING,
@@ -44,8 +40,7 @@ class CreateExperience
 
             $experience->revisions()->create([
                 'version_number' => 1,
-                ...$technicalData,
-                ...$contentData,
+                ...$validated,
             ]);
 
             return $experience->load('revisions');

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Validator as LaravelValidator;
 
 class ExperienceTechnicalDataValidator
 {
@@ -42,6 +43,16 @@ class ExperienceTechnicalDataValidator
     public function validate(array $data): array
     {
         return $this->validatePayload($data);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, list<string>>  $contentRules
+     * @return array<string, mixed>
+     */
+    public function validateForCreation(array $data, array $contentRules): array
+    {
+        return $this->validatePayload($data, contentRules: $contentRules);
     }
 
     /**
@@ -107,13 +118,15 @@ class ExperienceTechnicalDataValidator
     /**
      * @param  array<string, mixed>  $data
      * @param  array<int, string>  $inheritedCatalogs
+     * @param  array<string, list<string>>  $contentRules
      * @return array<string, mixed>
      */
     private function validatePayload(
         array $data,
         array $inheritedCatalogs = [],
         bool $allowLegacyMissingTechnology = false,
-        bool $allowLegacyMissingUnit = false
+        bool $allowLegacyMissingUnit = false,
+        array $contentRules = []
     ): array {
         $technologyRules = [
             'nullable',
@@ -139,7 +152,7 @@ class ExperienceTechnicalDataValidator
             $thicknessUnitRules[] = 'required_with:material_thickness';
         }
 
-        $validated = Validator::make($data, [
+        $validator = Validator::make($data, [
             'material_id' => [
                 'required',
                 'integer',
@@ -181,6 +194,7 @@ class ExperienceTechnicalDataValidator
             ],
             'observations' => ['nullable', 'string'],
             'design_characteristics' => ['nullable', 'string'],
+            ...$contentRules,
         ], [
             'material_id.required' => 'Debe seleccionar un material.',
             'material_id.exists' => 'El material seleccionado no existe o está inactivo.',
@@ -191,48 +205,66 @@ class ExperienceTechnicalDataValidator
             'laser_technology_id.exists' => 'La tecnología láser no existe o está inactiva.',
             'software_id.exists' => 'El software seleccionado no existe o está inactivo.',
             'material_thickness_unit.required_with' => 'Debe indicar la unidad del espesor.',
-        ])->validate();
+        ]);
+
+        if ($contentRules !== []) {
+            $validator->after(function (LaravelValidator $validator): void {
+                $errors = $validator->errors();
+                $data = $validator->getData();
+
+                if (! isset($data['machine_id']) || $errors->has('machine_id')) {
+                    return;
+                }
+
+                $technologyId = $errors->has('laser_technology_id') ? null : ($data['laser_technology_id'] ?? null);
+
+                foreach ($this->machineErrors((int) $data['machine_id'], $technologyId === null ? null : (int) $technologyId, false) as $field => $message) {
+                    $errors->add($field, $message);
+                }
+            });
+        }
+
+        $validated = $validator->validate();
 
         if (isset($validated['machine_id'])) {
-            $machine = Machine::query()
-                ->with('laserTechnology')
-                ->find((int) $validated['machine_id']);
+            if ($contentRules === []) {
+                $errors = $this->machineErrors(
+                    (int) $validated['machine_id'],
+                    isset($validated['laser_technology_id']) ? (int) $validated['laser_technology_id'] : null,
+                    in_array('machine_id', $inheritedCatalogs, true),
+                );
 
-            if (! $machine?->laserTechnology) {
-                throw ValidationException::withMessages([
-                    'machine_id' => 'La máquina no tiene una tecnología láser válida.',
-                ]);
-            }
-
-            $machineIsInherited = in_array(
-                'machine_id',
-                $inheritedCatalogs,
-                true
-            );
-
-            if (
-                ! $machineIsInherited
-                && ! $machine->laserTechnology->active
-            ) {
-                throw ValidationException::withMessages([
-                    'machine_id' => 'La máquina debe tener una tecnología láser activa.',
-                ]);
-            }
-
-            if (
-                isset($validated['laser_technology_id'])
-                && (int) $validated['laser_technology_id']
-                    !== (int) $machine->laser_technology_id
-            ) {
-                throw ValidationException::withMessages([
-                    'laser_technology_id' => 'La tecnología láser seleccionada no corresponde a la tecnología de la máquina.',
-                ]);
+                if ($errors !== []) {
+                    throw ValidationException::withMessages($errors);
+                }
             }
 
             $validated['laser_technology_id'] = null;
         }
 
         return $validated;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function machineErrors(int $machineId, ?int $technologyId, bool $machineIsInherited): array
+    {
+        $machine = Machine::query()->with('laserTechnology')->find($machineId);
+
+        if (! $machine?->laserTechnology) {
+            return ['machine_id' => 'La máquina no tiene una tecnología láser válida.'];
+        }
+
+        if (! $machineIsInherited && ! $machine->laserTechnology->active) {
+            return ['machine_id' => 'La máquina debe tener una tecnología láser activa.'];
+        }
+
+        if ($technologyId !== null && $technologyId !== (int) $machine->laser_technology_id) {
+            return ['laser_technology_id' => 'La tecnología láser seleccionada no corresponde a la tecnología de la máquina.'];
+        }
+
+        return [];
     }
 
     /**
