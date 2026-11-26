@@ -195,6 +195,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Endpoint del asistente (SCRUM-194)
+    |--------------------------------------------------------------------------
+    |
+    | POST /assistant/ask (AssistantController → ChatbotService::ask()), solo
+    | para usuarios verificados. 'max_question_length' es el máximo de
+    | caracteres de la consulta; una más larga da 422. Contrato para el
+    | frontend: docs/assistant-http-contract.md.
+    |
+    */
+
+    'assistant' => [
+        'max_question_length' => (int) env('AI_MAX_QUESTION_LENGTH', 1000),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Orientación adicional sin evidencia (SCRUM-198, RF19 y RNF09)
     |--------------------------------------------------------------------------
     |
