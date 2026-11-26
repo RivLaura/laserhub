@@ -141,6 +141,12 @@ class ExperiencePolicy
             && $user->can('experiences.update-own');
     }
 
+    public function viewAdminList(User $user): bool
+    {
+        return $this->viewModerationQueue($user)
+            && $user->can('admin.access');
+    }
+
     public function viewModerationQueue(User $user): bool
     {
         return $user->hasVerifiedEmail()
