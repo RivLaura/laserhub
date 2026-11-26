@@ -31,6 +31,11 @@ AiManager::chat(system, [CONTEXTO + CONSULTA])
   ├─ falla de todos los proveedores ─────────────────► mismo estado, aviso community_without_ai,
   │                                                      answer null, degraded true, con fuentes
   ▼
+TechnicalValueValidator (SCRUM-199): valores y citas contra CONTEXTO + consulta
+  ├─ no verificados → UNA corrección al mismo proveedor
+  │    └─ siguen (o falla) ──────────────────────────► answer null, sources_only, degraded false,
+  │                                                      unverified_warning, con fuentes
+  ▼
 respuesta: aviso + answer del modelo + fuentes (E1…En = los bloques del contexto)
 ```
 
@@ -56,13 +61,13 @@ respuesta: aviso + answer del modelo + fuentes (E1…En = los bloques del contex
 
 ```
 question, status (community|partial|insufficient|out_of_scope), origin, backed_by_community, notice, answer,
-orientation_label (?string), disclaimer (string, siempre presente), unverified_warning (null),
+orientation_label (?string), disclaimer (string, siempre presente), unverified_warning (?string),
 sources: [{ref, experience_id, revision_id, title, material, work_type, technology, machine,
            parameters[], relevance, relevance_reason, cited, url}],
 sources_label (?string), provider, degraded, timestamp (ISO-8601)
 ```
 
-`backed_by_community` es `true` solo en `community` y `partial`. Las fuentes no traen datos del autor. `origin`, `cited` y `url` se explican en [Origen de la respuesta](#origen-de-la-respuesta); `orientation_label` y `sources_label`, en [Tratamiento diferenciado](#tratamiento-diferenciado); `disclaimer`, en [Advertencia permanente](#advertencia-permanente).
+`backed_by_community` es `true` solo en `community` y `partial`. Las fuentes no traen datos del autor. `origin`, `cited` y `url` se explican en [Origen de la respuesta](#origen-de-la-respuesta); `orientation_label` y `sources_label`, en [Tratamiento diferenciado](#tratamiento-diferenciado); `disclaimer`, en [Advertencia permanente](#advertencia-permanente); `unverified_warning`, en [Validación de valores técnicos](#validación-de-valores-técnicos).
 
 **Ejemplos** (datos demo, respuesta real de Gemini):
 
@@ -81,9 +86,9 @@ SCRUM-168 (RF20). Cada respuesta indica de forma verificable de dónde sale.
 | `origin` | Cuándo | `answer` | `sources` |
 |---|---|---|---|
 | `community_context` | `community` o `partial`, y el modelo respondió | texto del modelo, redactado con las experiencias como contexto | E1…En |
-| `sources_only` | `community` o `partial`, pero ningún proveedor respondió (`degraded: true`) | `null` | E1…En |
+| `sources_only` | `community` o `partial`, pero ningún proveedor respondió (`degraded: true`), o su texto se descartó por valores no verificados (`degraded: false`, con `unverified_warning`) | `null` | E1…En |
 | `ai_orientation` | `insufficient`, con la orientación habilitada y un proveedor admitido que respondió ([orientacion.md](orientacion.md)) | orientación general del modelo, sin contexto | `[]` |
-| `none` | `insufficient` (orientación apagada, fallida o vacía) y `out_of_scope` | `null` | `[]` |
+| `none` | `insufficient` (orientación apagada, fallida, vacía o descartada por valores, esta última con `unverified_warning`) y `out_of_scope` | `null` | `[]` |
 
 Las constantes están en `RagService` (`ORIGIN_COMMUNITY_CONTEXT`, `ORIGIN_SOURCES_ONLY`, `ORIGIN_AI_ORIENTATION` y `ORIGIN_NONE`).
 - SCRUM-169 usa `origin` para los rótulos (ver [Tratamiento diferenciado](#tratamiento-diferenciado)).
@@ -91,7 +96,7 @@ Las constantes están en `RagService` (`ORIGIN_COMMUNITY_CONTEXT`, `ORIGIN_SOURC
 
 Campos de cada fuente:
 - **`ref`:** el identificador `E1`, `E2`… del bloque del contexto. El orden de `sources` es el de los bloques, así que la cita `[En]` del `answer` corresponde a la fuente con esa `ref`.
-- **`cited`:** `true` si `answer` contiene exactamente `[En]` con su `ref`. Si no hay `answer`, todas quedan en `false`. Las citas a refs inexistentes (por ejemplo `[E9]` con 2 fuentes) se ignoran acá: las valida SCRUM-199.
+- **`cited`:** `true` si `answer` contiene exactamente `[En]` con su `ref`. Si no hay `answer`, todas quedan en `false`. Las citas a refs inexistentes (por ejemplo `[E9]` con 2 fuentes) las detecta antes el validador (ver [Validación de valores técnicos](#validación-de-valores-técnicos)); solo con la validación apagada llegan acá, y se ignoran.
 - **`relevance`** y **`relevance_reason`:** la pertinencia que asignó el evaluador (`exacta`, `parcial`…) y por qué (SCRUM-164).
 - **`url`:** ruta relativa al detalle de la experiencia, `route('experiences.show', …, false)`, por ejemplo `/experiences/12`. Se arma relativa para no depender de `APP_URL`.
 
@@ -124,6 +129,7 @@ SCRUM-169 (RF20 y RNF09). Cada tipo de respuesta se presenta con rótulos que po
 | Respaldada por la comunidad | `community_context` | `community` | `messages.community` | "Redactado por IA a partir de las experiencias aprobadas citadas. Verificá los valores en cada experiencia." | texto del modelo | "Experiencias de la comunidad usadas como respaldo" | E1…En |
 | Respaldo parcial | `community_context` | `partial` | `messages.partial_{motivo}` | "Redactado por IA con respaldo parcial: las experiencias citadas no coinciden del todo con tu consulta. Tomá sus valores solo como referencia." | texto del modelo | "Experiencias de la comunidad usadas como respaldo" | E1…En |
 | Solo experiencias (modelo no disponible) | `sources_only` | `community` o `partial` | `messages.community_without_ai` | `null` | `null` | "Experiencias aprobadas encontradas" | E1…En |
+| Texto descartado por valores no verificados | `sources_only` | `community` o `partial` | el mismo de una respuesta válida | `null` | `null` (`unverified_warning`: `messages.answer_discarded`) | "Experiencias aprobadas encontradas" | E1…En, todas `cited: false` |
 | Orientación general (sin respaldo) | `ai_orientation` | `insufficient` | `messages.no_experiences` o `messages.insufficient` | "Orientación general generada por IA, sin experiencias de Comunidad Láser que la respalden. No es una configuración comprobada: usala solo como punto de partida para tus pruebas." | texto del modelo | `null` | `[]` |
 | Sin respaldo | `none` | `insufficient` | `messages.no_experiences` o `messages.insufficient` | `null` | `null` | `null` | `[]` |
 | Fuera de tema | `none` | `out_of_scope` | `messages.out_of_scope` o `messages.out_of_scope_related` | `null` | `null` | `null` | `[]` |
@@ -131,9 +137,10 @@ SCRUM-169 (RF20 y RNF09). Cada tipo de respuesta se presenta con rótulos que po
 Con cualquier otro `origin`, los dos rótulos quedan en `null`. Con `ai_orientation` el orden es `notice` → `orientation_label` → `answer` → `disclaimer`, sin fuentes.
 
 > **Para el frontend (Alejandro, SCRUM-171):**
-> - **Orden de presentación:** `notice` → `orientation_label` → `answer` → `sources_label` → `sources` → `disclaimer`. Así la falta de evidencia siempre se informa antes que cualquier texto del modelo (RNF09).
+> - **Orden de presentación:** `notice` → `orientation_label` → `answer` → `unverified_warning` → `sources_label` → `sources` → `disclaimer`. Así la falta de evidencia siempre se informa antes que cualquier texto del modelo (RNF09).
 > - Mostrá `notice` **siempre**: es el estado de la evidencia y está en todas las respuestas.
 > - Mostrá `disclaimer` **siempre**, también en las respuestas fuera de tema y sin respaldo, en un lugar fijo y visible al pie de la respuesta. No lo escondas en un tooltip, un ícono ni un desplegable.
+> - Si `unverified_warning` no es `null`, mostralo como un **aviso visible** (por ejemplo, con estilo de advertencia), **antes de las fuentes**. Significa que se descartó el texto de la IA; las fuentes con sus parámetros reales siguen siendo válidas.
 > - **No inventes rótulos en el frontend:** usá los del backend y, si uno viene en `null`, no muestres nada en su lugar.
 > - Una respuesta con `origin: "ai_orientation"` tiene que **verse distinta** de una respaldada (otro estilo, por ejemplo otro color de fondo o borde) y **nunca muestra fuentes**: no es una configuración de la comunidad. El `notice` de falta de evidencia va siempre antes.
 > - Dentro de `sources`, separá las que tienen `cited: false` bajo un subtítulo como "También consultadas".
@@ -150,10 +157,40 @@ Todas las respuestas traen `disclaimer`, sin importar `status` ni `origin` (tamb
 - Lo pone **Laravel**, no el modelo: no está en el system prompt, no se envía al proveedor y el modelo no lo repite dentro de `answer`.
 - Es configurable en `config('ai.messages.disclaimer')`. Si ese texto falta o queda vacío, se usa `RagService::FALLBACK_DISCLAIMER` ("Respuesta orientativa: no garantiza resultados."), así que nunca queda vacío.
 
+## Validación de valores técnicos
+
+SCRUM-199 (RF20 y RNF09). Ningún valor técnico inventado por el modelo llega al usuario como si estuviera respaldado. Lo hace `App\Services\Ai\TechnicalValueValidator`, después de cada respuesta del modelo (también la orientación de [orientacion.md](orientacion.md)). Evidencia (SCRUM-160): con Gemini simulado caído, llama3.2 respondió "50-60 %" y "1500-2000 mm/min", valores que no estaban en el contexto.
+
+**Qué se valida.**
+- Valores técnicos: número (entero o decimal, con punto o coma) + unidad de `config('ai.validation.units')`: `%`, `mm/s`, `mm/min`, `mm`, `cm`, `W`, `kW`, `kHz`, `Hz`, `ns`, `dpi`, `lpi`, `µm`, `nm`, `°`, `pasadas`/`pasada`. Con o sin espacio, sin distinguir mayúsculas y con límite de palabra (`mm` no matchea dentro de `mm/s`, ni `W` dentro de `Wh`).
+- Citas `[En]` con `n` fuera de 1…cantidad de fuentes.
+- Un valor está **verificado** si figura en el CONTEXTO enviado o en la consulta del usuario.
+
+**Normalización.** Minúsculas, sin espacios, coma decimal → punto y sin ceros decimales sobrantes: `60,0 %` = `60%` = `60 %`. `pasadas` = `pasada`, y en el CONTEXTO `Pasadas: 1` (parámetro sin unidad) cuenta como `1 pasada`. **No convierte entre unidades**: `33 mm/s` no verifica `2000 mm/min`.
+
+**Rangos.** `50-60 %`, `50 – 60 %`, `50 a 60 %` y `entre 50 y 60 %` generan un valor por extremo con la unidad final (`50 %` y `60 %`); cada extremo se verifica por separado.
+
+**Corrección.** Si hay valores no verificados (y `ai.validation.retry`), se pide **una** corrección al **mismo proveedor**, para no mezclar modelos: el mismo system, la conversación original, la respuesta como `assistant` y `messages.correction_request` con la lista de valores (`:values`). Si la corrección viene limpia, se usa.
+
+**Descarte.** Si la corrección sigue con valores no verificados, llega vacía o falla, se descarta el texto:
+- `answer: null`, `origin: sources_only`, `degraded: false` (no es una falla de infraestructura);
+- mismo `status` y `notice`, `provider` del que respondió, fuentes con `cited: false`;
+- `unverified_warning`: `messages.answer_discarded`.
+
+Se registra con `Log::info` la cantidad de valores, el proveedor y el resultado; **nunca** el texto, la consulta ni los valores. Se apaga con `AI_VALUE_VALIDATION=false` (no recomendado; en los tests está forzada en `true`).
+
+| Respuesta del modelo | CONTEXTO / consulta | Resultado |
+|---|---|---|
+| "60 %" | contexto con `Potencia: 60 %` | verificado |
+| "50-60 %" | contexto con `Potencia: 60 %` | `50 %` no verificado |
+| "60,0%" | contexto con `Potencia: 60 %` | verificado |
+| "2000 mm/min" | contexto con `Velocidad: 33 mm/s` | no verificado (no se convierten unidades) |
+| "[E9]" | 2 fuentes | no verificado |
+| "10 W" | la consulta dice "10 W" | verificado |
+
 ## Qué no hace todavía
 
 | Falta | Tarea |
 |---|---|
-| Validar que los valores de `answer` estén en el contexto (`unverified_warning`) | SCRUM-199 |
 | Recuperación vectorial (embeddings) con el mismo flujo | SCRUM-192 |
 | Endpoint, tiempo de respuesta y "nunca lanza excepciones" | SCRUM-194 |

@@ -34,9 +34,14 @@ Si ningún proveedor admitido responde (caída, cuota, timeout, o ninguno admiti
 
 Para volver al comportamiento normal: `AI_ORIENTATION_ENABLED=false` y `config:clear`.
 
-## Lo que no hace
+## Validación de valores (SCRUM-199)
 
-- No valida que la orientación no contenga valores inventados: eso es SCRUM-199 (`unverified_warning`).
+La orientación pasa por el mismo `TechnicalValueValidator` que las respuestas con evidencia ([rag.md](rag.md#validación-de-valores-técnicos)), en modo **settingsOnly**:
+- El contexto es vacío, así que solo valen las cifras que escribió el usuario en la consulta (por ejemplo, "10 W" si dijo que su máquina tiene 10 W).
+- Solo cuentan las unidades de configuración (`config('ai.validation.setting_units')`: `%`, `mm/s`, `mm/min`, `pasadas`, `kHz`, `dpi`, `lpi`). Los valores descriptivos, como "10,6 µm" (longitud de onda del CO2) o "450 nm", se aceptan.
+- Cualquier cita `[En]` es inválida (no hay fuentes).
+
+Si aparece una configuración sin respaldo, se pide **una** corrección al mismo proveedor con `messages.orientation_correction_request` (reescribir sin cifras). Si sigue, llega vacía o falla, la orientación se descarta: `origin: none`, `answer: null` y `unverified_warning` con `messages.orientation_discarded`, que sugiere una matriz de pruebas en material de descarte.
 
 ## Requisitos
 
