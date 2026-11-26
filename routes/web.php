@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AdminCategoryController;
+use App\Http\Controllers\AdminExperienceController;
+use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AssistantController;
 use App\Http\Controllers\CommunityExperienceController;
 use App\Http\Controllers\ExperienceCatalogController;
@@ -16,6 +18,8 @@ use App\Http\Controllers\OwnExperiencePhotoReplaceController;
 use App\Http\Controllers\OwnExperiencePhotoUploadController;
 use App\Http\Controllers\OwnExperienceTechnicalInformationController;
 use App\Http\Controllers\OwnExperienceTechnicalParametersController;
+use App\Models\Experience;
+use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
@@ -48,6 +52,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/assistant/ask', AssistantController::class)
         ->name('assistant.ask');
     // --- Fin SCRUM-194 ---
+
+    Route::get('/admin/users', [AdminUserController::class, 'index'])
+        ->can('viewAdminList', User::class)
+        ->name('admin.users.index');
+
+    Route::get('/admin/experiences', [AdminExperienceController::class, 'index'])
+        ->can('viewAdminList', Experience::class)
+        ->name('admin.experiences.index');
+
+    Route::get('/admin/experiences/{experience}/current-revision', [AdminExperienceController::class, 'show'])
+        ->can('viewAdminList', Experience::class)
+        ->name('admin.experiences.current-revision.show');
 
     Route::post('/admin/categories', [AdminCategoryController::class, 'store'])
         ->name('admin.categories.store');
