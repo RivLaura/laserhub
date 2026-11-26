@@ -1,14 +1,137 @@
 <?php
 
+use App\Models\User;
 use App\Services\Ai\AiManager;
 use App\Services\Ai\Exceptions\AiProviderException;
 use App\Services\Ai\Providers\OllamaProvider;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Laravel\Fortify\Features;
+use Spatie\Permission\Models\Role;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('admin:provision {email : Correo individual de la cuenta}', function (): int {
+    if (config('auth.admin_provisioning_enabled') !== true
+        || ! app()->environment('production', 'staging')
+        || config('app.debug') !== false) {
+        $this->error('La provisión administrativa no está habilitada en este entorno.');
+
+        return 1;
+    }
+
+    $email = $this->argument('email');
+    if (! is_string($email)) {
+        $this->error('Ingresá un correo electrónico válido.');
+
+        return 1;
+    }
+
+    $email = trim($email);
+    if (config('fortify.lowercase_usernames')) {
+        $email = Str::lower($email);
+    }
+
+    if (Validator::make(['email' => $email], ['email' => ['required', 'email', 'max:255']])->fails()) {
+        $this->error('Ingresá un correo electrónico válido.');
+
+        return 1;
+    }
+
+    $mailer = config('mail.mailers.'.config('mail.default'));
+    $scheme = $mailer['scheme'] ?? null;
+    $tls = $scheme === 'smtps'
+        || ($scheme === null && (int) ($mailer['port'] ?? 0) === 465)
+        || (($scheme === 'smtp' || $scheme === null) && ($mailer['require_tls'] ?? false) === true);
+
+    if (config('mail.driver') || ($mailer['transport'] ?? null) !== 'smtp'
+        || blank($mailer['host'] ?? null) || isset($mailer['url']) || ! $tls
+        || ! filter_var($mailer['verify_peer'] ?? true, FILTER_VALIDATE_BOOL)
+        || ! Features::enabled(Features::resetPasswords()) || ! Route::has('password.reset')
+        || parse_url((string) config('app.url'), PHP_URL_SCHEME) !== 'https'
+        || ! parse_url((string) config('app.url'), PHP_URL_HOST)) {
+        $this->error('La provisión requiere recuperación de contraseña por HTTPS y un transporte SMTP directo con TLS.');
+
+        return 1;
+    }
+
+    try {
+        $role = Role::query()->where(['name' => 'administrador', 'guard_name' => 'web'])->first();
+        if ($role === null) {
+            $this->error('Falta el rol administrador del guard web.');
+
+            return 1;
+        }
+
+        $findAccounts = fn () => User::query()
+            ->whereRaw('LOWER(email) = LOWER(?)', [$email])
+            ->limit(2)
+            ->get();
+
+        $accounts = $findAccounts();
+        if ($accounts->isEmpty()) {
+            try {
+                $user = DB::transaction(function () use ($email, $role): User {
+                    $user = User::create([
+                        'name' => 'Administración',
+                        'last_name' => 'Comunidad Láser',
+                        'email' => $email,
+                        'password' => bin2hex(random_bytes(32)),
+                    ]);
+
+                    return $user->assignRole($role);
+                });
+            } catch (UniqueConstraintViolationException $exception) {
+                $accounts = $findAccounts();
+                if ($accounts->isEmpty()) {
+                    throw $exception;
+                }
+            }
+        }
+
+        if ($accounts->isNotEmpty()) {
+            $existingAccount = $accounts->first();
+            if ($accounts->count() === 1 && $existingAccount->hasRole($role)
+                && $existingAccount->roles->count() === 1) {
+                $this->info('La cuenta ya es administradora.');
+
+                return 0;
+            }
+
+            $this->error('El correo corresponde a una cuenta existente o ambigua.');
+
+            return 1;
+        }
+    } catch (Throwable) {
+        $this->error('No se pudo provisionar la cuenta. Revisá la disponibilidad de la base de datos y del rol.');
+
+        return 1;
+    }
+
+    try {
+        $status = Password::broker(config('fortify.passwords'))->sendResetLink(['email' => $user->email]);
+    } catch (Throwable) {
+        $status = null;
+    }
+
+    if ($status !== Password::RESET_LINK_SENT) {
+        $this->error('La cuenta administradora quedó creada. No se pudo confirmar el envío. Usá la recuperación de contraseña después de revisar el correo.');
+
+        return 1;
+    }
+
+    $this->info('Cuenta administradora creada. Se solicitó el envío del correo para configurar su contraseña.');
+
+    return 0;
+})->purpose('Provisionar una cuenta administradora inicial');
 
 // Diagnóstico del asistente de IA. Nunca muestra URLs, claves ni la configuración completa.
 // Sin --provider prueba la cadena completa (principal y alternativo) con AiManager (SCRUM-175).
