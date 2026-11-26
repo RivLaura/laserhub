@@ -40,6 +40,21 @@ new #[Title('Publicar experiencia')] class extends Component
 
     public int|string|null $laser_technology_id = null;
 
+    public string $material_color = '';
+
+    public string $material_variant = '';
+
+    // Texto tal como lo escribe el usuario: el formato numérico lo valida el backend.
+    public string $material_thickness = '';
+
+    public string $material_thickness_unit = '';
+
+    public int|string|null $software_id = null;
+
+    public string $observations = '';
+
+    public string $design_characteristics = '';
+
     public ?int $savedExperienceId = null;
 
     public ?string $savedStatusLabel = null;
@@ -84,6 +99,13 @@ new #[Title('Publicar experiencia')] class extends Component
                 'laser_technology_id' => filled($this->machine_id)
                     ? null
                     : $this->blankToNull($this->laser_technology_id),
+                'material_color' => $this->blankToNull($this->material_color),
+                'material_variant' => $this->blankToNull($this->material_variant),
+                'material_thickness' => $this->blankToNull($this->material_thickness),
+                'material_thickness_unit' => $this->blankToNull($this->material_thickness_unit),
+                'software_id' => $this->blankToNull($this->software_id),
+                'observations' => $this->blankToNull($this->observations),
+                'design_characteristics' => $this->blankToNull($this->design_characteristics),
             ]);
         } catch (ValidationException $exception) {
             // Señal para la vista: llevar la vista y el foco al aviso de errores.
@@ -109,7 +131,7 @@ new #[Title('Publicar experiencia')] class extends Component
     }
 
     /**
-     * Los selectores vacíos envían '': se normaliza a null (no es una regla de negocio).
+     * Los campos y selectores vacíos envían '': se normaliza a null (no es una regla de negocio).
      */
     private function blankToNull(int|string|null $value): int|string|null
     {
@@ -157,7 +179,7 @@ new #[Title('Publicar experiencia')] class extends Component
             </p>
 
             <p class="mt-2 text-sm leading-relaxed">
-                {{ __('Vas a poder completarla más adelante: los datos opcionales, las fotografías y el envío a revisión estarán disponibles próximamente.') }}
+                {{ __('Vas a poder completarla más adelante: los parámetros técnicos, las fotografías y el envío a revisión estarán disponibles próximamente.') }}
             </p>
 
             <div class="mt-4 flex flex-col gap-3 sm:flex-row">
@@ -228,7 +250,7 @@ new #[Title('Publicar experiencia')] class extends Component
                     @endforeach
                 </flux:select>
 
-                <x-experience-form.coming-soon :title="__('Color, variante y espesor del material')" task="SCRUM-83" />
+                <x-experience-form.material-fields />
             </x-experience-form.section>
 
             <x-experience-form.section :title="__('Trabajo y equipo')">
@@ -248,9 +270,8 @@ new #[Title('Publicar experiencia')] class extends Component
                     :machines="$this->catalogs['machines']"
                     :laser-technologies="$this->catalogs['laser_technologies']"
                     :machine-id="$machine_id"
+                    :software="$this->catalogs['software']"
                 />
-
-                <x-experience-form.coming-soon :title="__('Software utilizado')" task="SCRUM-83" />
             </x-experience-form.section>
 
             <x-experience-form.section :title="__('Parámetros técnicos')">
@@ -268,7 +289,17 @@ new #[Title('Publicar experiencia')] class extends Component
                     rows="4"
                 />
 
-                <x-experience-form.coming-soon :title="__('Observaciones y características del diseño')" task="SCRUM-83" />
+                <flux:textarea
+                    wire:model="observations"
+                    :label="__('Observaciones')"
+                    rows="4"
+                />
+
+                <flux:textarea
+                    wire:model="design_characteristics"
+                    :label="__('Características del diseño')"
+                    rows="4"
+                />
             </x-experience-form.section>
 
             <x-experience-form.section :title="__('Fotografías')">
