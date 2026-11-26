@@ -251,3 +251,42 @@ test('creation rejects missing descriptive content', function () {
     $this->assertDatabaseCount('experiences', 0);
     $this->assertDatabaseCount('experience_revisions', 0);
 });
+
+test('creation reports independent errors together and only compares valid equipment references', function (string $reference, string $equipmentField, bool $incompatible) {
+    $user = User::factory()->create()->assignRole('usuario');
+    $workType = WorkType::create(['name' => 'Corte', 'active' => true]);
+    $machineTechnology = LaserTechnology::create(['name' => 'CO2', 'active' => true]);
+    $selectedTechnology = LaserTechnology::create(['name' => 'Fibra', 'active' => true]);
+    $machine = Machine::create([
+        'name' => 'Máquina CO2',
+        'laser_technology_id' => $machineTechnology->id,
+        'active' => true,
+    ]);
+
+    $data = [
+        'description' => '',
+        'result' => '',
+        'work_type_id' => $workType->id,
+        'machine_id' => $reference === 'machine' ? 'invalid' : $machine->id,
+        'laser_technology_id' => $reference === 'technology' ? $selectedTechnology->id + 1000 : $selectedTechnology->id,
+    ];
+
+    try {
+        app(CreateExperience::class)->execute($user, $data);
+
+        $this->fail('Se esperaba un error de validación.');
+    } catch (ValidationException $exception) {
+        $errors = $exception->errors();
+        $compatibilityMessage = 'La tecnología láser seleccionada no corresponde a la tecnología de la máquina.';
+        expect(array_keys($errors))->toEqualCanonicalizing(['title', 'description', 'result', 'material_id', $equipmentField]);
+        expect($errors[$equipmentField])->toHaveCount(1);
+        expect(in_array($compatibilityMessage, $errors[$equipmentField], true))->toBe($incompatible);
+    }
+
+    $this->assertDatabaseCount('experiences', 0);
+    $this->assertDatabaseCount('experience_revisions', 0);
+})->with([
+    'valid incompatible references' => ['valid', 'laser_technology_id', true],
+    'invalid machine identifier' => ['machine', 'machine_id', false],
+    'nonexistent technology' => ['technology', 'laser_technology_id', false],
+]);

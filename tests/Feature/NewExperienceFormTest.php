@@ -341,3 +341,33 @@ it('ya no muestra los Próximamente de SCRUM-83', function () {
         ->assertOk()
         ->assertDontSee('data-task="SCRUM-83"', false);
 });
+
+it('muestra juntos los seis errores obligatorios al guardar el formulario vacío', function () {
+    Livewire::actingAs(scrum78Author())
+        ->test('pages::experiences.create')
+        ->call('save')
+        ->assertHasErrors(['title', 'description', 'result', 'material_id', 'work_type_id', 'laser_technology_id'])
+        ->assertDispatched('experience-form-invalid')
+        ->assertSee('No pudimos guardar el borrador. Revisá los campos marcados.');
+
+    $this->assertDatabaseCount('experiences', 0);
+    $this->assertDatabaseCount('experience_revisions', 0);
+});
+
+it('conserva los valores ingresados cuando hay errores descriptivos y técnicos', function () {
+    $catalogs = scrum78Catalogs();
+    $materialId = (string) $catalogs['material']->id;
+
+    Livewire::actingAs(scrum78Author())
+        ->test('pages::experiences.create')
+        ->set('title', 'Grabado parcial')
+        ->set('material_id', $materialId)
+        ->call('save')
+        ->assertHasErrors(['description', 'result', 'work_type_id', 'laser_technology_id'])
+        ->assertHasNoErrors(['title', 'material_id'])
+        ->assertSet('title', 'Grabado parcial')
+        ->assertSet('material_id', $materialId);
+
+    $this->assertDatabaseCount('experiences', 0);
+    $this->assertDatabaseCount('experience_revisions', 0);
+});

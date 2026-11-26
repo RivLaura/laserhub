@@ -202,3 +202,17 @@ test('creation endpoint rejects guests and unauthorized users', function () {
     $this->assertDatabaseCount('experiences', 0);
     $this->assertDatabaseCount('experience_revisions', 0);
 });
+
+test('creation returns descriptive and technical errors in one JSON response', function () {
+    $user = User::factory()->create()->assignRole('usuario');
+
+    $this->actingAs($user)
+        ->postJson(route('experiences.own.store'), ['title' => ' ', 'material_id' => ''])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors([
+            'title', 'description', 'result', 'material_id', 'work_type_id', 'laser_technology_id',
+        ]);
+
+    $this->assertDatabaseCount('experiences', 0);
+    $this->assertDatabaseCount('experience_revisions', 0);
+});
