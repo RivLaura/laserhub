@@ -15,7 +15,8 @@ class ApproveExperienceRevision
 {
     public function __construct(
         private CreateModerationRecord $createModerationRecord,
-        private readonly RevisionPhotoValidator $photoValidator
+        private readonly RevisionPhotoValidator $photoValidator,
+        private readonly ApprovalContentValidator $contentValidator
     ) {}
 
     /**
@@ -75,15 +76,7 @@ class ApproveExperienceRevision
                 ]);
             }
 
-            // Revalidar los datos obligatorios antes de aprobar.
-            // La revisión pudo quedar inconsistente después del envío.
-            foreach (['title', 'description', 'result'] as $field) {
-                if (trim((string) $currentRevision->getAttribute($field)) === '') {
-                    throw ValidationException::withMessages([
-                        $field => __('experiences.required_content'),
-                    ]);
-                }
-            }
+            $this->contentValidator->validate($currentRevision);
 
             if (! $this->photoValidator->hasValidPhoto($currentRevision)) {
                 throw ValidationException::withMessages([

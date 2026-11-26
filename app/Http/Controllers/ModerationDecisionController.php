@@ -16,8 +16,8 @@ class ModerationDecisionController extends Controller
     public function approve(
         Request $request,
         ApproveExperienceRevision $action,
-        int $experience,
-        int $revision
+        string $experience,
+        string $revision
     ): JsonResponse {
         /** @var User $moderator */
         $moderator = $request->user();
@@ -50,8 +50,8 @@ class ModerationDecisionController extends Controller
     public function reject(
         Request $request,
         RejectExperienceRevision $action,
-        int $experience,
-        int $revision
+        string $experience,
+        string $revision
     ): JsonResponse {
         /** @var User $moderator */
         $moderator = $request->user();
@@ -93,9 +93,11 @@ class ModerationDecisionController extends Controller
 
     private function resolveRevision(
         User $moderator,
-        int $experienceId,
-        int $revisionId
+        string $experienceId,
+        string $revisionId
     ): ExperienceRevision {
+        Gate::forUser($moderator)->authorize('viewModerationQueue', Experience::class);
+
         // El soft delete excluye experiencias eliminadas.
         $experience = Experience::query()
             ->whereKey($experienceId)
