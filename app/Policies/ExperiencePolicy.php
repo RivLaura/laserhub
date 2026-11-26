@@ -37,9 +37,7 @@ class ExperiencePolicy
             return true;
         }
 
-        return $user->hasVerifiedEmail()
-            && $user->hasRole('administrador')
-            && $user->can('experiences.moderate');
+        return $this->moderate($user, $experience);
     }
 
     /**
@@ -82,9 +80,7 @@ class ExperiencePolicy
     public function moderate(User $user, Experience $experience): bool
     {
         return ! $experience->trashed()
-            && $user->hasVerifiedEmail()
-            && $user->hasRole('administrador')
-            && $user->can('experiences.moderate');
+            && $this->viewModerationQueue($user);
     }
 
     /**
@@ -143,14 +139,14 @@ class ExperiencePolicy
 
     public function viewAdminList(User $user): bool
     {
-        return $this->viewModerationQueue($user)
-            && $user->can('admin.access');
+        return $this->viewModerationQueue($user);
     }
 
     public function viewModerationQueue(User $user): bool
     {
         return $user->hasVerifiedEmail()
             && $user->hasRole('administrador')
+            && $user->can('admin.access')
             && $user->can('experiences.moderate');
     }
 }

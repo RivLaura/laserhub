@@ -38,9 +38,9 @@ class AdminCategoryController extends Controller
         return $this->categoryResponse($category, 201);
     }
 
-    public function update(Request $request, Category $category, UpdateCategory $action): JsonResponse
+    public function update(Request $request, string $category, UpdateCategory $action): JsonResponse
     {
-        Gate::authorize('update', $category);
+        $category = $this->resolveCategory($category);
 
         /** @var array{name?: string, description?: string|null} $validated */
         $validated = $request->validate([
@@ -54,9 +54,9 @@ class AdminCategoryController extends Controller
         return $this->categoryResponse($action->execute($user, $category, $validated), 200);
     }
 
-    public function updateStatus(Request $request, Category $category, UpdateCategoryStatus $action): JsonResponse
+    public function updateStatus(Request $request, string $category, UpdateCategoryStatus $action): JsonResponse
     {
-        Gate::authorize('update', $category);
+        $category = $this->resolveCategory($category);
 
         /** @var array{active: bool} $validated */
         $validated = $request->validate([
@@ -67,6 +67,17 @@ class AdminCategoryController extends Controller
         $user = $request->user();
 
         return $this->categoryResponse($action->execute($user, $category, $validated['active']), 200);
+    }
+
+    private function resolveCategory(string $categoryId): Category
+    {
+        Gate::authorize('updateAny', Category::class);
+
+        $category = Category::query()->findOrFail($categoryId);
+
+        Gate::authorize('update', $category);
+
+        return $category;
     }
 
     private function categoryResponse(Category $category, int $status): JsonResponse

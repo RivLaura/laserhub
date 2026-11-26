@@ -12,6 +12,11 @@ class CategoryPolicy
         return $this->canManageCategories($user);
     }
 
+    public function updateAny(User $user): bool
+    {
+        return $this->canManageCategories($user);
+    }
+
     public function update(User $user, Category $category): bool
     {
         return $this->canManageCategories($user);
@@ -21,6 +26,7 @@ class CategoryPolicy
     {
         return $user->hasVerifiedEmail()
             && $user->hasRole('administrador')
+            && $user->can('admin.access')
             && $user->can('categories.manage');
     }
 }

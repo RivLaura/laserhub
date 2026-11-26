@@ -32,11 +32,7 @@ class ExperienceRevisionPolicy
 
         // El administrador puede consultar revisiones
         // para realizar tareas de moderación.
-        if (
-            $user->hasVerifiedEmail()
-            && $user->hasRole('administrador')
-            && $user->can('experiences.moderate')
-        ) {
+        if ($user->can('moderate', $experience)) {
             return true;
         }
 

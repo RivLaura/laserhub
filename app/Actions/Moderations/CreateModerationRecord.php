@@ -14,7 +14,8 @@ use Illuminate\Validation\ValidationException;
 class CreateModerationRecord
 {
     public function __construct(
-        private readonly RevisionPhotoValidator $photoValidator
+        private readonly RevisionPhotoValidator $photoValidator,
+        private readonly ApprovalContentValidator $contentValidator
     ) {}
 
     public function execute(
@@ -84,13 +85,14 @@ class CreateModerationRecord
                 ]);
             }
 
-            if (
-                $decision === Experience::STATUS_APPROVED
-                && ! $this->photoValidator->hasValidPhoto($currentRevision)
-            ) {
-                throw ValidationException::withMessages([
-                    'photos' => __('moderation.approval_photo_required'),
-                ]);
+            if ($decision === Experience::STATUS_APPROVED) {
+                $this->contentValidator->validate($currentRevision);
+
+                if (! $this->photoValidator->hasValidPhoto($currentRevision)) {
+                    throw ValidationException::withMessages([
+                        'photos' => __('moderation.approval_photo_required'),
+                    ]);
+                }
             }
 
             if (
