@@ -11,6 +11,7 @@ use App\Models\Experience;
 use App\Models\LaserTechnology;
 use App\Models\Machine;
 use App\Models\Material;
+use App\Models\Software;
 use App\Models\User;
 use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
@@ -216,4 +217,127 @@ it('convierte los selectores vacíos en errores de sus campos', function () {
         ->assertHasErrors(['material_id', 'work_type_id', 'laser_technology_id']);
 
     expect(Experience::query()->count())->toBe(0);
+});
+
+/*
+ * SCRUM-83 — Campos técnicos opcionales (material, software, observaciones y diseño).
+ * Las reglas (formato numérico, unidad con espesor, software activo) son del backend;
+ * acá solo se prueba que la pantalla las muestra y envía con los nombres correctos.
+ */
+
+it('muestra el selector de software con los activos y sin los inactivos', function () {
+    scrum78Catalogs();
+    Software::create(['name' => 'Programa SCRUM-83', 'version' => '2.1', 'active' => true]);
+    Software::create(['name' => 'Programa sin versión SCRUM-83', 'version' => null, 'active' => true]);
+    Software::create(['name' => 'Programa inactivo SCRUM-83', 'version' => '1.0', 'active' => false]);
+
+    $html = $this->actingAs(scrum78Author())
+        ->get(route('my-experiences.create'))
+        ->assertOk()
+        ->assertSee('wire:model="software_id"', false)
+        ->assertSee('Programa SCRUM-83 2.1')
+        ->assertDontSee('Programa inactivo SCRUM-83')
+        ->getContent();
+
+    expect(preg_match('/>\s*Programa sin versión SCRUM-83\s*</u', $html))->toBe(1);
+});
+
+it('guarda los campos técnicos opcionales en la revisión', function () {
+    $catalogs = scrum78Catalogs();
+    $software = Software::create(['name' => 'Programa guardado SCRUM-83', 'version' => '3.0', 'active' => true]);
+
+    Livewire::actingAs(scrum78Author())
+        ->test('pages::experiences.create')
+        ->set('title', 'Grabado con datos opcionales')
+        ->set('description', 'Procedimiento completo.')
+        ->set('result', 'Resultado completo.')
+        ->set('material_id', (string) $catalogs['material']->id)
+        ->set('work_type_id', (string) $catalogs['work_type']->id)
+        ->set('laser_technology_id', (string) $catalogs['technology']->id)
+        ->set('material_color', 'Natural')
+        ->set('material_variant', 'Laqueado')
+        ->set('material_thickness', '3.5')
+        ->set('material_thickness_unit', 'mm')
+        ->set('software_id', (string) $software->id)
+        ->set('observations', 'Observación de prueba')
+        ->set('design_characteristics', 'Diseño de prueba')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertNotDispatched('experience-form-invalid');
+
+    $revision = Experience::query()->sole()->revisions()->sole();
+
+    expect($revision->material_color)->toBe('Natural')
+        ->and($revision->material_variant)->toBe('Laqueado')
+        ->and((float) $revision->material_thickness)->toBe(3.5)
+        ->and($revision->material_thickness_unit)->toBe('mm')
+        ->and((int) $revision->software_id)->toBe($software->id)
+        ->and($revision->observations)->toBe('Observación de prueba')
+        ->and($revision->design_characteristics)->toBe('Diseño de prueba');
+});
+
+it('marca la unidad del espesor con error si se indica espesor sin unidad y no guarda nada', function () {
+    $catalogs = scrum78Catalogs();
+
+    $component = Livewire::actingAs(scrum78Author())
+        ->test('pages::experiences.create')
+        ->set('title', 'Grabado con espesor')
+        ->set('description', 'Procedimiento con espesor.')
+        ->set('result', 'Resultado con espesor.')
+        ->set('material_id', (string) $catalogs['material']->id)
+        ->set('work_type_id', (string) $catalogs['work_type']->id)
+        ->set('laser_technology_id', (string) $catalogs['technology']->id)
+        ->set('material_thickness', '3')
+        ->set('material_thickness_unit', '')
+        ->call('save')
+        ->assertHasErrors(['material_thickness_unit'])
+        ->assertDispatched('experience-form-invalid');
+
+    // Etiqueta del input de la unidad, sin depender del orden de los atributos.
+    preg_match('/<input\b[^>]*\bwire:model="material_thickness_unit"[^>]*>/i', $component->html(), $matches);
+
+    expect($matches)->toHaveCount(1)
+        ->and($matches[0])->toContain('aria-invalid="true"')
+        ->and(Experience::query()->count())->toBe(0);
+});
+
+it('guarda sin software y con los opcionales vacíos como null', function () {
+    $catalogs = scrum78Catalogs();
+
+    Livewire::actingAs(scrum78Author())
+        ->test('pages::experiences.create')
+        ->set('title', 'Grabado sin opcionales')
+        ->set('description', 'Procedimiento sin opcionales.')
+        ->set('result', 'Resultado sin opcionales.')
+        ->set('material_id', (string) $catalogs['material']->id)
+        ->set('work_type_id', (string) $catalogs['work_type']->id)
+        ->set('laser_technology_id', (string) $catalogs['technology']->id)
+        ->set('software_id', '')
+        ->set('material_color', '')
+        ->set('material_variant', '')
+        ->set('material_thickness', '')
+        ->set('material_thickness_unit', '')
+        ->set('observations', '')
+        ->set('design_characteristics', '')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $revision = Experience::query()->sole()->revisions()->sole();
+
+    expect($revision->software_id)->toBeNull()
+        ->and($revision->material_color)->toBeNull()
+        ->and($revision->material_variant)->toBeNull()
+        ->and($revision->material_thickness)->toBeNull()
+        ->and($revision->material_thickness_unit)->toBeNull()
+        ->and($revision->observations)->toBeNull()
+        ->and($revision->design_characteristics)->toBeNull();
+});
+
+it('ya no muestra los Próximamente de SCRUM-83', function () {
+    scrum78Catalogs();
+
+    $this->actingAs(scrum78Author())
+        ->get(route('my-experiences.create'))
+        ->assertOk()
+        ->assertDontSee('data-task="SCRUM-83"', false);
 });

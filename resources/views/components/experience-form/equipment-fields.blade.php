@@ -1,10 +1,12 @@
-{{-- Máquina o tecnología láser (SCRUM-78). Los wire:model apuntan al componente Livewire que incluye
-     este bloque (propiedades machine_id y laser_technology_id). Reutilizable en SCRUM-83 y SCRUM-216.
+{{-- Máquina o tecnología láser (SCRUM-78) y software (SCRUM-83). Los wire:model apuntan al componente
+     Livewire que incluye este bloque (propiedades machine_id, laser_technology_id y software_id).
+     Reutilizable en SCRUM-216. Si no se pasa `software`, el selector de software no se muestra.
      Las reglas (obligatoriedad, catálogos activos, compatibilidad) las valida el backend. --}}
 @props([
     'machines',
     'laserTechnologies',
     'machineId' => null,
+    'software' => null,
 ])
 
 @php
@@ -47,3 +49,18 @@
         </flux:select>
     @endif
 </div>
+
+@if ($software !== null)
+    <flux:select
+        wire:model="software_id"
+        :label="__('Software')"
+    >
+        <flux:select.option value="">{{ __('Sin software') }}</flux:select.option>
+
+        @foreach ($software as $program)
+            <flux:select.option value="{{ $program->id }}">
+                {{ filled($program->version) ? $program->name.' '.$program->version : $program->name }}
+            </flux:select.option>
+        @endforeach
+    </flux:select>
+@endif
