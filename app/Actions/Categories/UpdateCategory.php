@@ -35,7 +35,7 @@ class UpdateCategory
             });
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages([
-                'name' => 'Ya existe una categoría con ese nombre para el tipo seleccionado.',
+                'name' => __('categories.duplicate_name'),
             ]);
         }
     }

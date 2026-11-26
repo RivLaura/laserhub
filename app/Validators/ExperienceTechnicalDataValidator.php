@@ -196,15 +196,15 @@ class ExperienceTechnicalDataValidator
             'design_characteristics' => ['nullable', 'string'],
             ...$contentRules,
         ], [
-            'material_id.required' => 'Debe seleccionar un material.',
-            'material_id.exists' => 'El material seleccionado no existe o está inactivo.',
-            'work_type_id.required' => 'Debe seleccionar un tipo de trabajo.',
-            'work_type_id.exists' => 'El tipo de trabajo seleccionado no existe o está inactivo.',
-            'machine_id.exists' => 'La máquina seleccionada no existe o está inactiva.',
-            'laser_technology_id.required_without' => 'Debe indicar una tecnología láser cuando no se selecciona una máquina.',
-            'laser_technology_id.exists' => 'La tecnología láser no existe o está inactiva.',
-            'software_id.exists' => 'El software seleccionado no existe o está inactivo.',
-            'material_thickness_unit.required_with' => 'Debe indicar la unidad del espesor.',
+            'material_id.required' => __('experiences.material_required'),
+            'material_id.exists' => __('experiences.material_invalid'),
+            'work_type_id.required' => __('experiences.work_type_required'),
+            'work_type_id.exists' => __('experiences.work_type_invalid'),
+            'machine_id.exists' => __('experiences.machine_invalid'),
+            'laser_technology_id.required_without' => __('experiences.technology_required'),
+            'laser_technology_id.exists' => __('experiences.technology_invalid'),
+            'software_id.exists' => __('experiences.software_invalid'),
+            'material_thickness_unit.required_with' => __('experiences.thickness_unit_required'),
         ]);
 
         if ($contentRules !== []) {
@@ -253,15 +253,15 @@ class ExperienceTechnicalDataValidator
         $machine = Machine::query()->with('laserTechnology')->find($machineId);
 
         if (! $machine?->laserTechnology) {
-            return ['machine_id' => 'La máquina no tiene una tecnología láser válida.'];
+            return ['machine_id' => __('experiences.machine_missing_technology')];
         }
 
         if (! $machineIsInherited && ! $machine->laserTechnology->active) {
-            return ['machine_id' => 'La máquina debe tener una tecnología láser activa.'];
+            return ['machine_id' => __('experiences.machine_inactive_technology')];
         }
 
         if ($technologyId !== null && $technologyId !== (int) $machine->laser_technology_id) {
-            return ['laser_technology_id' => 'La tecnología láser seleccionada no corresponde a la tecnología de la máquina.'];
+            return ['laser_technology_id' => __('experiences.machine_technology_mismatch')];
         }
 
         return [];

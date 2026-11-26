@@ -12,7 +12,7 @@ beforeEach(function () {
 test('reset password link screen can be rendered', function () {
     $response = $this->get(route('password.request'));
 
-    $response->assertOk();
+    $response->assertOk()->assertSee('¿Olvidaste tu contraseña?');
 });
 
 test('reset password link can be requested', function () {
@@ -20,9 +20,24 @@ test('reset password link can be requested', function () {
 
     $user = User::factory()->create();
 
-    $this->post(route('password.request'), ['email' => $user->email]);
+    $this->post(route('password.request'), ['email' => $user->email])
+        ->assertSessionHas('status', 'Te enviamos por correo electrónico un enlace para restablecer tu contraseña.');
 
-    Notification::assertSentTo($user, ResetPassword::class);
+    Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user) {
+        $message = $notification->toMail($user);
+        $expiration = config('auth.passwords.'.config('auth.defaults.passwords').'.expire');
+
+        expect($message->subject)->toBe('Restablecé tu contraseña')
+            ->and($message->actionText)->toBe('Restablecer contraseña')
+            ->and((string) $message->render())->toContain(
+                'se solicitó restablecer la contraseña de tu cuenta.',
+                "Este enlace para restablecer la contraseña vence en {$expiration} minutos.",
+                'Saludos,',
+                'copiá y pegá el siguiente enlace en tu navegador:',
+            );
+
+        return true;
+    });
 });
 
 test('reset password screen can be rendered', function () {
@@ -58,6 +73,7 @@ test('password can be reset with valid token', function () {
 
         $response
             ->assertSessionHasNoErrors()
+            ->assertSessionHas('status', 'Tu contraseña se restableció correctamente.')
             ->assertRedirect(route('login', absolute: false));
 
         return true;

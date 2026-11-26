@@ -41,7 +41,7 @@ class ListOwnExperiences
             || ! $user->can('experiences.update-own')
         ) {
             throw new AuthorizationException(
-                'No tiene permisos para consultar sus experiencias.'
+                __('experiences.own_list_forbidden')
             );
         }
 

@@ -33,7 +33,7 @@ class ListExperienceFormCatalogs
             )
         ) {
             throw new AuthorizationException(
-                'No tiene permisos para consultar los catálogos de experiencias.'
+                __('experiences.catalogs_forbidden')
             );
         }
 

@@ -68,7 +68,7 @@ class UpdateExperiencePhotoMetadata
 
             if ($validated === []) {
                 throw ValidationException::withMessages([
-                    'photo_metadata' => 'Debe indicar al menos un metadato válido para actualizar.',
+                    'photo_metadata' => __('experiences.photo_metadata_required'),
                 ]);
             }
 

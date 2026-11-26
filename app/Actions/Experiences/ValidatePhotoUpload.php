@@ -26,12 +26,12 @@ class ValidatePhotoUpload
                 ],
             ],
             [
-                'photo.required' => 'Debe seleccionar una imagen.',
-                'photo.file' => 'El archivo seleccionado no es válido.',
-                'photo.image' => 'El archivo debe ser una imagen válida.',
-                'photo.mimes' => 'La imagen debe estar en formato JPG, JPEG, PNG o WEBP.',
-                'photo.mimetypes' => 'El tipo de archivo de la imagen no está permitido.',
-                'photo.max' => 'La imagen no puede superar los 5 MB.',
+                'photo.required' => __('experiences.photo_required'),
+                'photo.file' => __('experiences.photo_invalid_file'),
+                'photo.image' => __('experiences.photo_invalid_image'),
+                'photo.mimes' => __('experiences.photo_format'),
+                'photo.mimetypes' => __('experiences.photo_media_type'),
+                'photo.max' => __('experiences.photo_max_size'),
             ]
         )->validate();
 

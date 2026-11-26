@@ -94,7 +94,7 @@
 
     {{-- SCRUM-69: el toggle de Flux mide 32px; se eleva a 44px sin tocar el vendor. --}}
     <style>
-        .auth-fields button[aria-label="Toggle password visibility"] {
+        .auth-fields button[x-data="fluxInputViewable"] {
             min-width: 44px;
             min-height: 44px;
         }

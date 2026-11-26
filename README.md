@@ -622,3 +622,15 @@ Configurá `APP_URL` con el origen HTTPS accesible desde el navegador de prueba 
 
 - **Prueba manual informada por la persona usuaria.** En el entorno local con Laravel Sail y MySQL, se registró una cuenta de prueba y se recibió el correo de verificación enviado por Brevo mediante `smtp-relay.brevo.com` en el puerto `587`. Al abrir el enlace recibido, la cuenta quedó verificada y se comprobó el acceso posterior.
 - **Pruebas automatizadas ejecutadas por Codex.** Después de integrar `develop`, Pest en Laravel Sail registró 78 pruebas aprobadas y 255 aserciones. La ejecución usó SQLite en memoria y el mailer `array`, con fallos SMTP simulados y sin envíos reales.
+
+## Idioma de la aplicación
+
+En cada entorno existente, actualizá las variables de configuración de Laravel
+a `APP_LOCALE=es` y `APP_FALLBACK_LOCALE=es`. En desarrollo local, los valores
+se guardan en el `.env` privado. En producción, configurá las variables mediante
+el mecanismo de despliegue del entorno.
+
+Si hay una caché de configuración, ejecutá `php artisan config:clear` para que
+Laravel vuelva a leer las variables. Si el despliegue usa configuración
+cacheada, regenerala con `php artisan config:cache` después de actualizar las
+variables. Con Sail, ejecutá esos comandos mediante `./vendor/bin/sail artisan`.

@@ -210,8 +210,14 @@ test('creation returns descriptive and technical errors in one JSON response', f
         ->postJson(route('experiences.own.store'), ['title' => ' ', 'material_id' => ''])
         ->assertUnprocessable()
         ->assertJsonValidationErrors([
-            'title', 'description', 'result', 'material_id', 'work_type_id', 'laser_technology_id',
-        ]);
+            'title' => 'El campo título es obligatorio.',
+            'description' => 'El campo descripción es obligatorio.',
+            'result' => 'El campo resultado es obligatorio.',
+            'material_id' => 'Debe seleccionar un material.',
+            'work_type_id' => 'Debe seleccionar un tipo de trabajo.',
+            'laser_technology_id' => 'Debe indicar una tecnología láser cuando no se selecciona una máquina.',
+        ])
+        ->assertJsonPath('message', 'Debe seleccionar un material. (y 5 errores más)');
 
     $this->assertDatabaseCount('experiences', 0);
     $this->assertDatabaseCount('experience_revisions', 0);

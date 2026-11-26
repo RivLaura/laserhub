@@ -29,7 +29,7 @@ class CreateModerationRecord
             Experience::STATUS_REJECTED,
         ], true)) {
             throw ValidationException::withMessages([
-                'decision' => 'La decisión de moderación no es válida.',
+                'decision' => __('moderation.invalid_decision'),
             ]);
         }
 
@@ -54,7 +54,7 @@ class CreateModerationRecord
 
             if ($experience->status !== Experience::STATUS_PENDING) {
                 throw ValidationException::withMessages([
-                    'experience' => 'Solo una experiencia pendiente puede ser moderada.',
+                    'experience' => __('moderation.pending_experience_required'),
                 ]);
             }
 
@@ -68,19 +68,19 @@ class CreateModerationRecord
 
             if ((int) $latestRevisionId !== $currentRevision->id) {
                 throw ValidationException::withMessages([
-                    'revision' => 'Solo puede moderarse la revisión vigente.',
+                    'revision' => __('moderation.current_revision_required'),
                 ]);
             }
 
             if ($currentRevision->submitted_at === null) {
                 throw ValidationException::withMessages([
-                    'revision' => 'La revisión debe enviarse antes de ser moderada.',
+                    'revision' => __('moderation.submitted_revision_required'),
                 ]);
             }
 
             if ($currentRevision->moderations()->exists()) {
                 throw ValidationException::withMessages([
-                    'revision' => 'Esta revisión ya tiene una decisión de moderación.',
+                    'revision' => __('moderation.already_decided'),
                 ]);
             }
 
@@ -89,7 +89,7 @@ class CreateModerationRecord
                 && ! $this->photoValidator->hasValidPhoto($currentRevision)
             ) {
                 throw ValidationException::withMessages([
-                    'photos' => 'La revisión debe tener una fotografía válida para ser aprobada.',
+                    'photos' => __('moderation.approval_photo_required'),
                 ]);
             }
 
@@ -98,7 +98,7 @@ class CreateModerationRecord
                 && trim((string) $reason) === ''
             ) {
                 throw ValidationException::withMessages([
-                    'reason' => 'Debe indicar el motivo del rechazo.',
+                    'reason' => __('moderation.rejection_reason_required'),
                 ]);
             }
 
