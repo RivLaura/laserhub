@@ -2,6 +2,7 @@
 
 namespace App\Services\Ai;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -15,14 +16,34 @@ use Throwable;
  * registra cada consulta sin datos del usuario: nunca la consulta, el answer, el mensaje
  * ni la traza de una excepción. Guía: docs/assistant-http-contract.md.
  *
+ * health() (SCRUM-201) informa la disponibilidad de los proveedores de la cadena, para
+ * que el frontend avise antes de consultar. También nunca lanza.
+ *
  * @phpstan-import-type RagResponse from RagService
  * @phpstan-import-type Source from RagService
  *
  * @phpstan-type ChatbotResponse array{question: string, status: string, origin: string, backed_by_community: bool, notice: string, answer: ?string, orientation_label: ?string, disclaimer: string, unverified_warning: ?string, sources: list<Source>, sources_label: ?string, provider: ?string, degraded: bool, timestamp: string, response_time_ms: int}
+ * @phpstan-type ProviderHealth array{name: string, role: string, configured: bool, reachable: bool, cooling_down: bool, simulated: bool, detail: ?string}
+ * @phpstan-type HealthResponse array{status: string, notice: string, sources_available: bool, providers: list<ProviderHealth>, checked_at: string}
  */
 class ChatbotService
 {
-    public function __construct(private readonly RagService $rag) {}
+    public const HEALTH_OK = 'ok';
+
+    public const HEALTH_DEGRADED = 'degraded';
+
+    public const HEALTH_UNAVAILABLE = 'unavailable';
+
+    /** Clave de caché del resultado de health(). */
+    public const HEALTH_CACHE_KEY = 'ai:health';
+
+    /** Detalle fijo cuando el del proveedor podría exponer datos sensibles. */
+    private const UNSAFE_DETAIL = 'Detalle no disponible.';
+
+    public function __construct(
+        private readonly RagService $rag,
+        private readonly AiManager $ai,
+    ) {}
 
     /**
      * @return ChatbotResponse
@@ -52,6 +73,141 @@ class ChatbotService
         ]);
 
         return $result;
+    }
+
+    /**
+     * Disponibilidad del asistente (SCRUM-201). Nunca lanza: ante cualquier falla
+     * devuelve unavailable. Se cachea ai.health.cache_seconds segundos (0: sin caché).
+     *
+     * - ok: el principal responde y no está en pausa;
+     * - degraded: solo responde el alternativo, o el principal responde pero está en pausa;
+     * - unavailable: no responde ninguno, o no hay proveedores.
+     *
+     * sources_available es siempre true: la búsqueda de experiencias no depende de la IA,
+     * así que aun sin proveedores el asistente devuelve las fuentes (sources_only).
+     *
+     * @return HealthResponse
+     */
+    public function health(): array
+    {
+        try {
+            $seconds = (int) config('ai.health.cache_seconds', 30);
+
+            return $seconds > 0
+                ? Cache::remember(self::HEALTH_CACHE_KEY, $seconds, fn (): array => $this->checkHealth())
+                : $this->checkHealth();
+        } catch (Throwable $e) {
+            $this->log('error', 'Error inesperado al verificar el asistente', ['exception' => $e::class]);
+
+            return $this->healthResponse([]);
+        }
+    }
+
+    /**
+     * @return HealthResponse
+     */
+    private function checkHealth(): array
+    {
+        $providers = [];
+
+        foreach (array_values($this->ai->chainNames()) as $index => $name) {
+            $providers[] = $this->providerHealth($name, $index === 0 ? 'primary' : 'fallback');
+        }
+
+        return $this->healthResponse($providers);
+    }
+
+    /**
+     * Estado de un proveedor. Si está simulado como caído o no está configurado, no se
+     * llama a su health() (sin HTTP). Una falla del proveedor se informa como no
+     * disponible, sin el mensaje de la excepción.
+     *
+     * @return ProviderHealth
+     */
+    private function providerHealth(string $name, string $role): array
+    {
+        $health = [
+            'name' => $name,
+            'role' => $role,
+            'configured' => false,
+            'reachable' => false,
+            'cooling_down' => false,
+            'simulated' => false,
+            'detail' => null,
+        ];
+
+        try {
+            $health['cooling_down'] = $this->ai->isCoolingDown($name);
+            $health['simulated'] = $this->ai->isSimulatedUnavailable($name);
+            $provider = $this->ai->make($name);
+            $health['configured'] = $provider->isConfigured();
+
+            if ($health['simulated']) {
+                $health['detail'] = 'Caída simulada (AI_SIMULATE_UNAVAILABLE).';
+            } elseif (! $health['configured']) {
+                $health['detail'] = 'El proveedor no está configurado.';
+            } else {
+                $result = $provider->health();
+                $health['reachable'] = $result['reachable'];
+                $health['detail'] = $this->safeDetail($result['detail']);
+            }
+        } catch (Throwable $e) {
+            $this->log('error', 'Error inesperado al verificar un proveedor de IA', ['provider' => $name, 'exception' => $e::class]);
+            $health['reachable'] = false;
+            $health['detail'] = 'No se pudo verificar el proveedor.';
+        }
+
+        return $health;
+    }
+
+    /**
+     * @param  list<ProviderHealth>  $providers
+     * @return HealthResponse
+     */
+    private function healthResponse(array $providers): array
+    {
+        $primary = $providers[0] ?? null;
+        $anyReachable = array_filter($providers, fn (array $provider): bool => $provider['reachable']) !== [];
+
+        $status = match (true) {
+            $primary !== null && $primary['reachable'] && ! $primary['cooling_down'] => self::HEALTH_OK,
+            $anyReachable => self::HEALTH_DEGRADED,
+            default => self::HEALTH_UNAVAILABLE,
+        };
+
+        $notice = config("ai.messages.health.{$status}");
+
+        return [
+            'status' => $status,
+            'notice' => is_string($notice) && $notice !== '' ? $notice : (string) config('ai.messages.ai_unavailable'),
+            'sources_available' => true,
+            'providers' => $providers,
+            'checked_at' => now()->toIso8601String(),
+        ];
+    }
+
+    /**
+     * El detalle de health() de cada proveedor es un texto fijo, pero un proveedor nuevo
+     * podría incluir una URL, una clave o un mensaje crudo: en ese caso se reemplaza.
+     */
+    private function safeDetail(?string $detail): ?string
+    {
+        if ($detail === null || trim($detail) === '') {
+            return null;
+        }
+
+        $unsafe = mb_strlen($detail) > 200
+            || preg_match('/[\r\n]|https?:\/\/|www\./i', $detail) === 1;
+
+        foreach ((array) config('ai.providers', []) as $provider) {
+            $key = is_array($provider) ? ($provider['api_key'] ?? null) : null;
+
+            if (is_string($key) && $key !== '' && str_contains($detail, $key)) {
+                $unsafe = true;
+            }
+        }
+
+        return $unsafe ? self::UNSAFE_DETAIL : $detail;
     }
 
     /**

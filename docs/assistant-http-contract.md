@@ -7,8 +7,9 @@ SCRUM-194 · Para la integración del frontend (Alejandro, SCRUM-171 y SCRUM-197
 | Método | Ruta | Nombre Laravel | Respuesta exitosa |
 |---|---|---|---|
 | POST | `/assistant/ask` | `assistant.ask` | `200` con la respuesta del asistente |
+| GET | `/assistant/health` | `assistant.health` | `200` (`ok` o `degraded`) o `503` (`unavailable`) con el estado del asistente |
 
-La ruta usa los middleware `web`, `auth`, `verified` y `throttle:assistant` (ver [Límite de consultas](#límite-de-consultas)). La sesión web se transmite con la cookie del navegador: desde el mismo origen, usar `fetch` con `credentials: 'same-origin'`.
+Las dos rutas usan los middleware `web`, `auth` y `verified`. `assistant.ask` usa además `throttle:assistant` (ver [Límite de consultas](#límite-de-consultas)) y `assistant.health`, `throttle:30,1` (ver [Disponibilidad del asistente](#disponibilidad-del-asistente)). La sesión web se transmite con la cookie del navegador: desde el mismo origen, usar `fetch` con `credentials: 'same-origin'`.
 
 Al ser un `POST` del grupo `web`, exige el token CSRF:
 - enviar el header `X-XSRF-TOKEN` con el valor de la cookie `XSRF-TOKEN` (lo hace Axios solo), o `X-CSRF-TOKEN` con el token del `<meta name="csrf-token">`;
@@ -210,16 +211,94 @@ El header `Retry-After` trae el mismo valor en segundos (además vienen `X-RateL
 
 **Qué hacer en el frontend:** mostrar `message` y deshabilitar el envío hasta que pasen `retry_after` segundos (por ejemplo, con una cuenta regresiva). No reintentar automáticamente antes.
 
+## Disponibilidad del asistente
+
+SCRUM-201. Permite saber, antes de consultar, si la IA está disponible: por ejemplo, para mostrar un aviso al abrir el chat.
+
+```http
+GET /assistant/health
+Accept: application/json
+```
+
+| Campo | Tipo |
+|---|---|
+| `status` | Cadena: `ok`, `degraded` o `unavailable`. |
+| `notice` | Cadena para mostrar al usuario, según `status`. |
+| `sources_available` | Booleano, siempre `true`: la búsqueda de experiencias no depende de la IA. |
+| `providers` | Arreglo con un objeto por proveedor de la cadena: el principal y, si hay, el alternativo. |
+| `providers[].name` | Cadena: `gemini` u `ollama`. |
+| `providers[].role` | Cadena: `primary` o `fallback`. |
+| `providers[].configured` | Booleano: tiene la configuración necesaria (por ejemplo, la clave de Gemini). |
+| `providers[].reachable` | Booleano: respondió a la verificación. |
+| `providers[].cooling_down` | Booleano: está en pausa tras una falla reciente ([contingencia](ai/contingencia.md#pausa-de-proveedores-caídos)). |
+| `providers[].simulated` | Booleano: caída simulada para demostraciones (`AI_SIMULATE_UNAVAILABLE`, nunca en producción). |
+| `providers[].detail` | Cadena o `null`: texto de diagnóstico. Nunca trae URL, clave ni mensajes internos. |
+| `checked_at` | Cadena ISO 8601: cuándo se verificó. |
+
+| `status` | Cuándo | HTTP |
+|---|---|---|
+| `ok` | El principal responde y no está en pausa. | `200` |
+| `degraded` | Solo responde el alternativo, o el principal responde pero está en pausa. | `200` |
+| `unavailable` | No responde ningún proveedor, o no hay ninguno configurado. | `503` |
+
+Con `unavailable`, `POST /assistant/ask` **sigue funcionando**: devuelve las experiencias que coinciden sin redacción de la IA (`origin: sources_only`, `degraded: true`).
+
+Ejemplos con datos ficticios:
+
+```json
+{
+  "status": "ok",
+  "notice": "El asistente de IA está disponible.",
+  "sources_available": true,
+  "providers": [
+    {"name": "gemini", "role": "primary", "configured": true, "reachable": true, "cooling_down": false, "simulated": false, "detail": "API disponible."},
+    {"name": "ollama", "role": "fallback", "configured": true, "reachable": true, "cooling_down": false, "simulated": false, "detail": "Modelos disponibles."}
+  ],
+  "checked_at": "2026-11-27T10:00:00+00:00"
+}
+```
+
+```json
+{
+  "status": "degraded",
+  "notice": "El asistente de IA funciona con el proveedor de respaldo: las respuestas pueden tardar más de lo habitual.",
+  "sources_available": true,
+  "providers": [
+    {"name": "gemini", "role": "primary", "configured": true, "reachable": false, "cooling_down": false, "simulated": true, "detail": "Caída simulada (AI_SIMULATE_UNAVAILABLE)."},
+    {"name": "ollama", "role": "fallback", "configured": true, "reachable": true, "cooling_down": false, "simulated": false, "detail": "Modelos disponibles."}
+  ],
+  "checked_at": "2026-11-27T10:00:00+00:00"
+}
+```
+
+```json
+{
+  "status": "unavailable",
+  "notice": "El asistente de IA no está disponible en este momento. Igual podés consultar: te mostramos las experiencias aprobadas que coinciden, sin redacción de la IA.",
+  "sources_available": true,
+  "providers": [
+    {"name": "gemini", "role": "primary", "configured": true, "reachable": false, "cooling_down": true, "simulated": false, "detail": "Sin conexión con la API."}
+  ],
+  "checked_at": "2026-11-27T10:00:00+00:00"
+}
+```
+
+- **Caché:** el resultado se guarda 30 segundos (`AI_HEALTH_CACHE_SECONDS`; con `0` no se cachea), así que puede reflejar el estado de hasta ese tiempo atrás (`checked_at`). Un proveedor simulado o sin configurar no se consulta.
+- **Límite:** tiene su propio límite de 30 pedidos por minuto por usuario y **no consume** el [límite de consultas](#límite-de-consultas) del asistente. Al pasarlo, responde `429` con el formato estándar de Laravel.
+
+**Qué hacer en el frontend:** consultarlo al abrir el chat. Con `degraded` o `unavailable`, mostrar el `notice` como aviso, **sin bloquear** la consulta: el asistente igual devuelve experiencias. No hace falta consultarlo antes de cada pregunta.
+
 ## Errores
 
 | Estado | Cuándo ocurre |
 |---|---|
 | `401` | Sin sesión, con `Accept: application/json`. |
 | `403` | Usuario autenticado que no verificó su correo. |
-| `405` | Método distinto de `POST` (por ejemplo `GET`). |
+| `405` | Método no admitido (por ejemplo `GET /assistant/ask`). |
 | `419` | Falta el token CSRF o venció la sesión. |
 | `422` | `question` falta, no es una cadena, está vacía o supera el máximo. |
-| `429` | El usuario superó el límite de consultas por minuto o por día. Cuerpo `{message, retry_after}` y header `Retry-After`; ver [Límite de consultas](#límite-de-consultas). |
+| `429` | El usuario superó el límite de consultas por minuto o por día. Cuerpo `{message, retry_after}` y header `Retry-After`; ver [Límite de consultas](#límite-de-consultas). En `GET /assistant/health`, más de 30 pedidos por minuto. |
+| `503` | Solo en `GET /assistant/health`: ningún proveedor de IA disponible (`status: unavailable`). El cuerpo es el mismo de un `200`. |
 
 La IA nunca produce un `500`: sus fallas vienen como `200` con `status` `unavailable` o `degraded: true`. Los errores JSON incluyen `message`; en `422`, `errors` agrupa los mensajes por campo (el texto depende del idioma).
 
