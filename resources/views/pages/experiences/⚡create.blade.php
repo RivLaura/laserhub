@@ -101,7 +101,7 @@ new #[Title('Publicar experiencia')] class extends Component
                     : $this->blankToNull($this->laser_technology_id),
                 'material_color' => $this->blankToNull($this->material_color),
                 'material_variant' => $this->blankToNull($this->material_variant),
-                'material_thickness' => $this->blankToNull($this->material_thickness),
+                'material_thickness' => $this->blankToNull($this->normalizeDecimal($this->material_thickness)),
                 'material_thickness_unit' => $this->blankToNull($this->material_thickness_unit),
                 'software_id' => $this->blankToNull($this->software_id),
                 'observations' => $this->blankToNull($this->observations),
@@ -136,6 +136,20 @@ new #[Title('Publicar experiencia')] class extends Component
     private function blankToNull(int|string|null $value): int|string|null
     {
         return $value === '' ? null : $value;
+    }
+
+    /**
+     * Coma decimal (acuerdo con Laura del 27/11): "3,5" → "3.5" solo si hay una única coma y ningún punto.
+     * Cualquier otro caso ("1.234,5", "1,2,3", texto sin coma) se envía tal cual y lo valida el backend.
+     * No es una regla de negocio: solo adapta el separador decimal local.
+     */
+    private function normalizeDecimal(string $value): string
+    {
+        if (substr_count($value, ',') === 1 && ! str_contains($value, '.')) {
+            return str_replace(',', '.', $value);
+        }
+
+        return $value;
     }
 
     private function user(): User
