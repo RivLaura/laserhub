@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\Experience;
+use App\Models\ExperienceRevision;
+use App\Observers\ExperienceEmbeddingCleanup;
+use App\Observers\ExperienceEmbeddingObserver;
 use App\Services\Ai\AiManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -31,6 +35,20 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureAssistantRateLimit();
+        $this->configureEmbeddingSync();
+    }
+
+    /**
+     * Sincronización del índice de embeddings con la moderación (SCRUM-193), sin tocar
+     * los modelos. ExperienceEmbeddingObserver corre después del commit; la limpieza
+     * previa a un borrado físico corre en línea, porque la FK de los embeddings es
+     * restrictOnDelete. Guía: docs/ai/embeddings.md.
+     */
+    private function configureEmbeddingSync(): void
+    {
+        Experience::observe(ExperienceEmbeddingObserver::class);
+        Experience::forceDeleting(fn (Experience $experience) => $this->app->make(ExperienceEmbeddingCleanup::class)->experienceForceDeleting($experience));
+        ExperienceRevision::deleting(fn (ExperienceRevision $revision) => $this->app->make(ExperienceEmbeddingCleanup::class)->revisionDeleting($revision));
     }
 
     /**

@@ -2,7 +2,7 @@
 
 `App\Services\Ai\EmbeddingService` genera y mantiene un vector (embedding) por cada experiencia publicable, y busca las más parecidas a una consulta por similitud coseno.
 
-> **Todavía no lo usa el RAG.** El asistente sigue recuperando con `StructuredRetriever` (SCRUM-159). La búsqueda vectorial se integra al flujo en SCRUM-203, junto con la calibración del umbral. La sincronización automática al moderar (aprobar, rechazar, eliminar) es SCRUM-193; mientras tanto, el índice se actualiza con los comandos.
+> **Todavía no lo usa el RAG.** El asistente sigue recuperando con `StructuredRetriever` (SCRUM-159). La búsqueda vectorial se integra al flujo en SCRUM-203, junto con la calibración del umbral. El índice se mantiene solo al moderar (ver [Sincronización al moderar](#sincronización-al-moderar), SCRUM-193).
 
 ## Qué se indexa
 
@@ -24,7 +24,7 @@ Hay un embedding por revisión + proveedor + modelo. Los vectores de modelos dis
 
 - Al indexar una experiencia, los embeddings de sus **revisiones anteriores** (una revisión nueva aprobada reemplaza a la anterior).
 - En cada pasada completa (`generate` o `regenerate`), los de experiencias que **ya no son publicables**: rechazadas, eliminadas o con una revisión nueva sin aprobar.
-- `forget($experience)` borra los de todas sus revisiones (lo usará SCRUM-193 al moderar).
+- `forget($experience)` borra los de todas sus revisiones (lo usa la sincronización al moderar).
 
 ## Comandos
 
@@ -52,7 +52,28 @@ Embeddings escritos: 10
 
 ## Tarea programada
 
-Con `AI_EMBEDDINGS_SCHEDULE=true`, `ai:embeddings:generate` corre todos los días a las 03:00. Requiere el scheduler de Laravel (`schedule:run` cada minuto, o `schedule:work` en desarrollo). Está apagada por defecto: hasta SCRUM-193, el índice se actualiza a mano o con esta tarea.
+Con `AI_EMBEDDINGS_SCHEDULE=true`, `ai:embeddings:generate` corre todos los días a las 03:00. Requiere el scheduler de Laravel (`schedule:run` cada minuto, o `schedule:work` en desarrollo). Está apagada por defecto: la sincronización al moderar mantiene el índice, y esta tarea es una red de seguridad.
+
+## Sincronización al moderar
+
+SCRUM-193. `App\Observers\ExperienceEmbeddingObserver`, registrado en `AppServiceProvider` (sin tocar el modelo ni las Actions), mantiene el índice al día:
+
+| Evento de `Experience` | Qué hace |
+|---|---|
+| `updated`, solo si cambió `status` | Si quedó publicable (por ejemplo, se aprobó), la indexa con la revisión vigente. Si no (modificada y pendiente, rechazada), la quita del índice. |
+| `deleted` (eliminación lógica) | La quita del índice. |
+| `restored` | Igual que `updated`: si es publicable, la indexa. |
+
+- **Después del commit** (`ShouldHandleEventsAfterCommit`): las Actions de moderación cambian el estado dentro de `DB::transaction`. Si la transacción hace rollback, el índice no se toca.
+- **Sync o cola:** con `AI_EMBEDDINGS_QUEUE=sync` (por defecto) indexa en línea, al terminar la moderación. Con otra conexión encola `App\Jobs\IndexExperienceEmbedding` (3 intentos, 60 s entre cada uno; reintenta si fallaron todos los proveedores) y necesita un worker (`queue:work`). Quitar del índice no necesita la IA: siempre es en línea.
+- **Una falla nunca afecta la moderación:** todo está en `try/catch`. Se registra solo `experience_id`, la acción y la clase de la excepción. Si un proveedor falla, la aprobación se completa igual y la experiencia queda sin indexar hasta el próximo `generate`.
+- **Se apaga** con `AI_EMBEDDINGS_AUTO_GENERATE=false` (en los tests está forzado así; `EmbeddingSyncTest` lo activa).
+- **Borrado físico:** la FK de `experience_embeddings` es `restrictOnDelete`, así que `App\Observers\ExperienceEmbeddingCleanup` borra los embeddings **en línea, antes** de borrar una revisión (`ExperienceRevision::deleting`) y antes de un `forceDelete` de la experiencia. Corre siempre, aunque `auto_generate` esté apagado. No puede esperar al commit: con `ShouldHandleEventsAfterCommit` el borrado llegaría primero y la FK lo bloquearía.
+
+**Red de seguridad.** `ai:embeddings:generate` (y la tarea diaria, si está activa) corrige lo que la sincronización no ve:
+- experiencias que quedaron sin indexar porque el proveedor estaba caído al aprobar;
+- cambios de estado con un update masivo (`Experience::where(...)->update(...)`), que no disparan eventos de Eloquent;
+- cambios de catálogo: renombrar un material, una máquina o un tipo de trabajo cambia el texto técnico (y su hash) sin cambiar el `status` de la experiencia.
 
 ## Búsqueda
 
