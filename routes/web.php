@@ -20,6 +20,7 @@ use App\Http\Controllers\OwnExperiencePhotoReplaceController;
 use App\Http\Controllers\OwnExperiencePhotoUploadController;
 use App\Http\Controllers\OwnExperienceTechnicalInformationController;
 use App\Http\Controllers\OwnExperienceTechnicalParametersController;
+use App\Models\Category;
 use App\Models\Experience;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
@@ -47,6 +48,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('mis-experiencias/nueva', 'pages::experiences.create')
         ->name('my-experiences.create');
     // --- Fin SCRUM-78 ---
+
+    // --- SCRUM-138: gestión visual de categorías ---
+    Route::livewire('/administracion/categorias', 'pages::administration.categories.index')
+        ->can('viewAny', Category::class)
+        ->name('administration.categories.index');
+
+    Route::livewire('/administracion/categorias/{category}', 'pages::administration.categories.show')
+        ->where('category', '[1-9][0-9]*')
+        ->can('viewAny', Category::class)
+        ->name('administration.categories.show');
+    // --- Fin SCRUM-138 ---
 
     // --- SCRUM-194 (asistente de IA) ---
     // Bloque aislado del módulo de IA. Contrato: docs/assistant-http-contract.md.
