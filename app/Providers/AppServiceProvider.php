@@ -4,8 +4,12 @@ namespace App\Providers;
 
 use App\Services\Ai\AiManager;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -26,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureAssistantRateLimit();
     }
 
     /**
@@ -48,5 +53,31 @@ class AppServiceProvider extends ServiceProvider
                 ->uncompromised()
             : null,
         );
+    }
+
+    /**
+     * Límite de consultas al asistente de IA (SCRUM-200), usado por la ruta assistant.ask
+     * con throttle:assistant. Dos topes por usuario (por minuto y por día), con claves
+     * distintas; la IP solo si no hay usuario. Los valores se leen de config('ai.assistant')
+     * en cada petición, y nunca bajan de 1. Al pasarse: 429 JSON con Retry-After.
+     */
+    private function configureAssistantRateLimit(): void
+    {
+        RateLimiter::for('assistant', function (Request $request): array {
+            $key = (string) ($request->user()?->getAuthIdentifier() ?? $request->ip());
+            $response = fn (Request $request, array $headers): JsonResponse => response()->json([
+                'message' => (string) config('ai.messages.rate_limited'),
+                'retry_after' => (int) ($headers['Retry-After'] ?? 60),
+            ], 429, $headers);
+
+            return [
+                Limit::perMinute(max(1, (int) config('ai.assistant.rate_limit_per_minute', 10)))
+                    ->by('assistant-minute:'.$key)
+                    ->response($response),
+                Limit::perDay(max(1, (int) config('ai.assistant.rate_limit_per_day', 200)))
+                    ->by('assistant-day:'.$key)
+                    ->response($response),
+            ];
+        });
     }
 }

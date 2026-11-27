@@ -8,7 +8,7 @@ SCRUM-194 · Para la integración del frontend (Alejandro, SCRUM-171 y SCRUM-197
 |---|---|---|---|
 | POST | `/assistant/ask` | `assistant.ask` | `200` con la respuesta del asistente |
 
-La ruta usa los middleware `web`, `auth` y `verified`. La sesión web se transmite con la cookie del navegador: desde el mismo origen, usar `fetch` con `credentials: 'same-origin'`.
+La ruta usa los middleware `web`, `auth`, `verified` y `throttle:assistant` (ver [Límite de consultas](#límite-de-consultas)). La sesión web se transmite con la cookie del navegador: desde el mismo origen, usar `fetch` con `credentials: 'same-origin'`.
 
 Al ser un `POST` del grupo `web`, exige el token CSRF:
 - enviar el header `X-XSRF-TOKEN` con el valor de la cookie `XSRF-TOKEN` (lo hace Axios solo), o `X-CSRF-TOKEN` con el token del `<meta name="csrf-token">`;
@@ -19,7 +19,7 @@ Al ser un `POST` del grupo `web`, exige el token CSRF:
 |---|---|
 | Visitante | `401` |
 | Autenticado sin verificar el correo | `403` |
-| Autenticado y verificado (cualquier rol) | `200` |
+| Autenticado y verificado (cualquier rol) | `200`, o `429` si superó el límite de consultas |
 
 ## Pedido
 
@@ -181,6 +181,35 @@ En resumen (reglas completas en la [nota para el frontend de rag.md](ai/rag.md#t
 
 **Tiempo de respuesta.** Puede tardar varios segundos, y más con Ollama o cuando hay una corrección por valores no verificados. Mostrar un estado de "pensando" y deshabilitar el envío hasta recibir la respuesta.
 
+## Límite de consultas
+
+SCRUM-200. Cada usuario tiene dos topes que se aplican a la vez, para cuidar la cuota de Gemini y evitar abusos:
+
+| Tope | Por defecto | Variable de entorno |
+|---|---|---|
+| Por minuto | 10 consultas | `AI_RATE_LIMIT_PER_MINUTE` |
+| Por día | 200 consultas | `AI_RATE_LIMIT_PER_DAY` |
+
+- El límite es **por usuario**: lo que consulta uno no afecta a otro.
+- Cuenta **todo pedido** que pasa `auth` y `verified`, también los inválidos (`422`): el límite se aplica antes de validar la consulta. Un visitante recibe `401` y un usuario sin verificar `403`, sin consumir el límite.
+- Al pasarse, la respuesta es `429`, no se consulta al modelo y el cuerpo es:
+
+```json
+{
+  "message": "Hiciste demasiadas consultas seguidas. Esperá un momento y volvé a intentar.",
+  "retry_after": 42
+}
+```
+
+| Campo | Tipo |
+|---|---|
+| `message` | Cadena para mostrar al usuario. |
+| `retry_after` | Entero: segundos que faltan para poder volver a consultar. Con el tope diario puede ser de horas. |
+
+El header `Retry-After` trae el mismo valor en segundos (además vienen `X-RateLimit-Limit` y `X-RateLimit-Remaining`).
+
+**Qué hacer en el frontend:** mostrar `message` y deshabilitar el envío hasta que pasen `retry_after` segundos (por ejemplo, con una cuenta regresiva). No reintentar automáticamente antes.
+
 ## Errores
 
 | Estado | Cuándo ocurre |
@@ -190,7 +219,7 @@ En resumen (reglas completas en la [nota para el frontend de rag.md](ai/rag.md#t
 | `405` | Método distinto de `POST` (por ejemplo `GET`). |
 | `419` | Falta el token CSRF o venció la sesión. |
 | `422` | `question` falta, no es una cadena, está vacía o supera el máximo. |
-| `429` | Demasiadas consultas: lo agregará SCRUM-200 (límite por usuario). |
+| `429` | El usuario superó el límite de consultas por minuto o por día. Cuerpo `{message, retry_after}` y header `Retry-After`; ver [Límite de consultas](#límite-de-consultas). |
 
 La IA nunca produce un `500`: sus fallas vienen como `200` con `status` `unavailable` o `degraded: true`. Los errores JSON incluyen `message`; en `422`, `errors` agrupa los mensajes por campo (el texto depende del idioma).
 
