@@ -234,6 +234,25 @@ it('normaliza la coma solo en valores numéricos', function (string $type, strin
     'texto con coma' => ['text', '3,5', '3,5'],
 ]);
 
+// Pedido de Laura (27/11): los parámetros numéricos no tienen las restricciones del espesor
+// (ni máximo de 3 decimales ni bloqueo de negativos). La pantalla tampoco las agrega.
+it('guarda números negativos y con más de 3 decimales tal como se escribieron', function () {
+    $owner = scrum87Owner();
+    [$experience, $revision] = scrum87Experience($owner);
+
+    $page = scrum87Page($owner, $experience)
+        ->call('addParameter')
+        ->call('addParameter');
+
+    scrum87FillRow($page, 0, ['value_type' => 'number', 'name' => 'Desfase', 'value' => '-3,5']);
+    scrum87FillRow($page, 1, ['value_type' => 'number', 'name' => 'Intervalo', 'value' => '0,12345']);
+
+    $page->call('saveParameters')->assertHasNoErrors();
+
+    expect($revision->technicalParameters()->orderBy('display_order')->pluck('value')->all())
+        ->toBe(['-3.5', '0.12345']);
+});
+
 it('limpia el valor al cambiar el tipo', function () {
     $owner = scrum87Owner();
     [$experience] = scrum87Experience($owner, [
