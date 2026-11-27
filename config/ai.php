@@ -103,6 +103,8 @@ return [
 
     'messages' => [
         'ai_unavailable' => 'El asistente de IA no está disponible en este momento. El resto de la plataforma sigue funcionando.',
+        // Límite de consultas superado (SCRUM-200): cuerpo del 429.
+        'rate_limited' => 'Hiciste demasiadas consultas seguidas. Esperá un momento y volvé a intentar.',
 
         'community' => 'Respuesta respaldada por experiencias aprobadas de Comunidad Láser.',
         'partial_work' => 'Respaldo parcial: hay experiencias de :found, pero no de :requested. Sus valores no son trasladables al trabajo que pediste.',
@@ -203,10 +205,18 @@ return [
     | caracteres de la consulta; una más larga da 422. Contrato para el
     | frontend: docs/assistant-http-contract.md.
     |
+    | Límite de consultas por usuario (SCRUM-200): cuida la cuota de Gemini y
+    | evita abusos. El limitador 'assistant' (AppServiceProvider) aplica los
+    | dos topes a la vez; al pasarse responde 429 con messages.rate_limited.
+    |
     */
 
     'assistant' => [
         'max_question_length' => (int) env('AI_MAX_QUESTION_LENGTH', 1000),
+
+        // Consultas por minuto y por día de cada usuario (mínimo efectivo: 1).
+        'rate_limit_per_minute' => (int) env('AI_RATE_LIMIT_PER_MINUTE', 10),
+        'rate_limit_per_day' => (int) env('AI_RATE_LIMIT_PER_DAY', 200),
     ],
 
     /*

@@ -49,8 +49,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // --- SCRUM-194 (asistente de IA) ---
     // Bloque aislado del módulo de IA. Contrato: docs/assistant-http-contract.md.
-    // El límite de consultas (throttle) lo agrega SCRUM-200.
+    // Límite de consultas por usuario (SCRUM-200): limitador 'assistant' en
+    // AppServiceProvider, con los valores de config('ai.assistant').
     Route::post('/assistant/ask', AssistantController::class)
+        ->middleware('throttle:assistant')
         ->name('assistant.ask');
     // --- Fin SCRUM-194 ---
 
