@@ -461,12 +461,22 @@ return [
     | es el tamaño de cada lote de experiencias. Todavía no lo usa el RAG
     | (SCRUM-203).
     |
+    | Sincronización al moderar (SCRUM-193): con 'auto_generate', aprobar una
+    | experiencia la indexa y modificarla, rechazarla o eliminarla la quita,
+    | después del commit. 'queue_connection' en 'sync' indexa en línea; otra
+    | conexión encola IndexExperienceEmbedding y necesita queue:work. Una falla
+    | de la IA nunca afecta la moderación.
+    |
     */
 
     'embeddings' => [
         'schedule' => (bool) env('AI_EMBEDDINGS_SCHEDULE', false),
 
         'chunk_size' => (int) env('AI_EMBEDDINGS_CHUNK_SIZE', 50),
+
+        'auto_generate' => (bool) env('AI_EMBEDDINGS_AUTO_GENERATE', true),
+
+        'queue_connection' => env('AI_EMBEDDINGS_QUEUE', 'sync'),
     ],
 
 ];

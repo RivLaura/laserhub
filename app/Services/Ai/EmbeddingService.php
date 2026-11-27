@@ -25,10 +25,11 @@ use Illuminate\Support\Facades\Log;
  * - search() calcula la similitud coseno en PHP (MySQL no la ofrece).
  *
  * Todavía no lo usa el RAG: la búsqueda vectorial se integra en SCRUM-203. La
- * sincronización al moderar es SCRUM-193.
+ * sincronización al moderar la hace ExperienceEmbeddingObserver (SCRUM-193).
  *
  * @phpstan-type ProviderReport array{model: string, written: int, skipped: int, failed: int}
  * @phpstan-type SyncReport array{experiences: int, written: int, removed: int, providers: array<string, ProviderReport>}
+ * @phpstan-type ExperienceReport array{publishable: bool, written: int, providers: array<string, ProviderReport>}
  * @phpstan-type SearchHit array{experience: Experience, revision: ExperienceRevision, similarity: float}
  */
 class EmbeddingService
@@ -46,11 +47,31 @@ class EmbeddingService
      */
     public function index(Experience $experience, bool $force = false): int
     {
+        return $this->indexWithReport($experience, $force)['written'];
+    }
+
+    /**
+     * Como index(), pero con el detalle por proveedor y si la experiencia es publicable.
+     * Lo usa IndexExperienceEmbedding (SCRUM-193) para reintentar si fallaron todos.
+     *
+     * @return ExperienceReport
+     */
+    public function indexWithReport(Experience $experience, bool $force = false): array
+    {
         $report = $this->emptyReport();
 
-        $this->indexInto($experience, $force, $report);
+        $revisionId = $this->indexInto($experience, $force, $report);
 
-        return $report['written'];
+        return ['publishable' => $revisionId !== null, 'written' => $report['written'], 'providers' => $report['providers']];
+    }
+
+    /**
+     * Borra los embeddings de una revisión. Lo usa la limpieza previa al borrado de una
+     * revisión (SCRUM-193): la FK es restrictOnDelete.
+     */
+    public function forgetRevision(ExperienceRevision $revision): void
+    {
+        ExperienceEmbedding::query()->where('experience_revision_id', $revision->id)->delete();
     }
 
     /**
