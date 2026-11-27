@@ -62,6 +62,8 @@ La caída simulada no hace la llamada a Gemini ni lo pone en pausa, así que al 
 
 El usuario ve el mensaje `config('ai.messages.ai_unavailable')`: *"El asistente de IA no está disponible en este momento. El resto de la plataforma sigue funcionando."* (lo muestra el endpoint del asistente, SCRUM-194).
 
+Para saberlo antes de consultar, el frontend usa `GET /assistant/health` (SCRUM-201): informa por cada proveedor de la cadena si está configurado, responde, está en pausa o tiene la caída simulada, y un estado general `ok`, `degraded` (solo responde el alternativo, o el principal está en pausa) o `unavailable`. Aun con `unavailable` el asistente devuelve las experiencias (`sources_only`). Detalle en [Disponibilidad del asistente](../assistant-http-contract.md#disponibilidad-del-asistente).
+
 ## Diagnóstico
 
 - `ai:ping` (sin `--provider`): la configuración vigente, el estado de cada proveedor de la cadena (configurado, en pausa, simulado) y quién respondió. Termina con código 0 si alguno respondió y 1 si no.

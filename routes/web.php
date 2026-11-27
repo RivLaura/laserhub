@@ -5,6 +5,7 @@ use App\Http\Controllers\AdminCategoryController;
 use App\Http\Controllers\AdminExperienceController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AssistantController;
+use App\Http\Controllers\AssistantHealthController;
 use App\Http\Controllers\CommunityExperienceController;
 use App\Http\Controllers\ExperienceCatalogController;
 use App\Http\Controllers\ExperiencePhotoController;
@@ -54,6 +55,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/assistant/ask', AssistantController::class)
         ->middleware('throttle:assistant')
         ->name('assistant.ask');
+
+    // Disponibilidad del asistente (SCRUM-201). Throttle propio: consultar el estado
+    // no gasta consultas del limitador 'assistant'.
+    Route::get('/assistant/health', AssistantHealthController::class)
+        ->middleware('throttle:30,1')
+        ->name('assistant.health');
     // --- Fin SCRUM-194 ---
 
     Route::get('/admin/users', [AdminUserController::class, 'index'])

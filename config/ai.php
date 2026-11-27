@@ -103,6 +103,14 @@ return [
 
     'messages' => [
         'ai_unavailable' => 'El asistente de IA no está disponible en este momento. El resto de la plataforma sigue funcionando.',
+        // Disponibilidad del asistente (SCRUM-201), según el status de GET /assistant/health.
+        // Aun sin IA, la búsqueda de experiencias funciona: el asistente devuelve fuentes.
+        'health' => [
+            'ok' => 'El asistente de IA está disponible.',
+            'degraded' => 'El asistente de IA funciona con el proveedor de respaldo: las respuestas pueden tardar más de lo habitual.',
+            'unavailable' => 'El asistente de IA no está disponible en este momento. Igual podés consultar: te mostramos las experiencias aprobadas que coinciden, sin redacción de la IA.',
+        ],
+
         // Límite de consultas superado (SCRUM-200): cuerpo del 429.
         'rate_limited' => 'Hiciste demasiadas consultas seguidas. Esperá un momento y volvé a intentar.',
 
@@ -217,6 +225,22 @@ return [
         // Consultas por minuto y por día de cada usuario (mínimo efectivo: 1).
         'rate_limit_per_minute' => (int) env('AI_RATE_LIMIT_PER_MINUTE', 10),
         'rate_limit_per_day' => (int) env('AI_RATE_LIMIT_PER_DAY', 200),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Disponibilidad del asistente (SCRUM-201)
+    |--------------------------------------------------------------------------
+    |
+    | GET /assistant/health (ChatbotService::health()): estado de cada
+    | proveedor de la cadena (principal y alternativo) y el general (ok,
+    | degraded o unavailable). El resultado se cachea 'cache_seconds' para no
+    | consultar a Gemini u Ollama en cada pedido; con 0 no se cachea.
+    |
+    */
+
+    'health' => [
+        'cache_seconds' => (int) env('AI_HEALTH_CACHE_SECONDS', 30),
     ],
 
     /*
