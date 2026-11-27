@@ -384,20 +384,32 @@ Ran
 
 ---
 
-# Roles y permisos iniciales
+# Inicialización de roles, permisos y catálogos funcionales
 
-El proyecto utiliza Spatie Laravel Permission.
-
-Para cargar los roles y permisos iniciales:
+En una instalación nueva, ejecutá las migraciones y luego inicializá la aplicación:
 
 ```bash
-./vendor/bin/sail artisan db:seed --class=RolePermissionSeeder
+./vendor/bin/sail artisan migrate
+./vendor/bin/sail artisan db:seed
 ```
 
-Los roles iniciales son:
+`DatabaseSeeder` ejecuta `RolePermissionSeeder` y `FunctionalCatalogSeeder`, en ese orden. El primero inicializa los roles `administrador` y `usuario` y sincroniza sus permisos. El segundo carga 13 materiales base, cuatro tipos de trabajo y cuatro tecnologías láser. La [provisión de cuentas administradoras (SCRUM-220)](docs/provision-administradores.md) se realiza por separado.
 
-- `administrador`
-- `usuario`
+En una instalación existente, aplicá las migraciones normales y completá los catálogos faltantes con:
+
+```bash
+./vendor/bin/sail artisan db:seed --class=FunctionalCatalogSeeder
+```
+
+La carga funcional puede repetirse en cualquier entorno autorizado por el operador. Crea los valores faltantes activos y conserva los identificadores, atributos, estados, marcas de tiempo y asociaciones existentes. Las categorías se gestionan mediante las operaciones administrativas. Si corresponde actualizar los permisos, ejecutá `RolePermissionSeeder` por separado.
+
+Cargá las experiencias de demostración explícitamente en `local` o `testing`:
+
+```bash
+./vendor/bin/sail artisan db:seed --class=AiExperienceSeeder
+```
+
+`AiExperienceSeeder` inicializa los datos de demostración y usa `AiCatalogSeeder` para reutilizar los catálogos funcionales y agregar nueve máquinas y cinco entradas de software. Ambos seeders aplican la restricción a `local` y `testing` antes de escribir, incluso si se fuerza la ejecución de Artisan. Ejecutá las cargas complementarias de IA de manera serializada. La unicidad por nombre protege los catálogos funcionales contra duplicados, aunque una sesión concurrente puede fallar y requerir un reintento en una transacción nueva.
 
 ---
 
