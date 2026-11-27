@@ -89,6 +89,13 @@ test('owner stores ordered dynamic parameters through HTTP', function () {
         ->assertJsonPath('experience_id', $experience->id)
         ->assertJsonPath('revision_id', $revision->id)
         ->assertJsonCount(3, 'parameters')
+        ->assertJsonStructure([
+            'experience_id',
+            'revision_id',
+            'parameters' => [
+                '*' => ['id', 'name', 'value', 'unit', 'value_type', 'observation', 'display_order'],
+            ],
+        ])
         ->assertJsonPath('parameters.0.name', 'Velocidad')
         ->assertJsonPath('parameters.0.value', '300')
         ->assertJsonPath('parameters.1.name', 'Potencia')
@@ -376,3 +383,39 @@ test('parameters endpoint protects identity and rejects unexpected parameter fie
         ->and($revision->technicalParameters()->count())
         ->toBe(1);
 });
+
+test('parameters endpoint resolves resources and authorizes before validating the payload', function (
+    string $scenario,
+    int $status
+) {
+    [$owner, $experience, $revision] = createScrum211ParametersHttpFixture();
+
+    $experienceId = $experience->id;
+    $revisionId = $revision->id;
+
+    match ($scenario) {
+        'missing experience' => $experienceId++,
+        'other author' => $owner = User::factory()->create()->assignRole('usuario'),
+        'missing revision' => $revisionId++,
+        'other experience' => $experienceId = $owner->experiences()
+            ->create(['status' => Experience::STATUS_PENDING])->id,
+        'historical' => $revision->replicate()->fill(['version_number' => 2])->save(),
+        'submitted' => $revision->update(['submitted_at' => now()]),
+    };
+
+    $this->actingAs($owner)
+        ->putJson(route('experiences.own.revisions.parameters.update', [
+            'experience' => $experienceId,
+            'revision' => $revisionId,
+        ]), ['parameters' => 'no es una lista'])
+        ->assertStatus($status);
+
+    $this->assertDatabaseCount('technical_parameters', 0);
+})->with([
+    'missing experience' => ['missing experience', 404],
+    'other author' => ['other author', 404],
+    'missing revision' => ['missing revision', 404],
+    'other experience' => ['other experience', 404],
+    'historical' => ['historical', 403],
+    'submitted' => ['submitted', 403],
+]);
