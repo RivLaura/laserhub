@@ -8,8 +8,11 @@
        - withObservation: muestra la observación por parámetro (los parámetros Hatch no la admiten).
        - add / remove: métodos Livewire para agregar y quitar filas.
        - context: índice opcional que se pasa primero a add/remove (por ejemplo, la configuración Hatch).
+       - max: tope opcional de filas (por ejemplo, 100 parámetros por configuración Hatch). Al llegar,
+              "Agregar" se deshabilita. Es solo ayuda visual: el tope lo validan la página y el backend.
+              Con null (por defecto) no hay tope, como en los parámetros técnicos.
      Tipos visibles: número, sí/no y texto. "string" no se ofrece (decisión del 27/11).
-     Sin límite de cantidad. La normalización de la coma y todas las reglas viven en la página y en el backend. --}}
+     La normalización de la coma y todas las reglas viven en la página y en el backend. --}}
 @props([
     'model',
     'rows' => [],
@@ -18,10 +21,12 @@
     'remove',
     'context' => null,
     'itemLabel' => __('Parámetro'),
+    'max' => null,
 ])
 
 @php
     $prefixArgs = $context !== null ? $context.', ' : '';
+    $atMax = $max !== null && count($rows) >= $max;
 @endphp
 
 <div {{ $attributes->merge(['class' => 'grid gap-4']) }}>
@@ -120,6 +125,7 @@
             variant="outline"
             icon="plus"
             wire:click="{{ $add }}({{ $context ?? '' }})"
+            :disabled="$atMax"
             class="min-h-11"
         >
             {{ __('Agregar') }} {{ mb_strtolower($itemLabel) }}

@@ -490,7 +490,7 @@ it('después de guardar enlaza a la edición de parámetros de esa experiencia',
         ->and($component->html())->toContain('href="'.route('my-experiences.edit', $experience->id).'"');
 });
 
-it('en el alta solo queda el Próximamente de Hatch de SCRUM-87', function () {
+it('en el alta ya no queda ningún Próximamente de SCRUM-87', function () {
     scrum78Catalogs();
 
     $html = $this->actingAs(scrum78Author())
@@ -498,6 +498,7 @@ it('en el alta solo queda el Próximamente de Hatch de SCRUM-87', function () {
         ->assertOk()
         ->getContent();
 
-    // Hasta el commit 3 de SCRUM-87 queda solo el bloque de Hatch; los parámetros ya no son "Próximamente".
-    expect(substr_count($html, 'data-task="SCRUM-87"'))->toBe(1);
+    // Parámetros técnicos y Hatch se cargan en la página de edición (my-experiences.edit):
+    // en el alta ya no queda ningún bloque "Próximamente" de SCRUM-87.
+    expect(substr_count($html, 'data-task="SCRUM-87"'))->toBe(0);
 });

@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Experiences\GetOwnExperienceDetail;
+use App\Actions\Experiences\StoreHatchConfigurations;
 use App\Actions\Experiences\StoreTechnicalParameters;
 use App\Models\ExperienceRevision;
 use App\Models\User;
@@ -11,15 +12,20 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 /*
- * SCRUM-87 — Editar la revisión vigente de una experiencia propia: parámetros técnicos.
- * Hatch se suma en el tercer commit de SCRUM-87; datos descriptivos y técnicos, listado
- * y navegación son de SCRUM-216.
+ * SCRUM-87 — Editar la revisión vigente de una experiencia propia: parámetros técnicos y
+ * configuraciones Hatch. Datos descriptivos y técnicos, listado y navegación son de SCRUM-216.
  * Precarga con GetOwnExperienceDetail (solo experiencias propias: 404 si es ajena) y guarda con
- * StoreTechnicalParameters, que autoriza la revisión editable, valida y reemplaza el conjunto.
+ * StoreTechnicalParameters y StoreHatchConfigurations: cada una autoriza la revisión editable,
+ * valida y reemplaza su propio conjunto. Son dos guardados independientes (dos botones).
  * Los controles dependen de la bandera can_edit del backend, nunca del status.
  */
 new #[Title('Editar experiencia')] class extends Component
 {
+    /** Topes de HatchConfigurationsValidator. Solo evitan agregar de más: la regla es del backend. */
+    public const MAX_CONFIGURATIONS = 50;
+
+    public const MAX_HATCH_PARAMETERS = 100;
+
     #[Locked]
     public int $experienceId;
 
@@ -41,6 +47,16 @@ new #[Title('Editar experiencia')] class extends Component
 
     public bool $parametersSaved = false;
 
+    /**
+     * Configuraciones Hatch tal como las edita el usuario. Los `uid` (de la configuración y de cada
+     * parámetro) solo sirven para wire:key y no se envían. Los parámetros Hatch no tienen observación.
+     *
+     * @var list<array{uid: string, name: string, observation: string, parameters: list<array{uid: string, name: string, value_type: string, value: string, unit: string}>}>
+     */
+    public array $configurations = [];
+
+    public bool $configurationsSaved = false;
+
     public function mount(int $experience): void
     {
         $detail = app(GetOwnExperienceDetail::class)->execute($this->user(), $experience);
@@ -51,16 +67,21 @@ new #[Title('Editar experiencia')] class extends Component
         $this->canEdit = (bool) $detail['can_edit'];
 
         $this->parameters = array_values(array_map(
-            fn (array $parameter): array => [
-                'uid' => (string) Str::uuid(),
-                'name' => (string) $parameter['name'],
-                // "string" no se ofrece en la interfaz: se muestra como texto (equivalente para el backend).
-                'value_type' => $parameter['value_type'] === 'string' ? 'text' : (string) $parameter['value_type'],
-                'value' => (string) $parameter['value'],
-                'unit' => (string) ($parameter['unit'] ?? ''),
-                'observation' => (string) ($parameter['observation'] ?? ''),
-            ],
+            fn (array $parameter): array => $this->rowFromBackend($parameter, withObservation: true),
             $detail['revision']['technical_parameters'],
+        ));
+
+        $this->configurations = array_values(array_map(
+            fn (array $configuration): array => [
+                'uid' => (string) Str::uuid(),
+                'name' => (string) ($configuration['name'] ?? ''),
+                'observation' => (string) ($configuration['observation'] ?? ''),
+                'parameters' => array_values(array_map(
+                    fn (array $parameter): array => $this->rowFromBackend($parameter, withObservation: false),
+                    $configuration['parameters'],
+                )),
+            ],
+            $detail['revision']['hatch_configurations'],
         ));
     }
 
@@ -111,6 +132,82 @@ new #[Title('Editar experiencia')] class extends Component
         $this->parametersSaved = true;
     }
 
+    public function addConfiguration(): void
+    {
+        if (count($this->configurations) >= self::MAX_CONFIGURATIONS) {
+            return;
+        }
+
+        $this->configurations[] = ['uid' => (string) Str::uuid(), 'name' => '', 'observation' => '', 'parameters' => []];
+        $this->configurationsSaved = false;
+    }
+
+    public function removeConfiguration(int $configurationIndex): void
+    {
+        unset($this->configurations[$configurationIndex]);
+        // Reindexar para que las claves sigan siendo 0..n-1, como las del backend (configurations.N.*).
+        $this->configurations = array_values($this->configurations);
+        $this->resetErrorBag(['configurations', 'configurations.*']);
+        $this->configurationsSaved = false;
+    }
+
+    public function addHatchParameter(int $configurationIndex): void
+    {
+        if (
+            ! isset($this->configurations[$configurationIndex])
+            || count($this->configurations[$configurationIndex]['parameters']) >= self::MAX_HATCH_PARAMETERS
+        ) {
+            return;
+        }
+
+        $this->configurations[$configurationIndex]['parameters'][] = $this->emptyRow(withObservation: false);
+        $this->configurationsSaved = false;
+    }
+
+    public function removeHatchParameter(int $configurationIndex, int $parameterIndex): void
+    {
+        if (! isset($this->configurations[$configurationIndex])) {
+            return;
+        }
+
+        unset($this->configurations[$configurationIndex]['parameters'][$parameterIndex]);
+        $this->configurations[$configurationIndex]['parameters'] = array_values($this->configurations[$configurationIndex]['parameters']);
+        $this->resetErrorBag(['configurations', 'configurations.*']);
+        $this->configurationsSaved = false;
+    }
+
+    /**
+     * Igual que updatedParameters: al cambiar el tipo de un parámetro Hatch se limpia su valor.
+     * Clave esperada: "{configuración}.parameters.{parámetro}.value_type".
+     */
+    public function updatedConfigurations(mixed $value, ?string $key = null): void
+    {
+        // $key = null: se asignó la lista completa, no hay tipo puntual que limpiar.
+        if ($key === null || ! preg_match('/^(\d+)\.parameters\.(\d+)\.value_type$/', $key, $matches)) {
+            return;
+        }
+
+        [, $ci, $pi] = $matches;
+
+        if (isset($this->configurations[(int) $ci]['parameters'][(int) $pi])) {
+            $this->configurations[(int) $ci]['parameters'][(int) $pi]['value'] = '';
+            $this->resetErrorBag("configurations.{$ci}.parameters.{$pi}.value");
+        }
+    }
+
+    /**
+     * Reemplaza todas las configuraciones Hatch de la revisión (lista vacía = borrar todas).
+     */
+    public function saveConfigurations(StoreHatchConfigurations $storeHatchConfigurations): void
+    {
+        $this->configurationsSaved = false;
+
+        $storeHatchConfigurations->execute($this->user(), $this->ownRevision(), $this->configurationsPayload());
+
+        $this->resetErrorBag(['configurations', 'configurations.*']);
+        $this->configurationsSaved = true;
+    }
+
     /**
      * Datos que espera el backend, en el orden de la pantalla. Sin `uid`.
      *
@@ -118,18 +215,35 @@ new #[Title('Editar experiencia')] class extends Component
      */
     private function parametersPayload(): array
     {
+        return array_map(
+            fn (array $row, int $index): array => $this->rowPayload($row, $index, withObservation: true),
+            array_values($this->parameters),
+            array_keys(array_values($this->parameters)),
+        );
+    }
+
+    /**
+     * Datos que espera StoreHatchConfigurations, en el orden de la pantalla. Sin `uid`.
+     * Los parámetros van sin la clave `observation`: el validador de Hatch la rechaza aunque sea null.
+     *
+     * @return list<array{name: ?string, observation: ?string, display_order: int, parameters: list<array<string, mixed>>}>
+     */
+    private function configurationsPayload(): array
+    {
         $payload = [];
 
-        foreach (array_values($this->parameters) as $index => $row) {
+        foreach (array_values($this->configurations) as $ci => $configuration) {
+            $parameters = [];
+
+            foreach (array_values($configuration['parameters']) as $pi => $row) {
+                $parameters[] = $this->rowPayload($row, $pi, withObservation: false);
+            }
+
             $payload[] = [
-                'name' => $row['name'],
-                'value' => $row['value_type'] === 'number'
-                    ? $this->normalizeDecimal($row['value'])
-                    : $row['value'],
-                'unit' => $this->blankToNull($row['unit']),
-                'value_type' => $row['value_type'],
-                'observation' => $this->blankToNull($row['observation']),
-                'display_order' => $index + 1,
+                'name' => $this->blankToNull($configuration['name']),
+                'observation' => $this->blankToNull($configuration['observation']),
+                'display_order' => $ci + 1,
+                'parameters' => $parameters,
             ];
         }
 
@@ -137,16 +251,75 @@ new #[Title('Editar experiencia')] class extends Component
     }
 
     /**
-     * @return array{uid: string, name: string, value_type: string, value: string, unit: string, observation: string}
+     * Una fila tal como la espera TechnicalParametersValidator (lo usan las dos Actions).
+     * Mismo orden de claves y mismas conversiones que tenía parametersPayload().
+     *
+     * @param  array<string, string>  $row
+     * @return array<string, string|int|null>
      */
-    private function emptyRow(): array
+    private function rowPayload(array $row, int $index, bool $withObservation): array
     {
-        return ['uid' => (string) Str::uuid(), 'name' => '', 'value_type' => 'number', 'value' => '', 'unit' => '', 'observation' => ''];
+        $payload = [
+            'name' => $row['name'],
+            'value' => $row['value_type'] === 'number'
+                ? $this->normalizeDecimal($row['value'])
+                : $row['value'],
+            'unit' => $this->blankToNull($row['unit']),
+            'value_type' => $row['value_type'],
+        ];
+
+        if ($withObservation) {
+            $payload['observation'] = $this->blankToNull($row['observation']);
+        }
+
+        $payload['display_order'] = $index + 1;
+
+        return $payload;
     }
 
     /**
-     * Revisión acotada al usuario, igual que OwnExperienceTechnicalParametersController.
-     * La Action vuelve a autorizar (revisión vigente, sin envío y sin moderación).
+     * Fila editable a partir de lo que devuelve GetOwnExperienceDetail.
+     *
+     * @param  array<string, mixed>  $parameter
+     * @return array<string, string>
+     */
+    private function rowFromBackend(array $parameter, bool $withObservation): array
+    {
+        $row = [
+            'uid' => (string) Str::uuid(),
+            'name' => (string) $parameter['name'],
+            // "string" no se ofrece en la interfaz: se muestra como texto (equivalente para el backend).
+            'value_type' => $parameter['value_type'] === 'string' ? 'text' : (string) $parameter['value_type'],
+            'value' => (string) $parameter['value'],
+            'unit' => (string) ($parameter['unit'] ?? ''),
+        ];
+
+        if ($withObservation) {
+            $row['observation'] = (string) ($parameter['observation'] ?? '');
+        }
+
+        return $row;
+    }
+
+    /**
+     * @return array{uid: string, name: string, value_type: string, value: string, unit: string, observation: string}
+     */
+    private function emptyRow(bool $withObservation = true): array
+    {
+        $row = ['uid' => (string) Str::uuid(), 'name' => '', 'value_type' => 'number', 'value' => '', 'unit' => ''];
+
+        if ($withObservation) {
+            $row['observation'] = '';
+        }
+
+        return $row;
+    }
+
+    /**
+     * Único lugar que resuelve la revisión: lo usan saveParameters() y saveConfigurations().
+     * Acotada al usuario, igual que OwnExperienceTechnicalParametersController. Laura la va a
+     * reemplazar por la Action ResolveEditableExperienceRevision.
+     * Las Actions de guardado vuelven a autorizar (revisión vigente, sin envío y sin moderación).
      */
     private function ownRevision(): ExperienceRevision
     {
@@ -219,7 +392,8 @@ new #[Title('Editar experiencia')] class extends Component
     >
         @if ($canEdit)
             <form wire:submit="saveParameters" novalidate class="grid gap-5">
-                @if ($errors->isNotEmpty())
+                {{-- Solo los errores de esta sección: un error de Hatch no tiene que decir "parámetros". --}}
+                @if ($errors->hasAny(['parameters', 'parameters.*']))
                     <div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200">
                         {{ __('No pudimos guardar los parámetros. Revisá los campos marcados.') }}
                     </div>
@@ -261,6 +435,76 @@ new #[Title('Editar experiencia')] class extends Component
                     </div>
                 @endforeach
             </dl>
+        @endif
+    </x-experience-form.section>
+
+    <x-experience-form.section
+        :title="__('Configuraciones Hatch')"
+        :description="__('Cada configuración agrupa los parámetros de un relleno (por ejemplo, ángulo, interlineado o potencia). Al guardar se reemplazan todas las configuraciones.')"
+        class="mt-6"
+    >
+        @if ($canEdit)
+            <form wire:submit="saveConfigurations" novalidate class="grid gap-5">
+                @if ($errors->hasAny(['configurations', 'configurations.*']))
+                    <div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200">
+                        {{ __('No pudimos guardar las configuraciones Hatch. Revisá los campos marcados.') }}
+                    </div>
+                @endif
+
+                @if ($configurationsSaved)
+                    <div role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100">
+                        {{ __('Configuraciones Hatch guardadas.') }}
+                    </div>
+                @endif
+
+                <x-experience-form.hatch-configurations
+                    :configurations="$configurations"
+                    :max-configurations="$this::MAX_CONFIGURATIONS"
+                    :max-parameters="$this::MAX_HATCH_PARAMETERS"
+                />
+
+                <div class="flex justify-end">
+                    <flux:button type="submit" variant="primary" class="min-h-11">
+                        {{ __('Guardar configuraciones Hatch') }}
+                    </flux:button>
+                </div>
+            </form>
+        @elseif ($configurations === [])
+            <p class="text-sm text-[#64748b] dark:text-zinc-400">{{ __('Sin configuraciones Hatch registradas.') }}</p>
+        @else
+            <div class="grid gap-4">
+                @foreach ($configurations as $configuration)
+                    <section class="rounded-lg border border-slate-200 p-4 dark:border-zinc-700">
+                        {{-- h2: la página solo tiene el h1 y el título de la sección es un <legend>. --}}
+                        <h2 class="text-sm font-semibold text-[#172554] dark:text-zinc-100">
+                            {{ $configuration['name'] !== '' ? $configuration['name'] : __('Configuración').' '.$loop->iteration }}
+                        </h2>
+
+                        @if ($configuration['observation'] !== '')
+                            <p class="mt-1 text-sm text-[#334155] dark:text-zinc-300">{{ $configuration['observation'] }}</p>
+                        @endif
+
+                        @if ($configuration['parameters'] === [])
+                            <p class="mt-2 text-sm text-[#64748b] dark:text-zinc-400">{{ __('Sin parámetros registrados.') }}</p>
+                        @else
+                            <dl class="mt-2 grid gap-2 text-sm">
+                                @foreach ($configuration['parameters'] as $parameter)
+                                    <div class="flex flex-wrap gap-x-2">
+                                        <dt class="font-semibold text-[#172554] dark:text-zinc-100">{{ $parameter['name'] }}:</dt>
+                                        <dd class="text-[#334155] dark:text-zinc-300">
+                                            @if ($parameter['value_type'] === 'boolean')
+                                                {{ $parameter['value'] === '1' ? __('Sí') : __('No') }}
+                                            @else
+                                                {{ $parameter['value'] }} {{ $parameter['unit'] }}
+                                            @endif
+                                        </dd>
+                                    </div>
+                                @endforeach
+                            </dl>
+                        @endif
+                    </section>
+                @endforeach
+            </div>
         @endif
     </x-experience-form.section>
 </div>
