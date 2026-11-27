@@ -49,6 +49,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('my-experiences.create');
     // --- Fin SCRUM-78 ---
 
+    // --- SCRUM-87 (frontend): pantalla Livewire "Editar experiencia" (parámetros técnicos; Hatch se suma en esta misma pantalla). ---
+    // Bloque aislado. La autorización no va en la ruta: GetOwnExperienceDetail limita a experiencias propias
+    // (404 si es ajena) y las Actions de guardado autorizan la revisión editable. SCRUM-216 reutiliza esta pantalla.
+    Route::livewire('mis-experiencias/{experience}/editar', 'pages::experiences.edit')
+        ->whereNumber('experience')
+        ->name('my-experiences.edit');
+    // --- Fin SCRUM-87 ---
+
     // --- SCRUM-138: gestión visual de categorías ---
     Route::livewire('/administracion/categorias', 'pages::administration.categories.index')
         ->can('viewAny', Category::class)

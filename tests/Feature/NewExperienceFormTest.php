@@ -474,3 +474,30 @@ it('acepta una unidad libre fuera de las sugerencias', function () {
 
     expect($revision->material_thickness_unit)->toBe('pulgadas');
 });
+
+/*
+ * SCRUM-87 (commit 2) — Enlace a la edición de parámetros desde el alta.
+ */
+
+it('después de guardar enlaza a la edición de parámetros de esa experiencia', function () {
+    $component = scrum87FilledForm(scrum78Catalogs())
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $experience = Experience::query()->sole();
+
+    expect($component->get('savedExperienceId'))->toBe($experience->id)
+        ->and($component->html())->toContain('href="'.route('my-experiences.edit', $experience->id).'"');
+});
+
+it('en el alta solo queda el Próximamente de Hatch de SCRUM-87', function () {
+    scrum78Catalogs();
+
+    $html = $this->actingAs(scrum78Author())
+        ->get(route('my-experiences.create'))
+        ->assertOk()
+        ->getContent();
+
+    // Hasta el commit 3 de SCRUM-87 queda solo el bloque de Hatch; los parámetros ya no son "Próximamente".
+    expect(substr_count($html, 'data-task="SCRUM-87"'))->toBe(1);
+});

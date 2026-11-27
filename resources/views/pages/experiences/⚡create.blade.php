@@ -193,11 +193,20 @@ new #[Title('Publicar experiencia')] class extends Component
             </p>
 
             <p class="mt-2 text-sm leading-relaxed">
-                {{ __('Vas a poder completarla más adelante: los parámetros técnicos, las fotografías y el envío a revisión estarán disponibles próximamente.') }}
+                {{ __('Ya podés agregarle los parámetros técnicos. Las configuraciones Hatch, las fotografías y el envío a revisión estarán disponibles próximamente.') }}
             </p>
 
             <div class="mt-4 flex flex-col gap-3 sm:flex-row">
-                <flux:button wire:click="startAnother" variant="primary" class="min-h-11">
+                <flux:button
+                    :href="route('my-experiences.edit', $savedExperienceId)"
+                    wire:navigate
+                    variant="primary"
+                    class="min-h-11"
+                >
+                    {{ __('Agregar parámetros técnicos') }}
+                </flux:button>
+
+                <flux:button wire:click="startAnother" class="min-h-11">
                     {{ __('Publicar otra experiencia') }}
                 </flux:button>
 
@@ -289,7 +298,9 @@ new #[Title('Publicar experiencia')] class extends Component
             </x-experience-form.section>
 
             <x-experience-form.section :title="__('Parámetros técnicos')">
-                <x-experience-form.coming-soon :title="__('Parámetros de grabado')" task="SCRUM-87" />
+                <p class="text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
+                    {{ __('Los parámetros de grabado (potencia, velocidad, etc.) se cargan después de guardar el borrador.') }}
+                </p>
 
                 <x-experience-form.coming-soon :title="__('Configuraciones Hatch')" task="SCRUM-87" />
             </x-experience-form.section>

@@ -1,0 +1,128 @@
+{{-- Lista dinámica de parámetros técnicos (SCRUM-87). Solo presentación: no consulta ni autoriza.
+     Reutilizable para los parámetros de cada configuración Hatch (tercer commit de SCRUM-87).
+     Props:
+       - model: prefijo de wire:model y de las claves de error del backend
+                ("parameters" o "configurations.0.parameters").
+       - rows: filas actuales del componente Livewire. Cada una trae `uid` (clave estable para wire:key;
+               la página la quita antes de enviar), name, value_type, value, unit y, si corresponde, observation.
+       - withObservation: muestra la observación por parámetro (los parámetros Hatch no la admiten).
+       - add / remove: métodos Livewire para agregar y quitar filas.
+       - context: índice opcional que se pasa primero a add/remove (por ejemplo, la configuración Hatch).
+     Tipos visibles: número, sí/no y texto. "string" no se ofrece (decisión del 27/11).
+     Sin límite de cantidad. La normalización de la coma y todas las reglas viven en la página y en el backend. --}}
+@props([
+    'model',
+    'rows' => [],
+    'withObservation' => true,
+    'add',
+    'remove',
+    'context' => null,
+    'itemLabel' => __('Parámetro'),
+])
+
+@php
+    $prefixArgs = $context !== null ? $context.', ' : '';
+@endphp
+
+<div {{ $attributes->merge(['class' => 'grid gap-4']) }}>
+    @forelse ($rows as $index => $row)
+        {{-- uid + índice: si la fila cambia de posición, Livewire la reemplaza en vez de moverla.
+             Mover el mismo elemento y cambiarle wire:model deja activo el enlace viejo (parameters.N anterior). --}}
+        <fieldset
+            wire:key="{{ $model }}-{{ $row['uid'] }}-{{ $index }}"
+            class="min-w-0 rounded-lg border border-slate-200 p-4 dark:border-zinc-700"
+        >
+            <legend class="px-1 text-sm font-semibold text-[#172554] dark:text-zinc-100">
+                {{ $itemLabel }} {{ $loop->iteration }}
+            </legend>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                <flux:input
+                    wire:model="{{ $model }}.{{ $index }}.name"
+                    :label="__('Nombre')"
+                    autocomplete="off"
+                />
+
+                <flux:select
+                    wire:model.live="{{ $model }}.{{ $index }}.value_type"
+                    :label="__('Tipo de valor')"
+                >
+                    <flux:select.option value="number">{{ __('Número') }}</flux:select.option>
+                    <flux:select.option value="boolean">{{ __('Sí/No') }}</flux:select.option>
+                    <flux:select.option value="text">{{ __('Texto') }}</flux:select.option>
+                </flux:select>
+
+                @if (($row['value_type'] ?? 'number') === 'boolean')
+                    <flux:select
+                        wire:model="{{ $model }}.{{ $index }}.value"
+                        :label="__('Valor')"
+                    >
+                        <flux:select.option value="">{{ __('Elegí una opción') }}</flux:select.option>
+                        <flux:select.option value="1">{{ __('Sí') }}</flux:select.option>
+                        <flux:select.option value="0">{{ __('No') }}</flux:select.option>
+                    </flux:select>
+                @elseif (($row['value_type'] ?? 'number') === 'number')
+                    <flux:input
+                        wire:model="{{ $model }}.{{ $index }}.value"
+                        :label="__('Valor')"
+                        inputmode="decimal"
+                        autocomplete="off"
+                    />
+                @else
+                    <flux:input
+                        wire:model="{{ $model }}.{{ $index }}.value"
+                        :label="__('Valor')"
+                        autocomplete="off"
+                    />
+                @endif
+
+                <flux:input
+                    wire:model="{{ $model }}.{{ $index }}.unit"
+                    :label="__('Unidad')"
+                    autocomplete="off"
+                />
+
+                @if ($withObservation)
+                    {{-- Flux pone `class` en el contenedor interno del input, no en el hijo de la grilla:
+                         el ancho completo se logra con este envoltorio (verificado con un render). --}}
+                    <div class="sm:col-span-2">
+                        <flux:input
+                            wire:model="{{ $model }}.{{ $index }}.observation"
+                            :label="__('Observación')"
+                            autocomplete="off"
+                        />
+                    </div>
+                @endif
+            </div>
+
+            <div class="mt-3 flex justify-end">
+                <flux:button
+                    type="button"
+                    variant="ghost"
+                    icon="trash"
+                    wire:click="{{ $remove }}({{ $prefixArgs }}{{ $index }})"
+                    aria-label="{{ __('Quitar') }} {{ mb_strtolower($itemLabel) }} {{ $loop->iteration }}"
+                    class="min-h-11"
+                >
+                    {{ __('Quitar') }}
+                </flux:button>
+            </div>
+        </fieldset>
+    @empty
+        <p class="text-sm text-[#64748b] dark:text-zinc-400">
+            {{ __('Todavía no agregaste parámetros.') }}
+        </p>
+    @endforelse
+
+    <div>
+        <flux:button
+            type="button"
+            variant="outline"
+            icon="plus"
+            wire:click="{{ $add }}({{ $context ?? '' }})"
+            class="min-h-11"
+        >
+            {{ __('Agregar') }} {{ mb_strtolower($itemLabel) }}
+        </flux:button>
+    </div>
+</div>
