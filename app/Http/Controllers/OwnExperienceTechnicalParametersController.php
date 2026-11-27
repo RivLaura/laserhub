@@ -2,17 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Experiences\ResolveEditableExperienceRevision;
 use App\Actions\Experiences\StoreTechnicalParameters;
 use App\Models\TechnicalParameter;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 
 class OwnExperienceTechnicalParametersController extends Controller
 {
     public function __invoke(
         Request $request,
+        ResolveEditableExperienceRevision $resolver,
         StoreTechnicalParameters $action,
         int $experience,
         int $revision
@@ -20,21 +21,7 @@ class OwnExperienceTechnicalParametersController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        // Solamente experiencias propias no eliminadas.
-        $ownExperience = $user->experiences()
-            ->whereKey($experience)
-            ->firstOrFail();
-
-        // La revisión debe pertenecer a esa experiencia.
-        $ownRevision = $ownExperience->revisions()
-            ->whereKey($revision)
-            ->firstOrFail();
-
-        // Autorizar antes de validar los datos recibidos.
-        Gate::forUser($user)->authorize(
-            'update',
-            $ownRevision
-        );
+        $ownRevision = $resolver->execute($user, $experience, $revision);
 
         // Permitir un arreglo vacío para eliminar todos
         // los parámetros de una revisión editable.
@@ -68,7 +55,7 @@ class OwnExperienceTechnicalParametersController extends Controller
         );
 
         return response()->json([
-            'experience_id' => $ownExperience->id,
+            'experience_id' => $ownRevision->experience_id,
             'revision_id' => $ownRevision->id,
             'parameters' => $stored
                 ->map(

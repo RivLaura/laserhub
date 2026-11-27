@@ -5,6 +5,7 @@ use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
@@ -220,23 +221,36 @@ test('invalid nested Hatch parameters preserve existing data', function () {
         ])
         ->assertOk();
 
+    $hatchConfigurationsBefore = DB::table('hatch_configurations')->orderBy('id')->get()->all();
+    $hatchParametersBefore = DB::table('hatch_parameters')->orderBy('id')->get()->all();
+
     $this->putJson($url, [
         'configurations' => [
             [
-                'name' => 'Hatch inválido',
+                'name' => 42,
                 'parameters' => [
                     [
                         'name' => 'Espaciado',
                         'value' => 'valor incorrecto',
+                        'observation' => 'No admitida',
                         'value_type' => 'number',
                     ],
                 ],
+            ],
+            [
+                'name' => 'Otro Hatch',
+                'parameters' => [['name' => 'Aire', 'value' => 'false', 'value_type' => 'boolean']],
             ],
         ],
     ])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(
-            'configurations.0.parameters.0.value'
+            [
+                'configurations.0.name',
+                'configurations.0.parameters.0.value',
+                'configurations.0.parameters.0.observation',
+                'configurations.1.parameters.0.value',
+            ]
         );
 
     $this->assertDatabaseHas('hatch_configurations', [
@@ -246,6 +260,10 @@ test('invalid nested Hatch parameters preserve existing data', function () {
 
     expect($revision->hatchConfigurations()->count())
         ->toBe(1);
+
+    expect(DB::table('hatch_configurations')->orderBy('id')->get()->all())->toEqual($hatchConfigurationsBefore);
+
+    expect(DB::table('hatch_parameters')->orderBy('id')->get()->all())->toEqual($hatchParametersBefore);
 });
 
 test('Hatch rejects observations inside individual parameters', function () {

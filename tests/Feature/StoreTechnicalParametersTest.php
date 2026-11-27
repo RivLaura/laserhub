@@ -9,6 +9,7 @@ use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
@@ -394,18 +395,26 @@ test('invalid parameters do not delete previously stored values', function () {
 
     $revision = createRevisionForParametersAuthorizationTest($user);
 
-    app(StoreTechnicalParameters::class)->execute(
-        $user,
-        $revision,
+    $original = [
         [
-            [
-                'name' => 'Potencia',
-                'value' => 60,
-                'unit' => '%',
-                'value_type' => 'number',
-            ],
-        ]
-    );
+            'name' => 'Potencia',
+            'value' => 60,
+            'unit' => '%',
+            'value_type' => 'number',
+        ],
+    ];
+
+    app(StoreTechnicalParameters::class)->execute($user, $revision, $original);
+
+    $otherExperience = $revision->experience()->firstOrFail()->replicate();
+    $otherExperience->save();
+    $otherRevision = $revision->replicate();
+    $otherRevision->experience()->associate($otherExperience);
+    $otherRevision->save();
+
+    app(StoreTechnicalParameters::class)->execute($user, $otherRevision, $original);
+
+    $technicalParametersBefore = DB::table('technical_parameters')->orderBy('id')->get()->all();
 
     try {
         app(StoreTechnicalParameters::class)->execute(
@@ -423,13 +432,14 @@ test('invalid parameters do not delete previously stored values', function () {
                     'value' => 'valor inválido',
                     'value_type' => 'number',
                 ],
+                ['name' => 'Aire', 'value' => 'false', 'value_type' => 'boolean'],
             ]
         );
 
         $this->fail('Se esperaba un error de validación.');
     } catch (ValidationException $exception) {
         expect($exception->errors())
-            ->toHaveKey('parameters.1.value');
+            ->toHaveKeys(['parameters.1.value', 'parameters.2.value']);
     }
 
     expect($revision->technicalParameters()->count())->toBe(1);
@@ -445,6 +455,8 @@ test('invalid parameters do not delete previously stored values', function () {
         'experience_revision_id' => $revision->id,
         'name' => 'Velocidad',
     ]);
+
+    expect(DB::table('technical_parameters')->orderBy('id')->get()->all())->toEqual($technicalParametersBefore);
 });
 
 test('false boolean parameters are stored as zero', function () {
