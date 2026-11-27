@@ -7,13 +7,13 @@ use App\Actions\Categories\GetAdminCategoryDetail;
 use App\Actions\Categories\ListAdminCategories;
 use App\Actions\Categories\UpdateCategory;
 use App\Actions\Categories\UpdateCategoryStatus;
+use App\Actions\Categories\ValidateCategoryInput;
 use App\Http\Responses\AdminPagination;
 use App\Models\Category;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 
 class AdminCategoryController extends Controller
 {
@@ -38,11 +38,7 @@ class AdminCategoryController extends Controller
         Gate::authorize('create', Category::class);
 
         /** @var array{name: string, type: string, description?: string|null} $validated */
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'type' => ['required', 'string', Rule::in(['material', 'work_type'])],
-            'description' => ['nullable', 'string', 'max:2000'],
-        ]);
+        $validated = $request->validate(ValidateCategoryInput::creation());
 
         /** @var User $user */
         $user = $request->user();
@@ -64,10 +60,7 @@ class AdminCategoryController extends Controller
         $category = $this->resolveCategory($category);
 
         /** @var array{name?: string, description?: string|null} $validated */
-        $validated = $request->validate([
-            'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
-        ]);
+        $validated = $request->validate(ValidateCategoryInput::edition());
 
         /** @var User $user */
         $user = $request->user();
@@ -80,9 +73,7 @@ class AdminCategoryController extends Controller
         $category = $this->resolveCategory($category);
 
         /** @var array{active: bool} $validated */
-        $validated = $request->validate([
-            'active' => ['required', 'boolean:strict'],
-        ]);
+        $validated = $request->validate(ValidateCategoryInput::status());
 
         /** @var User $user */
         $user = $request->user();
