@@ -131,3 +131,138 @@ el [contrato de moderación existente](moderation-http-contract.md), con los
 IDs de experiencia y revisión seleccionados allí. El indicador de envío del
 listado administrativo puede incluir revisiones que quedan fuera de la
 bandeja por reglas de elegibilidad.
+
+## Categorías y asociaciones (SCRUM-223)
+
+Estas rutas usan la sesión web con `auth` y `verified`. Todas requieren el rol
+`administrador` y los permisos `admin.access` y `categories.manage`. El servidor
+autoriza antes de consultar la categoría o validar los parámetros. Para el
+detalle y las opciones se aplican `viewAny` y `view`. El alta aplica `updateAny`
+y `update`. Usar `Accept: application/json` para las respuestas JSON y enviar
+el token CSRF de la sesión en el `POST`.
+
+| Método y URI | Nombre de ruta | Resultado |
+| --- | --- | --- |
+| `GET /admin/categories` | `admin.categories.index` | Página de categorías activas e inactivas |
+| `GET /admin/categories/{category}` | `admin.categories.show` | Categoría y asociaciones compatibles |
+| `GET /admin/categories/{category}/association-options` | `admin.categories.association-options.index` | Página de candidatos compatibles |
+| `POST /admin/categories/{category}/associations` | `admin.categories.associations.store` | Categoría y asociaciones después del alta |
+
+### Listado
+
+El orden es `name ASC, id ASC`. Cada fila contiene `id`, `name`, `type`,
+`description` y `active`. El listado no carga asociaciones.
+
+| Parámetro | Valores |
+| --- | --- |
+| `search` | Fragmento literal del nombre, hasta 100 caracteres. Vacío equivale a omitirlo. Se pueden buscar caracteres como `%` y `_` literalmente. |
+| `type` | `material` o `work_type`. |
+| `active` | `0` para inactivas, `1` para activas. Omitir para ambos estados. |
+| `page`, `per_page` | 1–10000 y 1–100, respectivamente. Por defecto 1 y 15. |
+
+Los listados de categorías y de candidatos usan los metadatos y límites de
+paginación de las demás consultas administrativas. Sus enlaces preservan los
+parámetros validados. Una página válida sin coincidencias devuelve `200` con
+`data: []`.
+
+Ejemplo de `GET /admin/categories?type=material`:
+
+```json
+{
+  "data": [{"id": 12, "name": "Maderas", "type": "material", "description": null, "active": true}],
+  "current_page": 1,
+  "per_page": 15,
+  "total": 1,
+  "last_page": 1,
+  "first_page_url": "https://example.test/admin/categories?type=material&page=1",
+  "last_page_url": "https://example.test/admin/categories?type=material&page=1",
+  "prev_page_url": null,
+  "next_page_url": null
+}
+```
+
+### Detalle y candidatos
+
+`GET /admin/categories/12` incluye vínculos compatibles a registros activos e
+inactivos, en orden `name ASC, id ASC`. La categoría puede estar inactiva. Si
+no tiene vínculos compatibles, `associations` es una lista vacía.
+
+```json
+{
+  "category": {"id": 12, "name": "Maderas", "type": "material", "description": null, "active": true},
+  "associations": [{"id": 4, "name": "MDF", "active": false}]
+}
+```
+
+`GET /admin/categories/12/association-options` acepta `page` y `per_page`
+con los mismos límites. Consulta el catálogo del tipo de categoría. Incluye
+sólo registros activos aún sin vínculo, con orden `name ASC, id ASC`. Una
+categoría inactiva devuelve una página vacía con `200`.
+
+```json
+{
+  "data": [{"id": 9, "name": "Contrachapado", "active": true}],
+  "current_page": 1,
+  "per_page": 15,
+  "total": 1,
+  "last_page": 1,
+  "first_page_url": "https://example.test/admin/categories/12/association-options?page=1",
+  "last_page_url": "https://example.test/admin/categories/12/association-options?page=1",
+  "prev_page_url": null,
+  "next_page_url": null
+}
+```
+
+### Alta de asociaciones
+
+Enviar `Content-Type: application/json` y exactamente uno de `material_ids`
+para categorías `material` o `work_type_ids` para categorías `work_type`. La
+lista admite de 1 a 100 enteros JSON positivos y distintos. El campo debe
+corresponder al tipo almacenado aunque los dos catálogos compartan un ID.
+En cada solicitud el servidor comprueba que la categoría siga activa y que
+todos los candidatos existan, sigan activos y estén disponibles. Reactivar
+una categoría permite agregar vínculos nuevamente.
+
+Ejemplo de `POST /admin/categories/12/associations`:
+
+```json
+{"material_ids":[9]}
+```
+
+El éxito devuelve `200` con el detalle actualizado:
+
+```json
+{
+  "category": {"id": 12, "name": "Maderas", "type": "material", "description": null, "active": true},
+  "associations": [
+    {"id": 9, "name": "Contrachapado", "active": true},
+    {"id": 4, "name": "MDF", "active": false}
+  ]
+}
+```
+
+La escritura es aditiva y atómica: los vínculos previos se conservan y un
+elemento inválido rechaza todo el lote. Una asociación ya existente produce
+`422`, incluso en un reintento. Desactivar la categoría conserva sus vínculos.
+Desactivar un elemento de catálogo lo excluye de nuevos candidatos y conserva
+su visibilidad en el detalle cuando ya estaba vinculado. Estas operaciones no
+alteran experiencias, revisiones, fotos ni moderaciones históricas. Los
+contratos existentes de creación, edición y cambio de estado de categorías
+se mantienen.
+
+| Código | Comportamiento |
+| --- | --- |
+| `200` | Lectura o alta exitosa. Las colecciones sin filas usan `[]`. |
+| `401` | Visitante con solicitud JSON. En navegación web se redirige al login. |
+| `403` | Actor autenticado sin verificación, rol o permisos. En navegación web se redirige al aviso si falta verificar el correo. |
+| `404` | ID de categoría inválido o inexistente tras la autorización de clase. |
+| `422` | Filtros, paginación o lote inválidos. Incluye `message` y `errors` por campo. |
+
+Ejemplo con un vínculo preexistente:
+
+```json
+{
+  "message": "El elemento ya está asociado a esta categoría.",
+  "errors": {"material_ids.0": ["El elemento ya está asociado a esta categoría."]}
+}
+```
