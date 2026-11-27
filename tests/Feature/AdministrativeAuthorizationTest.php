@@ -1,6 +1,10 @@
 <?php
 
+use App\Actions\Categories\AddCategoryAssociations;
 use App\Actions\Categories\CreateCategory;
+use App\Actions\Categories\GetAdminCategoryDetail;
+use App\Actions\Categories\ListAdminCategories;
+use App\Actions\Categories\ListCategoryAssociationOptions;
 use App\Actions\Categories\UpdateCategory;
 use App\Actions\Categories\UpdateCategoryStatus;
 use App\Actions\Moderations\ApproveExperienceRevision;
@@ -266,4 +270,82 @@ test('an administrator may edit only a current own draft even after losing area 
     expect($current->fresh()->title)->toBe('Título actualizado');
     expect($historical->fresh()->title)->toBe('Grabado de prueba');
     expect($foreign->fresh()->title)->toBe('Grabado de prueba');
+});
+
+test('administrative category reads and association writes authorize before accessing resources', function (string $profile, int $status) {
+    $category = Category::create(['name' => 'Materiales', 'type' => 'material'])->refresh();
+    $material = Material::create(['name' => 'MDF', 'active' => true]);
+
+    if ($profile !== 'guest') {
+        $unverified = in_array($profile, ['regular-unverified', 'admin-unverified'], true);
+        $factory = $unverified ? User::factory()->unverified() : User::factory();
+        $regular = in_array($profile, ['regular-unverified', 'regular', 'isolated', 'both-permissions'], true);
+        $actor = $factory->create()->assignRole($regular ? 'usuario' : 'administrador');
+
+        match ($profile) {
+            'isolated' => $actor->givePermissionTo('categories.manage'),
+            'both-permissions' => $actor->givePermissionTo('admin.access', 'categories.manage'),
+            'missing-area' => Role::findByName('administrador')->revokePermissionTo('admin.access'),
+            'missing-operation' => Role::findByName('administrador')->revokePermissionTo('categories.manage'),
+            default => null,
+        };
+
+        $this->actingAs($actor);
+    }
+
+    $id = $status === 200 ? $category->id : 'invalid';
+    $filter = $status === 200 ? [] : ['page' => 0];
+    $payload = $status === 200 ? ['material_ids' => [$material->id]] : [];
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    try {
+        $this->getJson(route('admin.categories.index', $filter))->assertStatus($status);
+        $this->getJson(route('admin.categories.show', $id))->assertStatus($status);
+        $this->getJson(route('admin.categories.association-options.index', [$id] + $filter))->assertStatus($status);
+        $this->postJson(route('admin.categories.associations.store', $id), $payload)->assertStatus($status);
+
+        if ($status !== 200) {
+            foreach (['categories.show', 'categories.association-options.index'] as $route) {
+                $this->getJson(route('admin.'.$route, $category))->assertStatus($status);
+            }
+            $this->postJson(route('admin.categories.associations.store', $category), ['material_ids' => [$material->id]])
+                ->assertStatus($status);
+
+            expect(implode("\n", array_column(DB::getQueryLog(), 'query')))
+                ->not->toMatch('/\b(categories|category_material|category_work_type|materials|work_types)\b/');
+        }
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    if ($status === 200) {
+        $this->assertDatabaseHas('category_material', ['category_id' => $category->id, 'material_id' => $material->id]);
+    } else {
+        $this->assertDatabaseCount('category_material', 0);
+    }
+    $this->assertDatabaseCount('category_work_type', 0);
+})->with([
+    'guest' => ['guest', 401],
+    'unverified regular user' => ['regular-unverified', 403],
+    'verified regular user' => ['regular', 403],
+    'regular user with operation permission' => ['isolated', 403],
+    'regular user with both permissions' => ['both-permissions', 403],
+    'unverified administrator' => ['admin-unverified', 403],
+    'administrator without area access' => ['missing-area', 403],
+    'administrator without operation permission' => ['missing-operation', 403],
+    'authorized administrator' => ['administrator', 200],
+]);
+
+test('category read and association actions authorize the supplied user independently of the session', function () {
+    $actor = User::factory()->create()->assignRole('usuario')->givePermissionTo('admin.access', 'categories.manage');
+    $this->actingAs(User::factory()->create()->assignRole('administrador'));
+
+    expect(fn () => app(ListAdminCategories::class)->execute($actor, ['page' => 0]))->toThrow(AuthorizationException::class)
+        ->and(fn () => app(GetAdminCategoryDetail::class)->execute($actor, 'invalid'))->toThrow(AuthorizationException::class)
+        ->and(fn () => app(ListCategoryAssociationOptions::class)->execute($actor, 'invalid', ['page' => 0]))->toThrow(AuthorizationException::class)
+        ->and(fn () => app(AddCategoryAssociations::class)->execute($actor, 'invalid', []))->toThrow(AuthorizationException::class);
+
+    $this->assertDatabaseCount('category_material', 0);
+    $this->assertDatabaseCount('category_work_type', 0);
 });

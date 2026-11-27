@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminCategoryAssociationController;
 use App\Http\Controllers\AdminCategoryController;
 use App\Http\Controllers\AdminExperienceController;
 use App\Http\Controllers\AdminUserController;
@@ -65,11 +66,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->can('viewAdminList', Experience::class)
         ->name('admin.experiences.current-revision.show');
 
+    Route::get('/admin/categories', [AdminCategoryController::class, 'index'])
+        ->name('admin.categories.index');
+
+    Route::get('/admin/categories/{category}', [AdminCategoryController::class, 'show'])
+        ->name('admin.categories.show');
+
+    Route::get('/admin/categories/{category}/association-options', [AdminCategoryAssociationController::class, 'options'])
+        ->name('admin.categories.association-options.index');
+
+    Route::post('/admin/categories/{category}/associations', [AdminCategoryAssociationController::class, 'store'])
+        ->name('admin.categories.associations.store');
+
     Route::post('/admin/categories', [AdminCategoryController::class, 'store'])
         ->name('admin.categories.store');
 
     Route::patch('/admin/categories/{category}', [AdminCategoryController::class, 'update'])
-        ->whereNumber('category')
         ->name('admin.categories.update');
 
     Route::patch('/admin/categories/{category}/status', [AdminCategoryController::class, 'updateStatus'])

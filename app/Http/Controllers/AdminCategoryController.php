@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Categories\CreateCategory;
+use App\Actions\Categories\GetAdminCategoryDetail;
+use App\Actions\Categories\ListAdminCategories;
 use App\Actions\Categories\UpdateCategory;
 use App\Actions\Categories\UpdateCategoryStatus;
+use App\Http\Responses\AdminPagination;
 use App\Models\Category;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -14,6 +17,22 @@ use Illuminate\Validation\Rule;
 
 class AdminCategoryController extends Controller
 {
+    public function index(Request $request, ListAdminCategories $action): JsonResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+
+        return AdminPagination::response($action->execute($actor, $request->query()));
+    }
+
+    public function show(Request $request, string $category, GetAdminCategoryDetail $action): JsonResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+
+        return response()->json($action->execute($actor, $category));
+    }
+
     public function store(Request $request, CreateCategory $action): JsonResponse
     {
         Gate::authorize('create', Category::class);
@@ -40,6 +59,8 @@ class AdminCategoryController extends Controller
 
     public function update(Request $request, string $category, UpdateCategory $action): JsonResponse
     {
+        abort_unless(ctype_digit($category), 404);
+
         $category = $this->resolveCategory($category);
 
         /** @var array{name?: string, description?: string|null} $validated */
