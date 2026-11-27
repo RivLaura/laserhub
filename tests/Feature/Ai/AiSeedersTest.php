@@ -13,6 +13,7 @@ use App\Models\Software;
 use App\Models\TechnicalParameter;
 use App\Models\User;
 use App\Models\WorkType;
+use Database\Seeders\AiCatalogSeeder;
 use Database\Seeders\AiExperienceSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Support\Facades\Artisan;
@@ -366,3 +367,64 @@ test('con una carga demo parcial aborta con el error de carga incompleta', funct
 
     expect(seededCounts())->toBe($counts);
 });
+
+test('direct AI catalog loads reuse functional records and preserve complementary records on repeat', function () {
+    $existing = [
+        Material::create(['name' => 'MDF', 'active' => false, 'description' => 'Material administrado']),
+        WorkType::create(['name' => 'Corte', 'active' => false, 'description' => 'Trabajo administrado']),
+        LaserTechnology::create(['name' => 'CO2', 'active' => false, 'description' => 'Tecnología administrada']),
+        Software::create(['name' => 'LightBurn', 'version' => null, 'active' => false]),
+    ];
+    $originals = array_map(fn ($record) => $record->refresh()->getRawOriginal(), $existing);
+
+    $this->seed(AiCatalogSeeder::class);
+
+    $expectedMachines = [
+        '60W CO2 (Ruida RDC6445)' => ['OMTech', '60W', 'CO2'],
+        '80W CO2 (Ruida)' => ['OMTech', '80W', 'CO2'],
+        '50W CO2 + Rotary Axis' => ['OMTech', '50W', 'CO2'],
+        'Pro 45W' => ['Glowforge', '45W', 'CO2'],
+        'Basic 40W' => ['Glowforge', '40W', 'CO2'],
+        'Nova 51 80W' => ['Thunder Laser', '80W', 'CO2'],
+        'Nova 35 60W' => ['Thunder Laser', '60W', 'CO2'],
+        '20W Fibra (JPT MOPA)' => ['Raycus', '20W', 'Fibra'],
+        'D1 10W' => ['xTool', '10W', 'Diodo'],
+    ];
+    $machines = Machine::with('laserTechnology')->orderBy('id')->get();
+    expect($machines->mapWithKeys(fn (Machine $machine) => [
+        $machine->name => [$machine->brand, $machine->nominal_power, $machine->laserTechnology?->name],
+    ])->all())->toEqual($expectedMachines)
+        ->and(Software::orderBy('id')->pluck('version', 'name')->all())->toEqual([
+            'LightBurn' => null, 'Glowforge App' => null, 'EzCad2' => null, 'LaserGRBL' => null, 'Inkscape' => null,
+        ]);
+
+    $machine = $machines->firstOrFail();
+    $machine->update(['active' => false, 'nominal_power' => '55W']);
+    $existing[] = $machine;
+    $originals[] = $machine->refresh()->getRawOriginal();
+    $catalogs = [Material::class, WorkType::class, LaserTechnology::class, Machine::class, Software::class];
+    $snapshot = fn (string $model): array => $model::orderBy('id')->get()->map(fn ($record) => $record->getRawOriginal())->all();
+    $firstLoad = array_map($snapshot, $catalogs);
+    expect(array_map('count', $firstLoad))->toBe([13, 4, 4, 9, 5]);
+
+    $this->travel(1)->days();
+    $this->seed(AiCatalogSeeder::class);
+
+    expect(array_map($snapshot, $catalogs))->toBe($firstLoad);
+    foreach ($existing as $index => $record) {
+        expect($record->refresh()->getRawOriginal())->toBe($originals[$index]);
+    }
+    expect(User::count())->toBe(0)
+        ->and(Experience::count())->toBe(0)
+        ->and(Storage::disk('experience_photos')->allFiles())->toBe([]);
+});
+
+test('direct AI catalog seeding refuses other environments even when forced', function (string $environment) {
+    inEnvironment($environment, function () use ($environment) {
+        $this->artisan('db:seed', ['--class' => AiCatalogSeeder::class, '--force' => true])
+            ->expectsOutput("AiCatalogSeeder solo se ejecuta en local o testing (entorno actual: {$environment}).")
+            ->assertSuccessful();
+    });
+
+    expect(seededCounts())->each->toBe(0);
+})->with(['production', 'staging', 'unrecognized']);
