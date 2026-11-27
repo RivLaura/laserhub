@@ -241,7 +241,8 @@ test('las claves de la respuesta y de cada proveedor están en el orden document
         ->and(strtotime($json['checked_at']))->not->toBeFalse();
 
     foreach ($json['providers'] as $provider) {
-        expect(array_keys($provider))->toBe(['name', 'role', 'configured', 'reachable', 'cooling_down', 'simulated', 'detail']);
+        expect(array_keys($provider))->toBe(['name', 'role', 'configured', 'reachable', 'cooling_down', 'simulated', 'indexed_experiences', 'detail'])
+            ->and($provider['indexed_experiences'])->toBeInt();
     }
 });
 

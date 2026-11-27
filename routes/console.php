@@ -2,14 +2,17 @@
 
 use App\Models\User;
 use App\Services\Ai\AiManager;
+use App\Services\Ai\EmbeddingService;
 use App\Services\Ai\Exceptions\AiProviderException;
 use App\Services\Ai\Providers\OllamaProvider;
+use Illuminate\Console\Command;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Features;
@@ -263,3 +266,67 @@ Artisan::command('ai:ping {--provider=} {--warm} {--embed}', function (AiManager
 
     return 0;
 })->purpose('Comprobar la conexión con los proveedores de IA (cadena completa o uno con --provider)');
+
+// Índice de embeddings de las experiencias publicables (SCRUM-192, docs/ai/embeddings.md).
+// Muestra las cantidades por proveedor; nunca textos, URLs ni claves. Termina con código 1
+// si ningún proveedor pudo vectorizar.
+$runEmbeddings = function (Command $command, AiManager $ai, EmbeddingService $embeddings, bool $force): int {
+    $providers = $ai->embeddingProviders();
+
+    if ($providers === []) {
+        $command->error('No hay proveedores de IA configurados para generar embeddings.');
+
+        return 1;
+    }
+
+    $report = $embeddings->sync($force);
+    $failedEverywhere = true;
+
+    $command->line('Experiencias publicables: '.$report['experiences']);
+
+    foreach ($providers as $provider) {
+        $name = $provider->name();
+        $model = $provider->embeddingModel();
+        $stats = $report['providers'][$name] ?? ['written' => 0, 'skipped' => 0, 'failed' => 0];
+
+        if ($stats['failed'] === 0 || $stats['written'] + $stats['skipped'] > 0) {
+            $failedEverywhere = false;
+        }
+
+        $command->line(sprintf(
+            '- %s (%s): %d generados, %d al día, %d con error; índice: %d experiencias',
+            $name,
+            $model,
+            $stats['written'],
+            $stats['skipped'],
+            $stats['failed'],
+            $embeddings->indexedCount($name, $model),
+        ));
+    }
+
+    $command->line('Embeddings eliminados (experiencias que ya no son publicables): '.$report['removed']);
+
+    if ($failedEverywhere) {
+        $command->error('Ningún proveedor pudo generar embeddings. Revisá ai:ping y el log.');
+
+        return 1;
+    }
+
+    $command->info("Embeddings escritos: {$report['written']}");
+
+    return 0;
+};
+
+Artisan::command('ai:embeddings:generate', function (AiManager $ai, EmbeddingService $embeddings) use ($runEmbeddings): int {
+    return $runEmbeddings($this, $ai, $embeddings, false);
+})->purpose('Generar los embeddings faltantes o desactualizados de las experiencias publicables');
+
+Artisan::command('ai:embeddings:regenerate', function (AiManager $ai, EmbeddingService $embeddings) use ($runEmbeddings): int {
+    return $runEmbeddings($this, $ai, $embeddings, true);
+})->purpose('Regenerar todos los embeddings de las experiencias publicables');
+
+// Tarea diaria (requiere el scheduler), solo con AI_EMBEDDINGS_SCHEDULE=true.
+Schedule::command('ai:embeddings:generate')
+    ->dailyAt('03:00')
+    ->when(fn (): bool => (bool) config('ai.embeddings.schedule', false))
+    ->description('Generar los embeddings faltantes de las experiencias publicables');

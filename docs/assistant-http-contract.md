@@ -232,6 +232,7 @@ Accept: application/json
 | `providers[].reachable` | Booleano: respondió a la verificación. |
 | `providers[].cooling_down` | Booleano: está en pausa tras una falla reciente ([contingencia](ai/contingencia.md#pausa-de-proveedores-caídos)). |
 | `providers[].simulated` | Booleano: caída simulada para demostraciones (`AI_SIMULATE_UNAVAILABLE`, nunca en producción). |
+| `providers[].indexed_experiences` | Entero: experiencias indexadas con el modelo de embeddings de ese proveedor ([embeddings](ai/embeddings.md)). `0` si no está configurado o todavía no se generó el índice. |
 | `providers[].detail` | Cadena o `null`: texto de diagnóstico. Nunca trae URL, clave ni mensajes internos. |
 | `checked_at` | Cadena ISO 8601: cuándo se verificó. |
 
@@ -251,8 +252,8 @@ Ejemplos con datos ficticios:
   "notice": "El asistente de IA está disponible.",
   "sources_available": true,
   "providers": [
-    {"name": "gemini", "role": "primary", "configured": true, "reachable": true, "cooling_down": false, "simulated": false, "detail": "API disponible."},
-    {"name": "ollama", "role": "fallback", "configured": true, "reachable": true, "cooling_down": false, "simulated": false, "detail": "Modelos disponibles."}
+    {"name": "gemini", "role": "primary", "configured": true, "reachable": true, "cooling_down": false, "simulated": false, "indexed_experiences": 10, "detail": "API disponible."},
+    {"name": "ollama", "role": "fallback", "configured": true, "reachable": true, "cooling_down": false, "simulated": false, "indexed_experiences": 10, "detail": "Modelos disponibles."}
   ],
   "checked_at": "2026-11-27T10:00:00+00:00"
 }
@@ -264,8 +265,8 @@ Ejemplos con datos ficticios:
   "notice": "El asistente de IA funciona con el proveedor de respaldo: las respuestas pueden tardar más de lo habitual.",
   "sources_available": true,
   "providers": [
-    {"name": "gemini", "role": "primary", "configured": true, "reachable": false, "cooling_down": false, "simulated": true, "detail": "Caída simulada (AI_SIMULATE_UNAVAILABLE)."},
-    {"name": "ollama", "role": "fallback", "configured": true, "reachable": true, "cooling_down": false, "simulated": false, "detail": "Modelos disponibles."}
+    {"name": "gemini", "role": "primary", "configured": true, "reachable": false, "cooling_down": false, "simulated": true, "indexed_experiences": 10, "detail": "Caída simulada (AI_SIMULATE_UNAVAILABLE)."},
+    {"name": "ollama", "role": "fallback", "configured": true, "reachable": true, "cooling_down": false, "simulated": false, "indexed_experiences": 10, "detail": "Modelos disponibles."}
   ],
   "checked_at": "2026-11-27T10:00:00+00:00"
 }
@@ -277,7 +278,7 @@ Ejemplos con datos ficticios:
   "notice": "El asistente de IA no está disponible en este momento. Igual podés consultar: te mostramos las experiencias aprobadas que coinciden, sin redacción de la IA.",
   "sources_available": true,
   "providers": [
-    {"name": "gemini", "role": "primary", "configured": true, "reachable": false, "cooling_down": true, "simulated": false, "detail": "Sin conexión con la API."}
+    {"name": "gemini", "role": "primary", "configured": true, "reachable": false, "cooling_down": true, "simulated": false, "indexed_experiences": 10, "detail": "Sin conexión con la API."}
   ],
   "checked_at": "2026-11-27T10:00:00+00:00"
 }

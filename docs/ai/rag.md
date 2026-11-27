@@ -194,4 +194,5 @@ Se registra con `Log::info` la cantidad de valores, el proveedor y el resultado;
 
 | Falta | Tarea |
 |---|---|
-| Recuperación vectorial (embeddings) con el mismo flujo | SCRUM-192 |
+| Recuperación vectorial (embeddings) con el mismo flujo y calibración del umbral. El índice y la búsqueda ya existen ([embeddings.md](embeddings.md), SCRUM-192), pero el RAG todavía no los usa | SCRUM-203 |
+| Actualizar el índice de embeddings al moderar | SCRUM-193 |
