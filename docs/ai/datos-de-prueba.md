@@ -36,7 +36,7 @@ Los correos usan el dominio reservado `.test`, que no puede recibir correo real.
 
 ## Seguridad
 
-- **Solo local y testing.** `AiExperienceSeeder` tiene una lista de entornos permitidos (`ALLOWED_ENVIRONMENTS = ['local', 'testing']`). En cualquier otro (producción, staging, etc.) avisa y no escribe nada: ni roles, ni catálogos, ni usuarios, ni experiencias. `DatabaseSeeder` además lo llama solo en local.
+- **Solo local y testing.** `AiExperienceSeeder` tiene una lista de entornos permitidos (`ALLOWED_ENVIRONMENTS = ['local', 'testing']`). En cualquier otro (producción, staging, etc.) avisa y no escribe nada: ni roles, ni catálogos, ni usuarios, ni experiencias. `DatabaseSeeder` no lo llama (SCRUM-224): se carga a mano con `db:seed --class=AiExperienceSeeder`.
 - **Nunca modifica una cuenta existente.** No verifica correos, no asigna roles y no cambia contraseñas de cuentas que ya estaban. Si un correo demo ya existe y no es parte de una carga demo completa anterior (sin verificar, sin el rol, con otro rol o sin las experiencias demo), aborta con *"La cuenta X ya existe y no fue creada por este seeder; no se modifica"* sin escribir nada.
 - **Credenciales solo locales.** La contraseña demo vale solo para tu base local y no se versiona.
 - **No copies una base local con datos demo** a un entorno compartido, de staging o de producción: llevaría usuarios con credenciales conocidas y experiencias ilustrativas.
@@ -45,20 +45,29 @@ Los correos usan el dominio reservado `.test`, que no puede recibir correo real.
 
 ## Comandos
 
+Desde SCRUM-224, `DatabaseSeeder` carga solo los roles y los catálogos funcionales, no los datos demo. El flujo completo, en este orden:
+
 ```bash
-# Cargar solo los datos de IA (no borra nada)
+# 1. Recrear toda la base (BORRA todos los datos locales): roles y catálogos.
+./vendor/bin/sail artisan migrate:fresh --seed
+
+# 2. Cargar los datos de prueba de IA (no borra nada).
 ./vendor/bin/sail artisan db:seed --class=AiExperienceSeeder
 
-# Recrear toda la base (BORRA todos los datos locales). En el entorno local,
-# DatabaseSeeder también llama a AiExperienceSeeder.
-./vendor/bin/sail artisan migrate:fresh --seed
+# 3. Generar los embeddings de las experiencias publicables (SCRUM-192).
+#    Requiere un proveedor de IA disponible (ver docs/ai/embeddings.md).
+./vendor/bin/sail artisan ai:embeddings:generate
 ```
+
+Si la base ya tiene lo del paso 1, alcanza con los pasos 2 y 3.
 
 El seeder es idempotente y compara contra la carga completa esperada (el título, el estado y si está eliminada cada una de las 17 experiencias demo):
 
 - Si no hay ningún dato demo, crea todo.
-- Si ya está la carga completa, no hace nada y avisa *"Los datos de prueba de IA ya existen; usá migrate:fresh --seed para recrearlos"*.
-- Si hay una carga parcial o inconsistente, aborta con *"Carga demo incompleta: …; usá migrate:fresh --seed"*.
+- Si ya está la carga completa, no hace nada y avisa *"Los datos de prueba de IA ya existen; usá migrate:fresh --seed y después db:seed --class=AiExperienceSeeder para recrearlos"*.
+- Si hay una carga parcial o inconsistente, aborta con *"Carga demo incompleta: …; usá migrate:fresh --seed y después db:seed --class=AiExperienceSeeder"*.
+
+Los embeddings no los genera el seeder: con los datos ya cargados, `ai:embeddings:generate` vectoriza las 10 publicables.
 
 Al terminar una carga muestra una tabla con el título, el material, la tecnología, el estado y la versión vigente de cada experiencia.
 

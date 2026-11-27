@@ -450,12 +450,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Próximas secciones
+    | Índice de embeddings (SCRUM-192)
     |--------------------------------------------------------------------------
     |
-    | Las secciones rag, evidence y embeddings se incorporan en las tareas
-    | SCRUM-159, SCRUM-164 y SCRUM-192, respectivamente.
+    | EmbeddingService vectoriza la revisión vigente de cada experiencia
+    | publicable con cada proveedor configurado (un índice por modelo; guía:
+    | docs/ai/embeddings.md). Comandos: ai:embeddings:generate (faltantes o
+    | desactualizados) y ai:embeddings:regenerate (todo). 'schedule' programa
+    | generate todos los días (requiere el scheduler de Laravel); 'chunk_size'
+    | es el tamaño de cada lote de experiencias. Todavía no lo usa el RAG
+    | (SCRUM-203).
     |
     */
+
+    'embeddings' => [
+        'schedule' => (bool) env('AI_EMBEDDINGS_SCHEDULE', false),
+
+        'chunk_size' => (int) env('AI_EMBEDDINGS_CHUNK_SIZE', 50),
+    ],
 
 ];

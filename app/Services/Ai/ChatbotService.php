@@ -23,7 +23,7 @@ use Throwable;
  * @phpstan-import-type Source from RagService
  *
  * @phpstan-type ChatbotResponse array{question: string, status: string, origin: string, backed_by_community: bool, notice: string, answer: ?string, orientation_label: ?string, disclaimer: string, unverified_warning: ?string, sources: list<Source>, sources_label: ?string, provider: ?string, degraded: bool, timestamp: string, response_time_ms: int}
- * @phpstan-type ProviderHealth array{name: string, role: string, configured: bool, reachable: bool, cooling_down: bool, simulated: bool, detail: ?string}
+ * @phpstan-type ProviderHealth array{name: string, role: string, configured: bool, reachable: bool, cooling_down: bool, simulated: bool, indexed_experiences: int, detail: ?string}
  * @phpstan-type HealthResponse array{status: string, notice: string, sources_available: bool, providers: list<ProviderHealth>, checked_at: string}
  */
 class ChatbotService
@@ -43,6 +43,7 @@ class ChatbotService
     public function __construct(
         private readonly RagService $rag,
         private readonly AiManager $ai,
+        private readonly EmbeddingService $embeddings,
     ) {}
 
     /**
@@ -133,6 +134,7 @@ class ChatbotService
             'reachable' => false,
             'cooling_down' => false,
             'simulated' => false,
+            'indexed_experiences' => 0,
             'detail' => null,
         ];
 
@@ -141,6 +143,7 @@ class ChatbotService
             $health['simulated'] = $this->ai->isSimulatedUnavailable($name);
             $provider = $this->ai->make($name);
             $health['configured'] = $provider->isConfigured();
+            $health['indexed_experiences'] = $health['configured'] ? $this->indexedExperiences($name, $provider->embeddingModel()) : 0;
 
             if ($health['simulated']) {
                 $health['detail'] = 'Caída simulada (AI_SIMULATE_UNAVAILABLE).';
@@ -158,6 +161,21 @@ class ChatbotService
         }
 
         return $health;
+    }
+
+    /**
+     * Experiencias indexadas con ese proveedor + modelo (SCRUM-192). Una falla de la base
+     * no marca al proveedor como caído: se informa 0.
+     */
+    private function indexedExperiences(string $name, string $model): int
+    {
+        try {
+            return $this->embeddings->indexedCount($name, $model);
+        } catch (Throwable $e) {
+            $this->log('error', 'Error inesperado al contar el índice de embeddings', ['provider' => $name, 'exception' => $e::class]);
+
+            return 0;
+        }
     }
 
     /**

@@ -101,7 +101,7 @@ class AiExperienceSeeder extends Seeder
         $configuredPassword = $this->configuredPassword();
 
         if ($this->existingDemoLoadIsComplete()) {
-            $this->command?->warn('Los datos de prueba de IA ya existen; usá migrate:fresh --seed para recrearlos.');
+            $this->command?->warn('Los datos de prueba de IA ya existen; usá migrate:fresh --seed y después db:seed --class=AiExperienceSeeder para recrearlos.');
 
             return;
         }
@@ -489,7 +489,7 @@ class AiExperienceSeeder extends Seeder
             $unexpected = array_values(array_diff($actual, $expected));
 
             throw new RuntimeException(sprintf(
-                'Carga demo incompleta: hay %d de %d cuentas demo y %d de %d experiencias esperadas (faltan o difieren %d, sobran %d); usá migrate:fresh --seed.',
+                'Carga demo incompleta: hay %d de %d cuentas demo y %d de %d experiencias esperadas (faltan o difieren %d, sobran %d); usá migrate:fresh --seed y después db:seed --class=AiExperienceSeeder.',
                 $existing->count(),
                 count($this->expectedDemoRoles()),
                 count($actual),
@@ -521,7 +521,7 @@ class AiExperienceSeeder extends Seeder
     private function foreignAccount(?User $user): RuntimeException
     {
         return new RuntimeException(sprintf(
-            'La cuenta %s ya existe y no fue creada por este seeder; no se modifica. Eliminala o usá migrate:fresh --seed.',
+            'La cuenta %s ya existe y no fue creada por este seeder; no se modifica. Eliminala o usá migrate:fresh --seed y después db:seed --class=AiExperienceSeeder.',
             $user?->email,
         ));
     }
