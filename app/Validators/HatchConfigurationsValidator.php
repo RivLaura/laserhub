@@ -4,6 +4,7 @@ namespace App\Validators;
 
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Validator as LaravelValidator;
 
 class HatchConfigurationsValidator
 {
@@ -12,12 +13,12 @@ class HatchConfigurationsValidator
     ) {}
 
     /**
-     * @param  array<int, array<string, mixed>>  $configurations
+     * @param  array<array-key, mixed>  $configurations
      * @return array<int, array<string, mixed>>
      */
     public function validate(array $configurations): array
     {
-        $validated = Validator::make(
+        $validator = Validator::make(
             ['configurations' => $configurations],
             [
                 'configurations' => [
@@ -30,6 +31,7 @@ class HatchConfigurationsValidator
                     'array:name,observation,display_order,parameters',
                 ],
                 'configurations.*.name' => [
+                    'bail',
                     'nullable',
                     'string',
                     'max:255',
@@ -39,49 +41,74 @@ class HatchConfigurationsValidator
                     'string',
                 ],
                 'configurations.*.display_order' => [
+                    'bail',
                     'nullable',
                     'integer',
                     'min:0',
                     'max:4294967295',
                 ],
                 'configurations.*.parameters' => [
+                    'bail',
                     'sometimes',
                     'array',
                     'list',
                     'max:100',
                 ],
             ]
-        )->validate();
+        );
+
+        $normalizedParameters = [];
+
+        $validator->after(function (LaravelValidator $validator) use ($configurations, &$normalizedParameters): void {
+            $errors = $validator->errors();
+
+            if (! array_is_list($configurations) || $errors->has('configurations')) {
+                return;
+            }
+
+            foreach ($configurations as $index => $configuration) {
+                $prefix = "configurations.{$index}";
+
+                if (! is_array($configuration) || $errors->has("{$prefix}.parameters")) {
+                    continue;
+                }
+
+                $parameters = $configuration['parameters'] ?? [];
+
+                if (! is_array($parameters)) {
+                    continue;
+                }
+
+                foreach ($parameters as $parameterIndex => $parameter) {
+                    if (is_array($parameter) && array_key_exists('observation', $parameter)) {
+                        $errors->add(
+                            "{$prefix}.parameters.{$parameterIndex}.observation",
+                            __('experiences.hatch_parameter_observation')
+                        );
+                    }
+                }
+
+                try {
+                    $normalizedParameters[$index] = $this->parametersValidator->validate($parameters);
+                } catch (ValidationException $exception) {
+                    foreach ($exception->errors() as $field => $messages) {
+                        if ($errors->has("{$prefix}.{$field}")) {
+                            continue;
+                        }
+
+                        foreach ($messages as $message) {
+                            $errors->add("{$prefix}.{$field}", $message);
+                        }
+                    }
+                }
+            }
+        });
 
         /** @var array<int, array<string, mixed>> $items */
-        $items = $validated['configurations'];
+        $items = $validator->validate()['configurations'];
 
-        foreach ($items as $index => $configuration) {
-            /** @var array<int, array<string, mixed>> $parameters */
-            $parameters = $configuration['parameters'] ?? [];
-
-            try {
-                $normalized = $this->parametersValidator
-                    ->validate($parameters);
-            } catch (ValidationException $exception) {
-                $errors = [];
-
-                foreach ($exception->errors() as $field => $messages) {
-                    $errors["configurations.{$index}.{$field}"] = $messages;
-                }
-
-                throw ValidationException::withMessages($errors);
-            }
-
-            foreach ($normalized as $parameterIndex => $parameter) {
-                if (array_key_exists('observation', $parameter)) {
-                    throw ValidationException::withMessages([
-                        "configurations.{$index}.parameters.{$parameterIndex}.observation" => __('experiences.hatch_parameter_observation'),
-                    ]);
-                }
-            }
-
-            $items[$index]['parameters'] = $normalized;
+        foreach ($normalizedParameters as $index => $parameters) {
+            $items[$index]['parameters'] = $parameters;
         }
 
         return $items;

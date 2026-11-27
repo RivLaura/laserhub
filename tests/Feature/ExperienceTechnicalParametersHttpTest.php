@@ -5,6 +5,7 @@ use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
@@ -177,18 +178,20 @@ test('invalid parameters do not replace previously stored data', function () {
         ])
         ->assertOk();
 
+    $technicalParametersBefore = DB::table('technical_parameters')->orderBy('id')->get()->all();
+
     $this->putJson($url, [
         'parameters' => [
             [
-                'name' => 'Velocidad',
                 'value' => 'valor incorrecto',
                 'value_type' => 'number',
             ],
+            ['name' => 'Aire', 'value' => 'false', 'value_type' => 'boolean'],
         ],
     ])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(
-            'parameters.0.value'
+            ['parameters.0.name', 'parameters.0.value', 'parameters.1.value']
         );
 
     $this->assertDatabaseHas('technical_parameters', [
@@ -199,6 +202,8 @@ test('invalid parameters do not replace previously stored data', function () {
 
     expect($revision->technicalParameters()->count())
         ->toBe(1);
+
+    expect(DB::table('technical_parameters')->orderBy('id')->get()->all())->toEqual($technicalParametersBefore);
 });
 
 test('another user and mismatched revision cannot modify parameters', function () {

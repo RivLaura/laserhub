@@ -9,6 +9,7 @@ use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
@@ -396,23 +397,32 @@ test('invalid hatch configurations preserve previously stored data', function ()
 
     $revision = createRevisionForHatchAuthorizationTest($user);
 
-    app(StoreHatchConfigurations::class)->execute(
-        $user,
-        $revision,
+    $original = [
         [
-            [
-                'name' => 'Hatch original',
-                'parameters' => [
-                    [
-                        'name' => 'Distancia',
-                        'value' => 0.08,
-                        'unit' => 'mm',
-                        'value_type' => 'number',
-                    ],
+            'name' => 'Hatch original',
+            'parameters' => [
+                [
+                    'name' => 'Distancia',
+                    'value' => 0.08,
+                    'unit' => 'mm',
+                    'value_type' => 'number',
                 ],
             ],
-        ]
-    );
+        ],
+    ];
+
+    app(StoreHatchConfigurations::class)->execute($user, $revision, $original);
+
+    $otherExperience = $revision->experience()->firstOrFail()->replicate();
+    $otherExperience->save();
+    $otherRevision = $revision->replicate();
+    $otherRevision->experience()->associate($otherExperience);
+    $otherRevision->save();
+
+    app(StoreHatchConfigurations::class)->execute($user, $otherRevision, $original);
+
+    $hatchConfigurationsBefore = DB::table('hatch_configurations')->orderBy('id')->get()->all();
+    $hatchParametersBefore = DB::table('hatch_parameters')->orderBy('id')->get()->all();
 
     try {
         app(StoreHatchConfigurations::class)->execute(
@@ -429,13 +439,21 @@ test('invalid hatch configurations preserve previously stored data', function ()
                         ],
                     ],
                 ],
+                [
+                    'name' => 'Hatch válido',
+                    'parameters' => [['name' => 'Modo', 'value' => 'suave', 'value_type' => 'text']],
+                ],
+                [
+                    'name' => 'Otro Hatch inválido',
+                    'parameters' => [['name' => 'Aire', 'value' => 'false', 'value_type' => 'boolean']],
+                ],
             ]
         );
 
         $this->fail('Se esperaba un error de validación.');
     } catch (ValidationException $exception) {
         expect($exception->errors())
-            ->toHaveKey('configurations.0.parameters.0.value');
+            ->toHaveKeys(['configurations.0.parameters.0.value', 'configurations.2.parameters.0.value']);
     }
 
     expect($revision->hatchConfigurations()->count())->toBe(1);
@@ -455,6 +473,10 @@ test('invalid hatch configurations preserve previously stored data', function ()
         'value' => '0.08',
         'unit' => 'mm',
     ]);
+
+    expect(DB::table('hatch_configurations')->orderBy('id')->get()->all())->toEqual($hatchConfigurationsBefore);
+
+    expect(DB::table('hatch_parameters')->orderBy('id')->get()->all())->toEqual($hatchParametersBefore);
 });
 
 test('hatch stores false boolean parameters as zero', function () {
