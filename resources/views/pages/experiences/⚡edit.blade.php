@@ -13,7 +13,9 @@ use Livewire\Component;
 
 /*
  * SCRUM-87 — Editar la revisión vigente de una experiencia propia: parámetros técnicos y
- * configuraciones Hatch. Datos descriptivos y técnicos, listado y navegación son de SCRUM-216.
+ * configuraciones Hatch. SCRUM-90: la carga de fotografías es un componente anidado aparte
+ * (<livewire:experience-form.photos>), con su propio estado, errores y guardado.
+ * Datos descriptivos y técnicos, listado y navegación son de SCRUM-216.
  * Precarga con GetOwnExperienceDetail (solo experiencias propias: 404 si es ajena) y guarda con
  * StoreTechnicalParameters y StoreHatchConfigurations. Antes de cada guardado, la revisión cargada se
  * vuelve a resolver con ResolveEditableExperienceRevision (404 si no existe o es ajena, 403 si ya no es
@@ -59,6 +61,15 @@ new #[Title('Editar experiencia')] class extends Component
 
     public bool $configurationsSaved = false;
 
+    /**
+     * revision.photos de GetOwnExperienceDetail, solo para la carga inicial del componente de fotos
+     * (que las lista por nombre y tamaño). La página no las modifica.
+     *
+     * @var list<array{id: int, file_name: string, file_size: int}>
+     */
+    #[Locked]
+    public array $initialPhotos = [];
+
     public function mount(int $experience): void
     {
         $detail = app(GetOwnExperienceDetail::class)->execute($this->user(), $experience);
@@ -67,6 +78,14 @@ new #[Title('Editar experiencia')] class extends Component
         $this->revisionId = (int) $detail['revision']['id'];
         $this->experienceTitle = (string) $detail['revision']['title'];
         $this->canEdit = (bool) $detail['can_edit'];
+        $this->initialPhotos = array_values(array_map(
+            fn (array $photo): array => [
+                'id' => (int) $photo['id'],
+                'file_name' => (string) $photo['file_name'],
+                'file_size' => (int) $photo['file_size'],
+            ],
+            $detail['revision']['photos'],
+        ));
 
         $this->parameters = array_values(array_map(
             fn (array $parameter): array => $this->rowFromBackend($parameter, withObservation: true),
@@ -502,5 +521,20 @@ new #[Title('Editar experiencia')] class extends Component
                 @endforeach
             </div>
         @endif
+    </x-experience-form.section>
+
+    <x-experience-form.section
+        :title="__('Fotografías')"
+        :description="__('Subí fotografías del resultado final. Cada foto se guarda en la revisión al subirla.')"
+        class="mt-6"
+    >
+        {{-- Componente anidado (SCRUM-90): llama a StorePhoto con la revisión resuelta antes de cada foto. --}}
+        <livewire:experience-form.photos
+            :experience-id="$experienceId"
+            :revision-id="$revisionId"
+            :can-edit="$canEdit"
+            :initial-photos="$initialPhotos"
+            :key="'experience-photos-'.$revisionId"
+        />
     </x-experience-form.section>
 </div>

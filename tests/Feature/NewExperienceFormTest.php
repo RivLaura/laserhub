@@ -75,7 +75,6 @@ it('muestra el formulario con catálogos activos y las secciones próximamente',
         ->assertDontSee('Material inactivo SCRUM-78')
         ->assertSee('Guardar borrador')
         ->assertSee('Enviar a revisión (próximamente)')
-        ->assertSee('Carga de fotografías')
         ->assertSee('Próximamente');
 });
 
@@ -501,4 +500,21 @@ it('en el alta ya no queda ningún Próximamente de SCRUM-87', function () {
     // Parámetros técnicos y Hatch se cargan en la página de edición (my-experiences.edit):
     // en el alta ya no queda ningún bloque "Próximamente" de SCRUM-87.
     expect(substr_count($html, 'data-task="SCRUM-87"'))->toBe(0);
+});
+
+/*
+ * SCRUM-90 — La carga de fotografías se hace en la edición (my-experiences.edit), no en el alta.
+ */
+
+it('en el alta ya no queda ningún Próximamente de SCRUM-90', function () {
+    scrum78Catalogs();
+
+    $html = $this->actingAs(scrum78Author())
+        ->get(route('my-experiences.create'))
+        ->assertOk()
+        ->getContent();
+
+    // Las fotografías se cargan en la página de edición: en el alta ya no queda el bloque
+    // "Próximamente" de SCRUM-90.
+    expect(substr_count($html, 'data-task="SCRUM-90"'))->toBe(0);
 });
