@@ -22,13 +22,14 @@
                         {{ __('Inicio') }}
                     </a>
 
-                    <span
-                        aria-disabled="true"
-                        title="{{ __('Próximamente') }}"
-                        class="flex h-[72px] items-center text-sm font-medium text-[#475569] dark:text-zinc-300"
+                    <a
+                        href="{{ route('community.experiences.index') }}"
+                        wire:navigate
+                        @if (request()->routeIs('community.experiences.index')) aria-current="page" @endif
+                        class="flex h-[72px] items-center border-b-2 px-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] {{ request()->routeIs('community.experiences.index') ? 'border-[#8050C7] text-[#8050C7] dark:border-[#c4b5fd] dark:text-[#c4b5fd]' : 'border-transparent text-[#334155] hover:text-[#8050C7] dark:text-zinc-300 dark:hover:text-[#c4b5fd]' }}"
                     >
                         {{ __('Experiencias') }}
-                    </span>
+                    </a>
 
                     <span
                         aria-disabled="true"
@@ -94,7 +95,12 @@
                             {{ __('Inicio') }}
                         </flux:menu.item>
 
-                        <flux:menu.item disabled>
+                        <flux:menu.item
+                            :href="route('community.experiences.index')"
+                            :aria-current="request()->routeIs('community.experiences.index') ? 'page' : null"
+                            class="aria-[current=page]:font-semibold"
+                            wire:navigate
+                        >
                             {{ __('Experiencias') }}
                         </flux:menu.item>
 
