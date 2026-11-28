@@ -33,6 +33,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::livewire('/experiencias', 'pages::experiences.index')->name('community.experiences.index');
 
+    Route::livewire('/experiencias/{experience}', 'pages::experiences.show')
+        ->where('experience', '[1-9][0-9]*')
+        ->name('community.experiences.show');
+
     Route::get('/experiences', [CommunityExperienceController::class, 'index'])
         ->name('experiences.index');
 

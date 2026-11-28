@@ -6,6 +6,11 @@
     <body class="min-h-screen bg-white text-[#172554] antialiased dark:bg-zinc-800 dark:text-zinc-100">
         @php
             $verified = auth()->user()->hasVerifiedEmail();
+            $experiencesCurrent = match (true) {
+                request()->routeIs('community.experiences.index') => 'page',
+                request()->routeIs('community.experiences.show') => 'location',
+                default => null,
+            };
         @endphp
 
         <!-- Encabezado de escritorio -->
@@ -25,8 +30,8 @@
                     <a
                         href="{{ route('community.experiences.index') }}"
                         wire:navigate
-                        @if (request()->routeIs('community.experiences.index')) aria-current="page" @endif
-                        class="flex h-[72px] items-center border-b-2 px-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] {{ request()->routeIs('community.experiences.index') ? 'border-[#8050C7] text-[#8050C7] dark:border-[#c4b5fd] dark:text-[#c4b5fd]' : 'border-transparent text-[#334155] hover:text-[#8050C7] dark:text-zinc-300 dark:hover:text-[#c4b5fd]' }}"
+                        @if ($experiencesCurrent !== null) aria-current="{{ $experiencesCurrent }}" @endif
+                        class="flex h-[72px] items-center border-b-2 px-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] {{ $experiencesCurrent !== null ? 'border-[#8050C7] text-[#8050C7] dark:border-[#c4b5fd] dark:text-[#c4b5fd]' : 'border-transparent text-[#334155] hover:text-[#8050C7] dark:text-zinc-300 dark:hover:text-[#c4b5fd]' }}"
                     >
                         {{ __('Experiencias') }}
                     </a>
@@ -97,8 +102,8 @@
 
                         <flux:menu.item
                             :href="route('community.experiences.index')"
-                            :aria-current="request()->routeIs('community.experiences.index') ? 'page' : null"
-                            class="aria-[current=page]:font-semibold"
+                            :aria-current="$experiencesCurrent"
+                            class="aria-[current=page]:font-semibold aria-[current=location]:font-semibold"
                             wire:navigate
                         >
                             {{ __('Experiencias') }}

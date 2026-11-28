@@ -192,22 +192,26 @@ test('discards a publication lost during eager loading and retains the original 
 test('paginates fifteen at a time by descending creation date and ID', function () {
     $user = User::factory()->create();
 
+    $experienceIds = [];
     foreach (range(1, 17) as $number) {
         $experience = $user->experiences()->create(['status' => Experience::STATUS_APPROVED]);
         $experience->forceFill([
             'created_at' => $number === 1 ? '2026-11-24 10:00:00' : '2026-11-23 10:00:00',
         ])->save();
         communityPageRevision($experience, sprintf('Trabajo comunitario %02d', $number));
+        $experienceIds[$number] = $experience->id;
     }
 
     $firstPage = array_map(fn (int $number): string => sprintf('Trabajo comunitario %02d', $number), [1, ...range(17, 4)]);
 
     Livewire::actingAs($user)->test('pages::experiences.index')
         ->assertSeeInOrder($firstPage)
+        ->assertSeeHtml('href="'.route('community.experiences.show', ['experience' => $experienceIds[1], 'page' => 1]).'" wire:navigate')
         ->assertDontSee('Trabajo comunitario 03')
         ->assertViewHas('experiences', fn (LengthAwarePaginator $experiences): bool => $experiences->count() === 15)
         ->call('goToPage', 2)
         ->assertSeeInOrder(['Trabajo comunitario 03', 'Trabajo comunitario 02'])
+        ->assertSeeHtml('href="'.route('community.experiences.show', ['experience' => $experienceIds[3], 'page' => 2]).'" wire:navigate')
         ->assertDontSee('Trabajo comunitario 04')
         ->call('goToPage', 3)
         ->assertSee('No hay experiencias para mostrar en esta página.')
