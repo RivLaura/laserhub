@@ -101,7 +101,7 @@ new #[Title('Publicar experiencia')] class extends Component
                     : $this->blankToNull($this->laser_technology_id),
                 'material_color' => $this->blankToNull($this->material_color),
                 'material_variant' => $this->blankToNull($this->material_variant),
-                'material_thickness' => $this->blankToNull($this->material_thickness),
+                'material_thickness' => $this->blankToNull($this->normalizeDecimal($this->material_thickness)),
                 'material_thickness_unit' => $this->blankToNull($this->material_thickness_unit),
                 'software_id' => $this->blankToNull($this->software_id),
                 'observations' => $this->blankToNull($this->observations),
@@ -136,6 +136,20 @@ new #[Title('Publicar experiencia')] class extends Component
     private function blankToNull(int|string|null $value): int|string|null
     {
         return $value === '' ? null : $value;
+    }
+
+    /**
+     * Coma decimal (acuerdo con Laura del 27/11): "3,5" → "3.5" solo si hay una única coma y ningún punto.
+     * Cualquier otro caso ("1.234,5", "1,2,3", texto sin coma) se envía tal cual y lo valida el backend.
+     * No es una regla de negocio: solo adapta el separador decimal local.
+     */
+    private function normalizeDecimal(string $value): string
+    {
+        if (substr_count($value, ',') === 1 && ! str_contains($value, '.')) {
+            return str_replace(',', '.', $value);
+        }
+
+        return $value;
     }
 
     private function user(): User
@@ -179,11 +193,20 @@ new #[Title('Publicar experiencia')] class extends Component
             </p>
 
             <p class="mt-2 text-sm leading-relaxed">
-                {{ __('Vas a poder completarla más adelante: los parámetros técnicos, las fotografías y el envío a revisión estarán disponibles próximamente.') }}
+                {{ __('Ya podés agregarle los parámetros técnicos y las configuraciones Hatch. Las fotografías y el envío a revisión estarán disponibles próximamente.') }}
             </p>
 
             <div class="mt-4 flex flex-col gap-3 sm:flex-row">
-                <flux:button wire:click="startAnother" variant="primary" class="min-h-11">
+                <flux:button
+                    :href="route('my-experiences.edit', $savedExperienceId)"
+                    wire:navigate
+                    variant="primary"
+                    class="min-h-11"
+                >
+                    {{ __('Agregar parámetros técnicos y Hatch') }}
+                </flux:button>
+
+                <flux:button wire:click="startAnother" class="min-h-11">
                     {{ __('Publicar otra experiencia') }}
                 </flux:button>
 
@@ -275,9 +298,9 @@ new #[Title('Publicar experiencia')] class extends Component
             </x-experience-form.section>
 
             <x-experience-form.section :title="__('Parámetros técnicos')">
-                <x-experience-form.coming-soon :title="__('Parámetros de grabado')" task="SCRUM-87" />
-
-                <x-experience-form.coming-soon :title="__('Configuraciones Hatch')" task="SCRUM-87" />
+                <p class="text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
+                    {{ __('Los parámetros de grabado (potencia, velocidad, etc.) y las configuraciones Hatch se cargan después de guardar el borrador.') }}
+                </p>
             </x-experience-form.section>
 
             <x-experience-form.section :title="__('Resultado y observaciones')">

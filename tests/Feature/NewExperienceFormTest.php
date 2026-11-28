@@ -15,6 +15,7 @@ use App\Models\Software;
 use App\Models\User;
 use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -372,4 +373,132 @@ it('conserva los valores ingresados cuando hay errores descriptivos y técnicos'
 
     $this->assertDatabaseCount('experiences', 0);
     $this->assertDatabaseCount('experience_revisions', 0);
+});
+
+/*
+ * SCRUM-87 (commit 1) — Coma decimal del espesor y sugerencias de unidad (acuerdo con Laura del 27/11).
+ * Sin textos dependientes del idioma: claves de error, atributos HTML, eventos y valores guardados.
+ */
+
+/**
+ * @param  array{material: Material, work_type: WorkType, technology: LaserTechnology}  $catalogs
+ */
+function scrum87FilledForm(array $catalogs): Testable
+{
+    return Livewire::actingAs(scrum78Author())
+        ->test('pages::experiences.create')
+        ->set('title', 'Grabado con espesor SCRUM-87')
+        ->set('description', 'Procedimiento con espesor.')
+        ->set('result', 'Resultado con espesor.')
+        ->set('material_id', (string) $catalogs['material']->id)
+        ->set('work_type_id', (string) $catalogs['work_type']->id)
+        ->set('laser_technology_id', (string) $catalogs['technology']->id)
+        ->set('material_thickness_unit', 'mm');
+}
+
+it('guarda el espesor con coma decimal como número con punto', function () {
+    scrum87FilledForm(scrum78Catalogs())
+        ->set('material_thickness', '3,5')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertNotDispatched('experience-form-invalid')
+        ->assertSet('material_thickness', '3,5');
+
+    $revision = Experience::query()->sole()->revisions()->sole();
+
+    expect((float) $revision->material_thickness)->toBe(3.5);
+});
+
+it('no modifica el espesor que ya usa punto o es entero', function (string $input, float $expected) {
+    scrum87FilledForm(scrum78Catalogs())
+        ->set('material_thickness', $input)
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertSet('material_thickness', $input);
+
+    $revision = Experience::query()->sole()->revisions()->sole();
+
+    expect((float) $revision->material_thickness)->toBe($expected);
+})->with([
+    'con punto' => ['3.5', 3.5],
+    'entero' => ['3', 3.0],
+]);
+
+it('envía tal cual el espesor con formato ambiguo y conserva lo escrito', function (string $input) {
+    $component = scrum87FilledForm(scrum78Catalogs())
+        ->set('material_thickness', $input)
+        ->call('save')
+        ->assertHasErrors(['material_thickness'])
+        ->assertHasNoErrors(['material_thickness_unit', 'title'])
+        ->assertDispatched('experience-form-invalid')
+        ->assertSet('material_thickness', $input);
+
+    // Etiqueta del input del espesor, sin depender del orden de los atributos.
+    preg_match('/<input\b[^>]*\bwire:model="material_thickness"[^>]*>/i', $component->html(), $matches);
+
+    expect($matches)->toHaveCount(1)
+        ->and($matches[0])->toContain('aria-invalid="true"')
+        ->and(Experience::query()->count())->toBe(0);
+})->with([
+    'miles con punto y coma' => ['1.234,5'],
+    'varias comas' => ['1,2,3'],
+]);
+
+it('ofrece sugerencias de unidad con un datalist', function () {
+    scrum78Catalogs();
+
+    $html = Livewire::actingAs(scrum78Author())
+        ->test('pages::experiences.create')
+        ->html();
+
+    preg_match('/<input\b[^>]*\bwire:model="material_thickness_unit"[^>]*>/i', $html, $input);
+    preg_match('/<datalist\b[^>]*\bid="experience-thickness-unit-options"[^>]*>(.*?)<\/datalist>/is', $html, $datalist);
+
+    expect($input)->toHaveCount(1)
+        ->and($input[0])->toContain('list="experience-thickness-unit-options"')
+        ->and($datalist)->toHaveCount(2);
+
+    preg_match_all('/<option\b[^>]*\bvalue="([^"]*)"/i', $datalist[1], $options);
+
+    expect($options[1])->toBe(['mm', 'cm', 'µm', 'in']);
+});
+
+it('acepta una unidad libre fuera de las sugerencias', function () {
+    scrum87FilledForm(scrum78Catalogs())
+        ->set('material_thickness', '2')
+        ->set('material_thickness_unit', 'pulgadas')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $revision = Experience::query()->sole()->revisions()->sole();
+
+    expect($revision->material_thickness_unit)->toBe('pulgadas');
+});
+
+/*
+ * SCRUM-87 (commit 2) — Enlace a la edición de parámetros desde el alta.
+ */
+
+it('después de guardar enlaza a la edición de parámetros de esa experiencia', function () {
+    $component = scrum87FilledForm(scrum78Catalogs())
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $experience = Experience::query()->sole();
+
+    expect($component->get('savedExperienceId'))->toBe($experience->id)
+        ->and($component->html())->toContain('href="'.route('my-experiences.edit', $experience->id).'"');
+});
+
+it('en el alta ya no queda ningún Próximamente de SCRUM-87', function () {
+    scrum78Catalogs();
+
+    $html = $this->actingAs(scrum78Author())
+        ->get(route('my-experiences.create'))
+        ->assertOk()
+        ->getContent();
+
+    // Parámetros técnicos y Hatch se cargan en la página de edición (my-experiences.edit):
+    // en el alta ya no queda ningún bloque "Próximamente" de SCRUM-87.
+    expect(substr_count($html, 'data-task="SCRUM-87"'))->toBe(0);
 });
