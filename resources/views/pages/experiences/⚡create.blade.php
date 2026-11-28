@@ -193,7 +193,7 @@ new #[Title('Publicar experiencia')] class extends Component
             </p>
 
             <p class="mt-2 text-sm leading-relaxed">
-                {{ __('Ya podés agregarle los parámetros técnicos y las configuraciones Hatch. Las fotografías y el envío a revisión estarán disponibles próximamente.') }}
+                {{ __('Ya podés agregarle los parámetros técnicos, las configuraciones Hatch y las fotografías. El envío a revisión estará disponible próximamente.') }}
             </p>
 
             <div class="mt-4 flex flex-col gap-3 sm:flex-row">
@@ -203,7 +203,7 @@ new #[Title('Publicar experiencia')] class extends Component
                     variant="primary"
                     class="min-h-11"
                 >
-                    {{ __('Agregar parámetros técnicos y Hatch') }}
+                    {{ __('Completar la experiencia') }}
                 </flux:button>
 
                 <flux:button wire:click="startAnother" class="min-h-11">
@@ -326,9 +326,9 @@ new #[Title('Publicar experiencia')] class extends Component
             </x-experience-form.section>
 
             <x-experience-form.section :title="__('Fotografías')">
-                <x-experience-form.coming-soon :title="__('Carga de fotografías')" task="SCRUM-90">
-                    {{ __('Para enviar la experiencia a revisión vas a necesitar al menos una fotografía del resultado.') }}
-                </x-experience-form.coming-soon>
+                <p class="text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
+                    {{ __('Las fotografías se cargan después de guardar el borrador. Para enviar la experiencia a revisión vas a necesitar al menos una fotografía del resultado.') }}
+                </p>
             </x-experience-form.section>
 
             <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
