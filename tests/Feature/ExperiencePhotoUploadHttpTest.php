@@ -339,3 +339,20 @@ test('private photo cannot be viewed by another user', function () {
     expect($revision->photos()->count())
         ->toBe(1);
 });
+
+test('automatic uploads return the position assigned by the server', function (array $orderInput) {
+    [$owner, $experience, $revision] = createScrum211PhotoHttpFixture();
+
+    $this->actingAs($owner)->withHeaders(['Accept' => 'application/json'])
+        ->post(scrum211PhotoUploadUrl($experience, $revision->id), [
+            'photo' => UploadedFile::fake()->image('automatic.jpg'),
+            ...$orderInput,
+        ])
+        ->assertCreated()
+        ->assertJsonPath('photo.display_order', 1);
+
+    expect($revision->photos()->sole()->display_order)->toBe(1);
+})->with([
+    'omitted' => [[]],
+    'explicit null' => [['display_order' => null]],
+]);

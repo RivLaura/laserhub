@@ -82,7 +82,7 @@ function scrum90Disk(): Filesystem
     return Storage::disk((string) config('photos.disk'));
 }
 
-// 1. Una foto válida se guarda en el disco privado y en la revisión, en null el texto alternativo y el orden.
+// 1. Una foto válida se guarda en el disco privado y en la revisión, con texto alternativo nulo y posición automática.
 it('sube una fotografía jpg y la guarda en la revisión', function () {
     $owner = scrum90Owner();
     [, $revision] = scrum90Experience($owner);
@@ -98,7 +98,7 @@ it('sube una fotografía jpg y la guarda en la revisión', function () {
 
     expect($photo->file_name)->toBe('resultado.jpg')
         ->and($photo->alt_text)->toBeNull()
-        ->and($photo->display_order)->toBeNull()
+        ->and($photo->display_order)->toBe(1)
         ->and(scrum90Disk()->exists($photo->path))->toBeTrue()
         ->and(array_column($page->get('stored'), 'id'))->toBe([$photo->id]);
 });
@@ -122,6 +122,7 @@ it('sube varias fotografías jpg, png y webp en el orden elegido', function () {
 
     expect($photos->pluck('file_name')->all())->toBe(['primera.jpg', 'segunda.png', 'tercera.webp'])
         ->and($photos->pluck('mime_type')->all())->toBe(['image/jpeg', 'image/png', 'image/webp'])
+        ->and($photos->pluck('display_order')->all())->toBe([1, 2, 3])
         ->and(count(scrum90Disk()->allFiles()))->toBe(3);
 });
 
