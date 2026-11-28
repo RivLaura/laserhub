@@ -1,12 +1,19 @@
 <?php
 
+use App\Models\User;
 use App\Services\Ai\AiManager;
+use App\Services\Ai\EvidenceStatus;
 use App\Services\Ai\Exceptions\AiProviderException;
+use App\Services\Ai\RagService;
+use Database\Seeders\AiExperienceSeeder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\FakeAiProvider;
 
 const CONTINGENCY_TEST_KEY = 'clave-secreta-contingencia-789';
@@ -293,5 +300,64 @@ test('ai:ping muestra los proveedores en pausa', function () {
 
 // --- RNF10 -------------------------------------------------------------------
 
-test('las reglas de acceso no cambian según el proveedor')
-    ->todo(note: 'Pendiente para SCRUM-194: todavía no existe el endpoint del asistente.');
+/**
+ * Corre la misma consulta por POST /assistant/ask con un solo proveedor en la cadena, y
+ * también como invitado y como usuario sin verificar.
+ *
+ * @return array{guest: int, unverified: int, json: array<string, mixed>}
+ */
+function contingencyAskWith(string $provider, string $question): array
+{
+    config(['ai.provider' => $provider, 'ai.fallback_provider' => null]);
+    app()->forgetInstance(AiManager::class);
+
+    $payload = ['question' => $question];
+
+    // El actingAs de la vuelta anterior queda en el guard: el invitado empieza sin usuario.
+    Auth::forgetGuards();
+    $guest = test()->postJson(route('assistant.ask'), $payload)->status();
+    $unverified = test()->actingAs(User::factory()->unverified()->create())->postJson(route('assistant.ask'), $payload)->status();
+    $json = test()->actingAs(User::factory()->create())->postJson(route('assistant.ask'), $payload)->assertOk()->json();
+
+    return ['guest' => $guest, 'unverified' => $unverified, 'json' => $json];
+}
+
+test('las reglas de acceso no cambian según el proveedor', function (string $question, string $status, string $origin) {
+    Storage::fake('experience_photos');
+    $this->seed(AiExperienceSeeder::class);
+    config(['ai.provider_cooldown_seconds' => 0]);
+
+    Http::fake([
+        '*/interactions' => Http::response(contingencyGeminiAnswer('Según [E1], conviene probar primero en un retazo.')),
+        '*/api/chat' => Http::response(contingencyOllamaAnswer('Según [E1], conviene probar primero en un retazo.')),
+    ]);
+
+    $gemini = contingencyAskWith('gemini', $question);
+    $ollama = contingencyAskWith('ollama', $question);
+
+    // Sin la parte que puede cambiar (quién redactó) ni la que cambia en cada pedido.
+    $comparable = fn (array $json): array => Arr::except($json, ['provider', 'timestamp', 'response_time_ms']);
+    $sourceKeys = fn (array $json): array => array_map(
+        fn (array $source): array => [$source['ref'], $source['experience_id'], $source['revision_id']],
+        $json['sources'],
+    );
+
+    expect([$gemini['guest'], $gemini['unverified']])->toBe([401, 403])
+        ->and([$ollama['guest'], $ollama['unverified']])->toBe([401, 403])
+        ->and($gemini['json']['status'])->toBe($status)
+        ->and($gemini['json']['origin'])->toBe($origin)
+        ->and($ollama['json']['status'])->toBe($gemini['json']['status'])
+        ->and($ollama['json']['origin'])->toBe($gemini['json']['origin'])
+        ->and($sourceKeys($ollama['json']))->toBe($sourceKeys($gemini['json']))
+        ->and($comparable($ollama['json']))->toBe($comparable($gemini['json']));
+
+    if ($origin === RagService::ORIGIN_COMMUNITY_CONTEXT) {
+        expect($gemini['json']['provider'])->toBe('gemini')
+            ->and($ollama['json']['provider'])->toBe('ollama')
+            ->and($gemini['json']['sources'])->not->toBeEmpty();
+    }
+})->with([
+    'community' => ['grabar madera de pino con diodo', EvidenceStatus::COMMUNITY, RagService::ORIGIN_COMMUNITY_CONTEXT],
+    'partial' => ['grabar madera', EvidenceStatus::PARTIAL, RagService::ORIGIN_COMMUNITY_CONTEXT],
+    'insufficient' => ['¿cómo grabar corcho?', EvidenceStatus::INSUFFICIENT, RagService::ORIGIN_NONE],
+]);

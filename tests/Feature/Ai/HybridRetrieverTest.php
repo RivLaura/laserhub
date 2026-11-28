@@ -320,6 +320,51 @@ test('sin material, un resultado vectorial de otra tecnología y otro trabajo qu
         ->and($assessment['classification']['status'])->toBe(EvidenceStatus::PARTIAL);
 });
 
+test('encendida, un embedding sobrante de una no publicable no llega a los resultados ni al contexto', function () {
+    config(['ai.retrieval.vector.enabled' => true]);
+    $fake = new FakeAiProvider(name: 'uno', chatResponse: 'Respuesta sin cifras [E1]', embedding: [1.0, 0.0, 0.0], embeddingModel: 'modelo-uno', threshold: 0.1);
+    app(AiManager::class)->extend('uno', fn (array $config) => $fake);
+
+    $excluded = [];
+
+    foreach (['Corte de papel kraft', 'Corte de acrílico 5 mm', 'Grabado en goma EVA', 'Grabado en madera de haya', 'Corte de acrílico espejado'] as $titleStart) {
+        $experience = Experience::withTrashed()
+            ->whereHas('revisions', fn ($query) => $query->where('title', 'like', $titleStart.'%'))
+            ->firstOrFail();
+        $excluded[(int) $experience->id] = $titleStart;
+
+        foreach ($experience->revisions()->pluck('id') as $revisionId) {
+            ExperienceEmbedding::query()->create([
+                'experience_revision_id' => $revisionId,
+                'provider' => 'uno',
+                'model' => 'modelo-uno',
+                'dimensions' => 3,
+                'vector' => [1.0, 0.0, 0.0],
+                'content_hash' => str_repeat('0', 64),
+            ]);
+        }
+    }
+
+    // Una publicable en el índice, para que la parte vectorial efectivamente busque.
+    hybridIndex('Grabado profundo en cuero', 0.9);
+
+    $results = hybrid()->retrieve('grabar madera de pino con diodo');
+    $ids = array_map(fn (array $r): int => (int) $r['experience']->id, $results);
+
+    expect($fake->embedCalls)->toHaveCount(1)
+        ->and(hybridTitles($results))->toContain('Grabado profundo en cuero vegetal curtido - Cartera personalizada')
+        ->and(array_intersect($ids, array_keys($excluded)))->toBe([]);
+
+    $response = app(RagService::class)->query('grabar madera de pino con diodo');
+    $context = json_encode($fake->chatCalls, JSON_UNESCAPED_UNICODE);
+
+    expect($response['sources'])->not->toBeEmpty();
+
+    foreach ($excluded as $titleStart) {
+        expect($context)->not->toContain($titleStart);
+    }
+});
+
 test('la similitud no llega a la respuesta del asistente', function () {
     config(['ai.retrieval.vector.enabled' => true]);
     hybridFake('uno', threshold: 0.5);

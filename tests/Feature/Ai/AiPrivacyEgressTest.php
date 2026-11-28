@@ -1,9 +1,18 @@
 <?php
 
+use App\Models\Experience;
+use App\Models\ExperienceEmbedding;
+use App\Models\User;
 use App\Services\Ai\AiManager;
 use App\Services\Ai\Exceptions\AiProviderException;
+use App\Services\Ai\RagService;
+use Database\Seeders\AiExperienceSeeder;
 use Illuminate\Http\Client\Request;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\FakeAiProvider;
 
 const PRIVACY_PERSONAL_DATA = ['juan.perez@mail.com', '11 4567-8901', '4567-8901', 'https://mitaller.com', '12.345.678', '@mitaller_laser'];
@@ -146,4 +155,81 @@ test('el JSON enviado a Gemini no contiene datos personales', function () {
 
         return true;
     });
+});
+
+test('de punta a punta: POST /assistant/ask no envía a Gemini ni registra datos personales', function () {
+    Storage::fake('experience_photos');
+    $this->seed(AiExperienceSeeder::class);
+    config([
+        'ai.provider' => 'gemini',
+        'ai.fallback_provider' => null,
+        'ai.provider_cooldown_seconds' => 0,
+        'ai.retrieval.vector.enabled' => true,
+        'ai.providers.gemini.url' => 'https://gemini-privacidad.test/v1beta/',
+        'ai.providers.gemini.api_key' => 'clave-de-prueba-privacidad',
+        'ai.providers.gemini.embed_dimensions' => 3,
+    ]);
+
+    // Datos personales también del lado de la experiencia: en las observaciones de la
+    // revisión vigente del pino, que llegan al contexto.
+    $pine = Experience::query()
+        ->whereHas('revisions', fn ($query) => $query->where('title', 'like', 'Grabado fotográfico en madera de pino%'))
+        ->firstOrFail();
+    $revisionId = (int) $pine->latestRevision?->id;
+    DB::table('experience_revisions')->where('id', $revisionId)
+        ->update(['observations' => 'Consultas a juan.perez@mail.com o al 11 4567-8901.']);
+
+    // Índice de Gemini para que también salga la vectorización de la consulta.
+    ExperienceEmbedding::query()->create([
+        'experience_revision_id' => $revisionId,
+        'provider' => 'gemini',
+        'model' => (string) config('ai.providers.gemini.embed_model'),
+        'dimensions' => 3,
+        'vector' => [0.1, 0.2, 0.3],
+        'content_hash' => str_repeat('0', 64),
+    ]);
+
+    Http::fake([
+        '*/interactions' => Http::response(['status' => 'completed', 'steps' => [
+            ['type' => 'model_output', 'content' => [['type' => 'text', 'text' => 'Según [E1], conviene probar primero en un retazo.']]],
+        ]]),
+        '*:embedContent' => Http::response(['embedding' => ['values' => [0.1, 0.2, 0.3]]]),
+    ]);
+
+    $logs = [];
+    Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$logs) {
+        $logs[] = $event->message.' '.json_encode($event->context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    });
+
+    $asker = User::factory()->create(['name' => 'Rosaura', 'last_name' => 'Quintanilla', 'email' => 'rosaura.quintanilla@privado.test']);
+
+    $response = $this->actingAs($asker)->postJson(route('assistant.ask'), [
+        'question' => 'grabar madera de pino con diodo, escribime a juan.perez@mail.com o al 11 4567-8901',
+    ])->assertOk();
+
+    expect($response->json('origin'))->toBe(RagService::ORIGIN_COMMUNITY_CONTEXT)
+        ->and($response->json('provider'))->toBe('gemini');
+
+    $sent = Http::recorded()
+        ->map(fn (array $pair): string => (string) json_encode($pair[0]->data(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))
+        ->implode("\n");
+
+    expect(Http::recorded(fn (Request $request): bool => str_contains($request->url(), ':embedContent')))->toHaveCount(1)
+        ->and(Http::recorded(fn (Request $request): bool => str_contains($request->url(), '/interactions')))->toHaveCount(1)
+        ->and($sent)->toContain('[correo omitido]', '[número omitido]');
+
+    $personal = ['juan.perez@mail.com', '11 4567-8901', '4567-8901', 'Rosaura', 'Quintanilla', 'rosaura.quintanilla@privado.test'];
+
+    foreach (User::query()->get(['name', 'last_name', 'email']) as $user) {
+        $personal[] = $user->email;
+        $personal[] = $user->name.' '.$user->last_name;
+    }
+
+    foreach (array_unique($personal) as $value) {
+        expect($sent)->not->toContain($value);
+
+        foreach ($logs as $log) {
+            expect($log)->not->toContain($value);
+        }
+    }
 });

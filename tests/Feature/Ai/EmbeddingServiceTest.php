@@ -252,6 +252,27 @@ test('search ordena por similitud, respeta el umbral, el modelo, la dimensión y
         ->and(embeddings()->search('uno', 'modelo-uno', [1.0, 0.0, 0.0, 0.0], -1.0))->toBe([]);
 });
 
+test('search ignora el embedding que quedó de una experiencia no publicable', function (string $titleStart) {
+    // Un embedding sobrante (por ejemplo, un cambio de estado masivo que no disparó la
+    // sincronización) en todas las revisiones, idéntico a la consulta: igual no se devuelve.
+    $experience = embeddingExperience($titleStart);
+
+    foreach ($experience->revisions()->pluck('id') as $revisionId) {
+        storeEmbedding((int) $revisionId, [1.0, 0.0, 0.0]);
+    }
+
+    $ids = array_map(fn (array $hit): int => (int) $hit['experience']->id, embeddings()->search('uno', 'modelo-uno', [1.0, 0.0, 0.0], -1.0));
+
+    expect(ExperienceEmbedding::query()->count())->toBeGreaterThan(0)
+        ->and($ids)->not->toContain((int) $experience->id);
+})->with([
+    'pendiente' => 'Corte de papel kraft',
+    'borrador' => 'Corte de acrílico 5 mm',
+    'rechazada' => 'Grabado en goma EVA',
+    'aprobada y modificada (revisión 2 pendiente)' => 'Grabado en madera de haya',
+    'aprobada y eliminada (soft delete)' => 'Corte de acrílico espejado',
+]);
+
 test('cosineSimilarity', function (array $a, array $b, float $expected) {
     expect(embeddings()->cosineSimilarity($a, $b))->toEqualWithDelta($expected, 1e-9);
 })->with([

@@ -99,6 +99,25 @@ test('marcar metal: el acero es hit con scope generic', function () {
         ->and($evaluation['material_scope'])->toBe('generic');
 });
 
+test('el texto del material no cuenta como tecnología láser: MDF "Fibra de densidad media" no respalda un láser de fibra', function () {
+    $mdf = 'Corte de MDF 6 mm - Caja con uniones finger joint';
+
+    // La variante del seeder dice "Fibra de densidad media" y la máquina es CO2.
+    $fiber = evaluateQuestion('cortar MDF con láser de fibra');
+
+    expect(evidenceTitles($fiber['hits']))->toBe([$mdf])
+        ->and($fiber['hits'][0]['relevance'])->toBe(EvidenceEvaluator::PARTIAL)
+        ->and($fiber['hits'][0]['relevance_reason'])->toBe('otra tecnología: CO2')
+        ->and($fiber['technologies_requested'])->not->toContain('CO2')
+        ->and($fiber['technology_matched'])->toBeFalse();
+
+    $co2 = evaluateQuestion('cortar MDF con CO2');
+
+    expect(evidenceTitles($co2['hits']))->toBe([$mdf])
+        ->and($co2['hits'][0]['relevance'])->toBe(EvidenceEvaluator::EXACT)
+        ->and($co2['technology_matched'])->toBeTrue();
+});
+
 test('marcar aluminio: sin evidencia y el acero como relacionada', function () {
     $evaluation = evaluateQuestion('marcar aluminio');
 
