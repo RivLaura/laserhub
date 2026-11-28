@@ -28,7 +28,11 @@ use Illuminate\Support\Facades\Log;
  * lo sanitiza (SCRUM-173). El RAG no depende del proveedor: AiManager elige Gemini u
  * Ollama y aplica la contingencia. El aviso, el estado y las fuentes los pone Laravel, no
  * el modelo. Si ningún proveedor responde, se devuelven igual las experiencias con el aviso
- * community_without_ai. SCRUM-192 suma la recuperación vectorial sin cambiar este flujo.
+ * community_without_ai. La recuperación la hace HybridRetriever dentro de assess()
+ * (SCRUM-203): la estructurada siempre y, con AI_VECTOR_RETRIEVAL, también la vectorial
+ * sobre el índice de SCRUM-192 (apagada por defecto; docs/ai/calibracion.md). Este flujo
+ * no cambia: el evaluador decide la evidencia igual, venga el resultado de donde venga, y
+ * la similitud no llega a la respuesta.
  *
  * @phpstan-import-type EvaluatedResult from EvidenceEvaluator
  * @phpstan-import-type Classification from EvidenceStatus

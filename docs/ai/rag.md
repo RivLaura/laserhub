@@ -17,7 +17,7 @@ TopicGuard::check()  (SCRUM-196, sin base ni modelo)
   ├─ related / out_of_scope ──────────────────────────► out_of_scope (aviso del guard)
   ▼ in_scope
 EvidenceStatus::assess()
-  ├─ StructuredRetriever::retrieve()  (159: solo publicables, pertinencia)
+  ├─ HybridRetriever::retrieve()      (159: estructurada; 203: + vectorial si AI_VECTOR_RETRIEVAL)
   ├─ EvidenceEvaluator::evaluate()    (164: hits / related)
   └─ classify()                       (165: community / partial / insufficient)
   ▼
@@ -170,6 +170,8 @@ SCRUM-199 (RF20 y RNF09). Ningún valor técnico inventado por el modelo llega a
 
 **Normalización.** Minúsculas, sin espacios, coma decimal → punto y sin ceros decimales sobrantes: `60,0 %` = `60%` = `60 %`. `pasadas` = `pasada`, y en el CONTEXTO `Pasadas: 1` (parámetro sin unidad) cuenta como `1 pasada`. **No convierte entre unidades**: `33 mm/s` no verifica `2000 mm/min`.
 
+**Separador de miles** (SCRUM-203). Un número como `1.500` tiene dos lecturas, 1,5 y 1500, y queda verificado si **cualquiera** de las dos figura en el CONTEXTO o en la consulta con la misma unidad: `1.500 mm/min` con `1500 mm/min`, o `1.500 mm` con un espesor de `1.5 mm`. `12.000.000` solo se lee como entero.
+
 **Rangos.** `50-60 %`, `50 – 60 %`, `50 a 60 %` y `entre 50 y 60 %` generan un valor por extremo con la unidad final (`50 %` y `60 %`); cada extremo se verifica por separado.
 
 **Corrección.** Si hay valores no verificados (y `ai.validation.retry`), se pide **una** corrección al **mismo proveedor**, para no mezclar modelos: el mismo system, la conversación original, la respuesta como `assistant` y `messages.correction_request` con la lista de valores (`:values`). Si la corrección viene limpia, se usa.
@@ -187,11 +189,22 @@ Se registra con `Log::info` la cantidad de valores, el proveedor y el resultado;
 | "50-60 %" | contexto con `Potencia: 60 %` | `50 %` no verificado |
 | "60,0%" | contexto con `Potencia: 60 %` | verificado |
 | "2000 mm/min" | contexto con `Velocidad: 33 mm/s` | no verificado (no se convierten unidades) |
+| "1.500 mm/min" | contexto con `Velocidad: 1500 mm/min` | verificado (separador de miles) |
+| "2.500 mm/min" | contexto con `Velocidad: 1500 mm/min` | no verificado (ninguna lectura figura) |
 | "[E9]" | 2 fuentes | no verificado |
 | "10 W" | la consulta dice "10 W" | verificado |
+
+## Recuperación vectorial y calibración (SCRUM-203)
+
+**Cerrada.** Se construyó la búsqueda híbrida, `HybridRetriever` ([recuperacion.md](recuperacion.md#búsqueda-híbrida-scrum-203)), y se calibró con un banco de 56 preguntas ([calibracion.md](calibracion.md)):
+
+- **Búsqueda híbrida apagada** (`AI_VECTOR_RETRIEVAL=false`): con los datos actuales da los mismos resultados que la estructurada.
+- **Umbrales:** `GEMINI_SIMILARITY_THRESHOLD=0.77`. `OLLAMA_SIMILARITY_THRESHOLD=0.60` queda sin calibrar, porque Ollama no tenía índice: correr `ai:benchmark --provider=ollama` antes de usarla con Ollama.
+- **Listas de términos ampliadas:** trupán, fibropanel, perspex, mayólica, vaqueta, algarrobo e inox.
+- **Resultado:** 54/56. Quedan 2 limitaciones documentadas.
 
 ## Qué no hace todavía
 
 | Falta | Tarea |
 |---|---|
-| Recuperación vectorial (embeddings) con el mismo flujo y calibración del umbral. El índice y la búsqueda ya existen ([embeddings.md](embeddings.md), SCRUM-192), pero el RAG todavía no los usa | SCRUM-203 |
+| Historial conversacional: el MVP responde una consulta por vez | Fuera del MVP (RFC05) |
