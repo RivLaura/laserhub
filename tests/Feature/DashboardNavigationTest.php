@@ -68,6 +68,17 @@ it('conserva las tres tarjetas placeholder y el estado vacío', function () {
         ->toContain('Todavía no hay experiencias para mostrar.');
 });
 
+it('ofrece los cuatro accesos a experiencias comunitarias al usuario no verificado', function () {
+    $user = User::factory()->unverified()->create();
+
+    $html = $this->actingAs($user)->get(route('dashboard'))->assertOk()->getContent();
+
+    expect(substr_count($html, 'href="'.route('community.experiences.index').'"'))
+        ->toBe(4);
+
+    expect($html)->toContain('Explorar experiencias', 'Ver todas');
+});
+
 it('cambia el dashboard cuando el usuario pasa de no verificado a verificado', function () {
     $user = User::factory()->unverified()->create();
     $this->actingAs($user)
@@ -119,6 +130,7 @@ it('no ofrece al administrador enlaces a rutas inexistentes', function () {
     preg_match_all('/<a\b[^>]*href="([^"]+)"/', $html, $matches);
     $allowed = [
         route('dashboard'),
+        route('community.experiences.index'),
         route('profile.edit'),
     ];
 

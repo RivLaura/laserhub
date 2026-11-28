@@ -51,7 +51,7 @@
         <!-- Accesos rápidos -->
         <div class="mb-10 grid gap-6 md:grid-cols-3">
             <!-- Explorar experiencias -->
-            <article class="flex min-w-0 items-start gap-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-700 dark:bg-zinc-800">
+            <article class="relative flex min-w-0 items-start gap-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-700 dark:bg-zinc-800 transition hover:border-[#8050C7] hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#8050C7]">
                 <div class="flex size-14 shrink-0 items-center justify-center rounded-xl bg-[#E8F2FC] lg:size-16 dark:bg-[#3156A3]/20">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="size-8 text-[#2F5DA8] lg:size-9 dark:text-[#93c5fd]" aria-hidden="true">
                         <circle cx="10.5" cy="10.5" r="6.5" />
@@ -61,16 +61,14 @@
 
                 <div class="min-w-0 flex-1">
                     <h2 class="text-lg font-bold leading-snug text-[#172554] dark:text-zinc-100">
-                        Explorar experiencias
+                        <a href="{{ route('community.experiences.index') }}" wire:navigate class="after:absolute after:inset-0 focus-visible:outline-none">
+                            Explorar experiencias
+                        </a>
                     </h2>
 
                     <p class="mt-1 min-h-12 text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
                         Consultá las experiencias compartidas por la comunidad.
                     </p>
-
-                    <span class="mt-2 inline-block text-[11px] font-semibold uppercase tracking-wide text-[#64748b] dark:text-zinc-400">
-                        Próximamente
-                    </span>
                 </div>
 
                 <flux:icon.arrow-right class="size-6 shrink-0 self-center text-[#172554] dark:text-zinc-100" aria-hidden="true" />
@@ -142,14 +140,14 @@
                     Experiencias recientes
                 </h2>
 
-                <span
-                    aria-disabled="true"
-                    title="{{ __('Próximamente') }}"
+                <a
+                    href="{{ route('community.experiences.index') }}"
+                    wire:navigate
                     class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-[#8050C7] dark:text-[#c4b5fd]"
                 >
                     Ver todas
                     <flux:icon.arrow-right class="size-4" aria-hidden="true" />
-                </span>
+                </a>
             </div>
 
             <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

@@ -31,6 +31,8 @@ Route::view('/', 'welcome')->name('home');
 Route::middleware(['auth'])->group(function () {
     Route::view('dashboard', 'dashboard')->name('dashboard');
 
+    Route::livewire('/experiencias', 'pages::experiences.index')->name('community.experiences.index');
+
     Route::get('/experiences', [CommunityExperienceController::class, 'index'])
         ->name('experiences.index');
 

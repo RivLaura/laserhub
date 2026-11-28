@@ -28,6 +28,11 @@
                 loading="lazy"
                 class="h-full w-full object-cover"
             >
+        @else
+            <div class="flex h-full items-center justify-center gap-2 text-sm text-slate-500 dark:text-zinc-300">
+                <flux:icon.photo class="size-5" aria-hidden="true" />
+                Sin fotografía
+            </div>
         @endif
     </div>
 
