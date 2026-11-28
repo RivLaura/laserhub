@@ -1,6 +1,8 @@
 <?php
 
 use App\Actions\Experiences\ListApprovedExperiences;
+use App\Actions\Experiences\ReorderExperiencePhotos;
+use App\Actions\Experiences\StorePhoto;
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\Material;
@@ -10,11 +12,13 @@ use App\Models\WorkType;
 use App\Policies\ExperiencePolicy;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 function communityPageRevision(
@@ -334,4 +338,34 @@ test('reports query errors without exposing details and allows a retry', functio
         ]],
     ], ['X-Livewire' => 'true'])->assertOk()
         ->assertJsonPath('components.0.effects.html', fn (string $html): bool => str_contains($html, 'Todavía no hay experiencias publicadas por la comunidad.'));
+});
+
+test('uses the reordered cover after publication and keeps a later upload at the end', function () {
+    $this->seed(RolePermissionSeeder::class);
+    Storage::fake('experience_photos');
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $experience = $owner->experiences()->create(['status' => Experience::STATUS_PENDING]);
+    $revision = communityPageRevision($experience, 'Portada reordenada', approved: false);
+    $revision->update(['submitted_at' => null]);
+    $first = communityPagePhoto($revision, null);
+    $cover = communityPagePhoto($revision, 3);
+
+    app(ReorderExperiencePhotos::class)->execute($owner, $revision, [$cover->id, $first->id]);
+    $new = app(StorePhoto::class)->execute($owner, $revision, UploadedFile::fake()->image('final.jpg'));
+
+    expect($new->display_order)->toBe(3);
+    $revision->update(['submitted_at' => now()]);
+    $revision->moderations()->create([
+        'moderator_id' => $owner->id,
+        'decision' => Experience::STATUS_APPROVED,
+        'reviewed_at' => now(),
+    ]);
+    $experience->update(['status' => Experience::STATUS_APPROVED]);
+
+    $this->actingAs($owner)->get(route('community.experiences.index'))
+        ->assertOk()
+        ->assertSee(route('experience-photos.show', $cover))
+        ->assertDontSee(route('experience-photos.show', $first))
+        ->assertDontSee(route('experience-photos.show', $new));
 });

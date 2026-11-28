@@ -1,13 +1,16 @@
 <?php
 
+use App\Actions\Experiences\DeleteExperiencePhoto;
 use App\Actions\Experiences\StorePhoto;
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\Material;
+use App\Models\Photo;
 use App\Models\User;
 use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -296,6 +299,7 @@ test('outer transaction rollback removes a newly uploaded photo', function () {
 
             $storedPath = $photo->path;
 
+            expect($photo->display_order)->toBe(1);
             Storage::disk('experience_photos')
                 ->assertExists($storedPath);
 
@@ -315,4 +319,184 @@ test('outer transaction rollback removes a newly uploaded photo', function () {
     // Tampoco debe quedar un archivo huérfano.
     expect(Storage::disk('experience_photos')->allFiles())
         ->toBeEmpty();
+});
+
+it('assigns consecutive automatic positions from the first upload', function () {
+    Storage::fake('experience_photos');
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $revision = createRevisionForPhotoTest($owner);
+    $store = app(StorePhoto::class);
+
+    $first = $store->execute($owner, $revision, UploadedFile::fake()->image('first.jpg'));
+    $second = $store->execute($owner, $revision, UploadedFile::fake()->image('second.jpg'), displayOrder: null);
+
+    expect([$first->display_order, $second->display_order])->toBe([1, 2]);
+});
+
+it('appends after the effective order and only compacts at the maximum', function (array $existingOrders, array $expectedOrders) {
+    $disk = Storage::fake('experience_photos');
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $revision = createRevisionForPhotoTest($owner);
+    $store = app(StorePhoto::class);
+
+    $existing = [];
+    foreach ($existingOrders as $index => $order) {
+        $photo = $store->execute($owner, $revision, UploadedFile::fake()->image("existing-{$index}.jpg"), 'Existing', $order);
+        if ($order === null) {
+            $photo->update(['display_order' => null]);
+        }
+        $existing[] = $photo;
+    }
+    $before = $revision->photos()->orderBy('display_order')->orderBy('id')->pluck('id')->all();
+
+    $newPhoto = $store->execute($owner, $revision, UploadedFile::fake()->image('new.jpg'));
+
+    $ordered = $revision->photos()->orderBy('display_order')->orderBy('id')->get();
+    expect($ordered->modelKeys())->toBe([...$before, $newPhoto->id])
+        ->and($ordered->pluck('display_order')->all())->toBe($expectedOrders);
+    foreach ($existing as $photo) {
+        expect($photo->fresh()->alt_text)->toBe('Existing');
+        $disk->assertExists($photo->path);
+    }
+})->with([
+    'null only' => [[null, null], [null, null, 1]],
+    'mixed positions with zero, ties and gaps' => [[8, null, 0, 8], [null, 0, 8, 8, 9]],
+    'at the last free position' => [[4294967294], [4294967294, 4294967295]],
+    'compact at the maximum' => [[4294967295, null, 0, 4294967295], [1, 2, 3, 4, 5]],
+]);
+
+it('rejects explicit positions outside the unsigned integer range before storing', function (int $order) {
+    $disk = Storage::fake('experience_photos');
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $revision = createRevisionForPhotoTest($owner);
+
+    expect(fn () => app(StorePhoto::class)->execute(
+        $owner,
+        $revision,
+        UploadedFile::fake()->image('new.jpg'),
+        displayOrder: $order,
+    ))->toThrow(function (ValidationException $exception): void {
+        expect($exception->errors())->toHaveKey('display_order');
+    });
+
+    expect($revision->photos()->count())->toBe(0)
+        ->and($disk->allFiles())->toBe([]);
+})->with([-1, 4294967296]);
+
+it('rolls back compaction and compensates the new file when insertion throws', function () {
+    $disk = Storage::fake('experience_photos');
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $revision = createRevisionForPhotoTest($owner);
+    $store = app(StorePhoto::class);
+    $existing = $store->execute($owner, $revision, UploadedFile::fake()->image('existing.jpg'), displayOrder: 4294967295);
+
+    $dispatcher = Photo::getEventDispatcher();
+    Photo::setEventDispatcher(clone $dispatcher);
+    Photo::creating(function (Photo $photo) use ($existing): void {
+        expect($existing->fresh()->display_order)->toBe(1);
+        Storage::disk('experience_photos')->assertExists($photo->path);
+
+        throw new RuntimeException('Photo insertion failed');
+    });
+
+    try {
+        expect(fn () => $store->execute($owner, $revision, UploadedFile::fake()->image('new.jpg')))
+            ->toThrow(RuntimeException::class, 'Photo insertion failed');
+    } finally {
+        Photo::setEventDispatcher($dispatcher);
+    }
+
+    expect($existing->fresh()->display_order)->toBe(4294967295)
+        ->and($revision->photos()->count())->toBe(1)
+        ->and($disk->allFiles())->toBe([$existing->path]);
+});
+
+it('assigns positions within the editable revision without changing historical photos', function () {
+    $disk = Storage::fake('experience_photos');
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $historical = createRevisionForPhotoTest($owner);
+    $store = app(StorePhoto::class);
+    $oldPhoto = $store->execute($owner, $historical, UploadedFile::fake()->image('historical.jpg'), displayOrder: 4294967295);
+    $editable = $historical->replicate();
+    $editable->version_number = 2;
+    $editable->save();
+
+    $newPhoto = $store->execute($owner, $editable, UploadedFile::fake()->image('editable.jpg'));
+
+    expect($newPhoto->display_order)->toBe(1)
+        ->and($oldPhoto->fresh()->display_order)->toBe(4294967295)
+        ->and($historical->photos()->count())->toBe(1);
+    $disk->assertExists($oldPhoto->path);
+});
+
+it('rejects an invalid revision identity without changing either experience', function (string $case) {
+    $disk = Storage::fake('experience_photos');
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $original = createRevisionForPhotoTest($owner);
+    $other = createRevisionForPhotoTest($owner, 2);
+    $store = app(StorePhoto::class);
+    $store->execute($owner, $original, UploadedFile::fake()->image('original.jpg'), 'Original', 7);
+    $store->execute($owner, $other, UploadedFile::fake()->image('other.jpg'), 'Otra experiencia', 9);
+    $originalBefore = $original->photos()->sole()->getAttributes();
+    $otherBefore = $other->photos()->sole()->getAttributes();
+    $filesBefore = $disk->allFiles();
+    $subject = $original->fresh();
+
+    switch ($case) {
+        case 'unpersisted':
+            $subject = new ExperienceRevision;
+            $subject->setRawAttributes($original->getAttributes(), true);
+            break;
+        case 'altered revision ID':
+            $subject->id = $other->id;
+            break;
+        case 'altered experience ID':
+            $subject->experience_id = $other->experience_id;
+            break;
+        case 'inconsistent original keys':
+            $subject->experience_id = $other->experience_id;
+            $subject->syncOriginalAttribute('experience_id');
+            break;
+        case 'redirect to another editable experience':
+            $subject->id = $other->id;
+            $subject->experience_id = $other->experience_id;
+            break;
+    }
+
+    expect(fn () => $store->execute($owner, $subject, UploadedFile::fake()->image('unexpected.jpg')))
+        ->toThrow(ModelNotFoundException::class);
+
+    expect($original->photos()->sole()->getAttributes())->toBe($originalBefore)
+        ->and($other->photos()->sole()->getAttributes())->toBe($otherBefore)
+        ->and($disk->allFiles())->toBe($filesBefore);
+})->with([
+    'unpersisted',
+    'altered revision ID',
+    'altered experience ID',
+    'inconsistent original keys',
+    'redirect to another editable experience',
+]);
+
+it('appends after the surviving positions when an intermediate photo is deleted', function () {
+    Storage::fake('experience_photos');
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $revision = createRevisionForPhotoTest($owner);
+    $store = app(StorePhoto::class);
+    $first = $store->execute($owner, $revision, UploadedFile::fake()->image('first.jpg'));
+    $middle = $store->execute($owner, $revision, UploadedFile::fake()->image('middle.jpg'));
+    $last = $store->execute($owner, $revision, UploadedFile::fake()->image('last.jpg'));
+
+    app(DeleteExperiencePhoto::class)->execute($owner, $revision, $middle);
+    $new = $store->execute($owner, $revision, UploadedFile::fake()->image('new.jpg'));
+
+    $ordered = $revision->photos()->orderBy('display_order')->orderBy('id')->get();
+    expect($ordered->modelKeys())->toBe([$first->id, $last->id, $new->id])
+        ->and($ordered->pluck('display_order')->all())->toBe([1, 3, 4]);
 });
