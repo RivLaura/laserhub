@@ -124,6 +124,7 @@ new class extends Component
 
                 <x-experience-card
                     wire:key="experience-{{ $experience->id }}"
+                    :href="route('community.experiences.show', ['experience' => $experience->id, 'page' => $experiences->currentPage()])"
                     :title="$revision->title"
                     :material="$revision->material?->name"
                     :work-type="$revision->workType?->name"

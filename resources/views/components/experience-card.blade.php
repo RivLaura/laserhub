@@ -1,5 +1,6 @@
 @props([
     'title' => null,
+    'href' => null,
     'material' => null,
     'workType' => null,
     'image' => null,
@@ -46,7 +47,13 @@
             </div>
         @else
             <h3 class="text-lg font-bold leading-snug text-[#172554] dark:text-zinc-100">
-                {{ $title }}
+                @if ($href !== null)
+                    <a href="{{ $href }}" wire:navigate class="rounded-sm [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#c4b5fd]">
+                        {{ $title }}
+                    </a>
+                @else
+                    {{ $title }}
+                @endif
             </h3>
 
             <div class="mt-3 flex flex-wrap gap-2">
