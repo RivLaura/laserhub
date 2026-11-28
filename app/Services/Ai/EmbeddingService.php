@@ -24,7 +24,8 @@ use Illuminate\Support\Facades\Log;
  *   pasadas completas borran los de experiencias que dejaron de ser publicables.
  * - search() calcula la similitud coseno en PHP (MySQL no la ofrece).
  *
- * Todavía no lo usa el RAG: la búsqueda vectorial se integra en SCRUM-203. La
+ * El RAG usa search() a través de HybridRetriever solo con AI_VECTOR_RETRIEVAL (SCRUM-203,
+ * apagada por defecto). La
  * sincronización al moderar la hace ExperienceEmbeddingObserver (SCRUM-193).
  *
  * @phpstan-type ProviderReport array{model: string, written: int, skipped: int, failed: int}

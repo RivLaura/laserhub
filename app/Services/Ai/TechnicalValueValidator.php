@@ -17,6 +17,10 @@ namespace App\Services\Ai;
  * - Normalización: minúsculas, sin espacios, coma decimal → punto y sin ceros decimales
  *   sobrantes ("60,0 %" = "60%"). "pasadas" equivale a "pasada". No convierte entre
  *   unidades: "33 mm/s" no verifica "2000 mm/min".
+ * - Separador de miles (SCRUM-203): un número como "1.500" tiene dos lecturas, 1,5 y
+ *   1500, y se considera verificado si cualquiera de las dos figura con una unidad
+ *   compatible ("1.500 mm/min" con 1500 mm/min en el CONTEXTO; "1.500 mm" con 1.5 mm).
+ *   "12.000.000" solo se lee como entero.
  * - En el CONTEXTO, "Pasadas: 1" (parámetro sin unidad, así lo escribe
  *   RevisionTechnicalText) cuenta como "1 pasada".
  *
@@ -37,7 +41,10 @@ class TechnicalValueValidator
     /** Unidades de configuración por defecto (orientación, settingsOnly). */
     public const DEFAULT_SETTING_UNITS = ['%', 'mm/s', 'mm/min', 'pasadas', 'pasada', 'kHz', 'dpi', 'lpi'];
 
-    private const NUMBER = '\d+(?:[.,]\d+)?';
+    /** Primero el separador de miles ("1.500", "12.000.000"), después el decimal. */
+    private const NUMBER = '\d{1,3}(?:\.\d{3})+(?![\d]|[.,]\d)|\d+(?:[.,]\d+)?';
+
+    private const THOUSANDS = '/^\d{1,3}(?:\.\d{3})+$/';
 
     /**
      * Valores técnicos y citas del answer que no están verificados, sin repetidos y en el
@@ -58,7 +65,9 @@ class TechnicalValueValidator
 
         foreach ([$context, $question] as $text) {
             foreach ($this->values($text, $units, true) as $value) {
-                $known[$value['key']] = true;
+                foreach ($value['keys'] as $key) {
+                    $known[$key] = true;
+                }
             }
         }
 
@@ -74,7 +83,7 @@ class TechnicalValueValidator
                 continue;
             }
 
-            if (! isset($known[$value['key']])) {
+            if (array_filter($value['keys'], fn (string $key): bool => isset($known[$key])) === []) {
                 $found[] = $value;
             }
         }
@@ -96,7 +105,7 @@ class TechnicalValueValidator
 
     /**
      * @param  list<string>  $units
-     * @return list<array{key: string, unit: string, label: string, offset: int}>
+     * @return list<array{key: string, keys: list<string>, unit: string, label: string, offset: int}>
      */
     private function values(string $text, array $units, bool $withLabeledCounts = false): array
     {
@@ -137,14 +146,27 @@ class TechnicalValueValidator
     }
 
     /**
-     * @return array{key: string, unit: string, label: string, offset: int}
+     * 'keys' son las lecturas posibles del número con la unidad: una sola, salvo con
+     * separador de miles ("1.500" = 1,5 o 1500), que tiene las dos. 'key' es la primera
+     * (la decimal) y se usa para no repetir valores en el resultado.
+     *
+     * @return array{key: string, keys: list<string>, unit: string, label: string, offset: int}
      */
     private function value(string $number, string $unit, int $offset): array
     {
         $normalizedUnit = $this->normalizeUnit($unit);
+        $integer = $this->normalizeNumber(str_replace('.', '', $number)).$normalizedUnit;
+
+        $keys = match (true) {
+            preg_match(self::THOUSANDS, $number) !== 1 => [$this->normalizeNumber($number).$normalizedUnit],
+            // "12.000.000" solo se puede leer como entero.
+            substr_count($number, '.') > 1 => [$integer],
+            default => [$this->normalizeNumber($number).$normalizedUnit, $integer],
+        };
 
         return [
-            'key' => $this->normalizeNumber($number).$normalizedUnit,
+            'key' => $keys[0],
+            'keys' => array_values(array_unique($keys)),
             'unit' => $normalizedUnit,
             'label' => $unit === '°' ? $number.$unit : $number.' '.$unit,
             'offset' => $offset,

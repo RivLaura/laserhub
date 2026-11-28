@@ -2,7 +2,7 @@
 
 `App\Services\Ai\EmbeddingService` genera y mantiene un vector (embedding) por cada experiencia publicable, y busca las más parecidas a una consulta por similitud coseno.
 
-> **Todavía no lo usa el RAG.** El asistente sigue recuperando con `StructuredRetriever` (SCRUM-159). La búsqueda vectorial se integra al flujo en SCRUM-203, junto con la calibración del umbral. El índice se mantiene solo al moderar (ver [Sincronización al moderar](#sincronización-al-moderar), SCRUM-193).
+> **El RAG lo usa solo con `AI_VECTOR_RETRIEVAL=true`** (SCRUM-203). Está apagada por defecto: en la calibración no mejoró ningún resultado ([calibracion.md](calibracion.md)). Entonces `HybridRetriever` suma los resultados del índice a los de `StructuredRetriever` (ver [Búsqueda híbrida](recuperacion.md#búsqueda-híbrida-scrum-203)). El índice se mantiene solo al moderar (ver [Sincronización al moderar](#sincronización-al-moderar), SCRUM-193).
 
 ## Qué se indexa
 
@@ -86,4 +86,14 @@ $hits = app(EmbeddingService::class)->search($provider, $model, $queryVector, $t
 - Los vectores vacíos o de otra dimensión se ignoran, sin error.
 - **Doble control:** solo devuelve revisiones que siguen siendo la vigente publicable, aunque el índice tenga un embedding viejo.
 - Ordenada de mayor a menor similitud, con las que alcanzan `$threshold` y hasta `$limit`.
-- El vector de la consulta sale de `AiManager::embedQuery($question, [$provider])`. El umbral por proveedor (`similarity_threshold`) se calibra en SCRUM-203.
+- El vector de la consulta sale de `AiManager::embedQuery($question, [$provider])`. El umbral por proveedor (`similarity_threshold`) se calibró en SCRUM-203 ([calibracion.md](calibracion.md)): Gemini 0.77; Ollama 0.60, sin calibrar (correr `ai:benchmark --provider=ollama` antes de usar la búsqueda híbrida con Ollama).
+
+### En el asistente
+
+`HybridRetriever` (SCRUM-203, [recuperacion.md](recuperacion.md#búsqueda-híbrida-scrum-203)) llama a `search()` solo con `AI_VECTOR_RETRIEVAL=true`:
+
+- vectoriza la consulta limitando `embedQuery()` a los proveedores configurados que tienen índice (`hasIndex()` con su modelo actual);
+- busca con el `similarity_threshold` y el modelo del proveedor que **efectivamente** vectorizó: si Gemini falla y responde Ollama, se usan el índice y el umbral de Ollama;
+- trae hasta `AI_VECTOR_MAX_RESULTS` (5).
+
+**Respaldo:** sin índice, o si fallan la vectorización o la búsqueda, el asistente sigue solo con la recuperación estructurada y queda un warning en el log, sin la consulta. Nunca se informa "no disponible" por una falla de embeddings.

@@ -1,6 +1,6 @@
 # Criterio de relevancia (SCRUM-164)
 
-`App\Services\Ai\EvidenceEvaluator::evaluate($question, $results)` decide cuáles de las experiencias recuperadas (`StructuredRetriever`, SCRUM-159) **son evidencia** para la consulta y con qué relevancia.
+`App\Services\Ai\EvidenceEvaluator::evaluate($question, $results)` decide cuáles de las experiencias recuperadas (`StructuredRetriever`, SCRUM-159, o `HybridRetriever` con la búsqueda vectorial activa, SCRUM-203) **son evidencia** para la consulta y con qué relevancia.
 
 - Trabaja solo sobre esos resultados, sin consultar la base.
 - Usa la misma detección de material, tecnología y tipo de trabajo que el retriever (`config/ai.php` → `retrieval`).
@@ -23,7 +23,15 @@ Si se pidió una tecnología o un tipo de trabajo y no hay hits, `technology_mat
 **a. Material específico.** Si la consulta nombra un sinónimo específico (pino, roble, acero, aluminio, borosilicato…), una experiencia de ese material es evidencia solo si su variante, título o descripción contiene alguno de esos términos. `material_scope = exact`.
 - *"grabar madera de roble"*: el pino queda en `related` ("otro material específico: se pidió roble y la experiencia es de Pino"). Una experiencia de pino no respalda una consulta sobre roble.
 - *"marcar aluminio"*: el acero inoxidable queda en `related`. La de aluminio anodizado está rechazada y nunca se recupera.
-- El nombre genérico y sus alias (`material_aliases`: fibrofacil = MDF; pmma, plexiglas y metacrilato = acrílico; cristal = vidrio; caucho = goma) **no** son específicos. Así, "cortar plexiglas" pide acrílico en general.
+- El nombre genérico y sus alias **no** son específicos. Así, "cortar plexiglas" pide acrílico en general. Los alias (`material_aliases`) son:
+  - fibrofacil, trupán y fibropanel = MDF;
+  - pmma, plexiglas, metacrilato y perspex = acrílico;
+  - cristal = vidrio;
+  - caucho = goma;
+  - mayólica = cerámica;
+  - vaqueta = cuero.
+- Algarrobo es específico de Madera, como roble.
+- **Expansiones** (`term_expansions`, SCRUM-203): antes de detectar, la consulta reemplaza "inox" por "inoxidable" como palabra completa (`StructuredRetriever::normalizeQuestion()`). "marcar inox" se trata igual que "marcar acero inoxidable".
 
 **b. Material genérico.** Si solo nombra el material (madera, metal…), sus experiencias son evidencia.
 - `material_scope = generic` si alguna es de una variante específica; esa experiencia es `parcial`.
@@ -71,7 +79,7 @@ Si se pidió una tecnología o un tipo de trabajo y no hay hits, `technology_mat
 
 ## Clasificación (SCRUM-165)
 
-`App\Services\Ai\EvidenceStatus` clasifica la evaluación en un estado. RF19 exige informar la insuficiencia de forma explícita y **antes** de cualquier orientación. Por eso la decisión la toma Laravel antes de llamar al modelo: `EvidenceStatus` no usa `AiManager` ni hace peticiones HTTP.
+`App\Services\Ai\EvidenceStatus` clasifica la evaluación en un estado. RF19 exige informar la insuficiencia de forma explícita y **antes** de cualquier orientación. Por eso la decisión la toma Laravel antes de llamar al modelo: `EvidenceStatus` nunca llama al chat. Solo con la búsqueda vectorial activa (`AI_VECTOR_RETRIEVAL`, apagada por defecto) vectoriza la consulta; si eso falla, sigue con la recuperación estructurada ([recuperacion.md](recuperacion.md#búsqueda-híbrida-scrum-203)).
 
 `assess($question)` encadena `retrieve()` → `evaluate()` → `classify()` y es el punto de entrada de SCRUM-160.
 
@@ -138,7 +146,58 @@ Reglas del armado:
 - Si la consulta está fuera de tema: SCRUM-196.
 - El armado del contexto y la llamada al modelo: SCRUM-160.
 
-Los umbrales y las listas de términos se calibran en SCRUM-203.
+Los umbrales y las listas de términos se calibraron en SCRUM-203 ([calibracion.md](calibracion.md)).
+
+## Calibración (SCRUM-203)
+
+> **Resultados y decisiones: [calibracion.md](calibracion.md).** La búsqueda híbrida queda apagada, el umbral de Gemini pasa a 0.77, el de Ollama queda sin calibrar y se ampliaron las listas de términos. Resultado: 47/56 → 54/56. Esta sección describe las herramientas.
+
+### Banco de calibración
+
+`tests/Fixtures/ai/banco-calibracion.json` tiene 56 preguntas armadas con los escenarios de `AiExperienceSeeder` y la tabla de casos de arriba. Cada una tiene `question`, `category`, `expected_status` (`community`, `partial`, `insufficient` u `out_of_scope`) y, si hay evidencia, `expected_titles`: el comienzo de los títulos que tienen que ser evidencia, ni más ni menos.
+
+| Categoría | Qué prueba | Preguntas |
+|---|---|---|
+| `con_evidencia` | Material, tecnología y trabajo con experiencias (community), y los casos parciales de la tabla | 15 |
+| `otra_tecnologia` | Mismo material y trabajo, otra tecnología | 5 |
+| `otro_trabajo` | Mismo material, otro tipo de trabajo | 6 |
+| `material_sin_experiencias` | Corcho, tela, goma, papel (no publicable), roble, aluminio y un material fuera del catálogo | 10 |
+| `fuera_de_tema` | Lo corta `TopicGuard` | 6 |
+| `conceptual` | En tema, sin pedir una configuración | 7 |
+| `sinonimos` | Nombran el material con palabras que, al armar el banco, no estaban en `retrieval.materials` ni en `material_aliases` (trupán, inox, vaqueta, perspex…). Se agregaron en la calibración | 7 |
+
+`banco-preguntas.json` es otra cosa: la copia fiel del banco de TifTEST que usa `TopicGuardTest`. No se modifica.
+
+### Regresión (búsqueda vectorial apagada)
+
+`tests/Feature/Ai/CalibrationBankTest.php` verifica cada pregunta con la búsqueda vectorial apagada: `out_of_scope` con `TopicGuard` (como `RagService`) y el resto con `EvidenceStatus::assess()`.
+
+- La línea de base era **47 de 56**. Después de ampliar las listas de términos, **54 de 56**.
+- Las 2 que quedan están marcadas `"known_gap": true` con su `note`: "cortar policarbonato con CO2" y "¿qué es el grabado láser?" (ver [calibracion.md](calibracion.md#errores-que-quedan)).
+- El test verifica que **sigan** fallando, así una mejora obliga a actualizar el banco.
+
+**Ojo con los sinónimos:** el evaluador decide por la **detección**. La búsqueda vectorial puede traer la experiencia correcta, pero si la consulta no nombra un material reconocido, el estado sigue siendo `partial` por material sin indicar. Por eso los sinónimos se corrigieron en las listas de términos, no con la búsqueda vectorial.
+
+### Comandos
+
+```bash
+# Una consulta: detección, cada resultado con su origen (estructurado, vectorial o ambos),
+# similitud, si supera el umbral, relevancia (hit exacta/parcial, related o descartado) y estado.
+./vendor/bin/sail artisan ai:probe "grabar madera de pino con diodo" --provider=gemini
+
+# El banco completo por EvidenceStatus, sin llamar al chat.
+./vendor/bin/sail artisan ai:benchmark --provider=gemini            # búsqueda estructurada
+./vendor/bin/sail artisan ai:benchmark --provider=gemini --vector   # híbrida, solo para esa corrida
+```
+
+- `ai:probe` siempre prueba la búsqueda híbrida, aunque `AI_VECTOR_RETRIEVAL` esté apagada. Lista también las experiencias más parecidas por vector que no entraron ("descartado": bajo el umbral o fuera del límite).
+- Con `--provider`, los dos usan el índice de ese proveedor. Si no tiene índice (o no está configurado), avisan y siguen solo con la estructurada. Un proveedor desconocido termina con código 1.
+- `ai:benchmark` imprime los aciertos por categoría, las preguntas que fallan (y si son brecha conocida) y un resumen de similitudes.
+- **Similitudes:** si hay índice, cada pregunta en tema se compara con **todas** las experiencias indexadas, también sin `--vector`. Las "correctas" son las de `expected_titles`; las "incorrectas", el resto. El resumen da la mínima de las correctas, la máxima de las incorrectas y cuántas preguntas quedan mal con el umbral actual, en total y por categoría. Las preguntas fuera de tema no cuentan, porque `TopicGuard` las corta antes de recuperar.
+- Una sola vectorización por pregunta: `similarities()` y `assess()` comparten el vector.
+- El informe va a `storage/app/ai-benchmark/{proveedor}-{modo}-{fecha}.json`, sin datos personales: solo preguntas del banco, títulos e ids de experiencia y revisión.
+
+- El banco se lee de `tests/Fixtures/`. En un despliegue sin tests, `ai:benchmark` avisa que no lo encuentra y termina con código 1.
 
 ## Qué se corrigió respecto de TifTEST
 

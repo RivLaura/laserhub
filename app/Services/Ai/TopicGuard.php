@@ -44,7 +44,7 @@ class TopicGuard
      */
     public function check(string $question): array
     {
-        $text = $this->retriever->fold($question);
+        $text = $this->retriever->normalizeQuestion($question);
 
         if (trim($text) === '') {
             return $this->outOfScope();

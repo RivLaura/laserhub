@@ -45,6 +45,8 @@
             técnicos siempre activa en los tests, aunque se apague en el .env local.
             AI_EMBEDDINGS_AUTO_GENERATE=false (SCRUM-193) evita que los tests que aprueban con
             las Actions reales intenten vectorizar; EmbeddingSyncTest la activa con config().
+            AI_VECTOR_RETRIEVAL=false (SCRUM-203) deja la recuperación solo estructurada;
+            HybridRetrieverTest la activa con config().
             force="true" y las entradas <server> también pisan las variables del entorno del
             sistema (CI o servidor), porque Laravel lee primero $_SERVER.
         -->
@@ -55,6 +57,7 @@
         <env name="AI_ORIENTATION_PROVIDERS" value="gemini" force="true"/>
         <env name="AI_VALUE_VALIDATION" value="true" force="true"/>
         <env name="AI_EMBEDDINGS_AUTO_GENERATE" value="false" force="true"/>
+        <env name="AI_VECTOR_RETRIEVAL" value="false" force="true"/>
         <server name="AI_PROVIDER" value="ollama" force="true"/>
         <server name="AI_FALLBACK_PROVIDER" value="" force="true"/>
         <server name="GEMINI_API_KEY" value="" force="true"/>
@@ -62,5 +65,6 @@
         <server name="AI_ORIENTATION_PROVIDERS" value="gemini" force="true"/>
         <server name="AI_VALUE_VALIDATION" value="true" force="true"/>
         <server name="AI_EMBEDDINGS_AUTO_GENERATE" value="false" force="true"/>
+        <server name="AI_VECTOR_RETRIEVAL" value="false" force="true"/>
     </php>
 </phpunit>
