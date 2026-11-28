@@ -17,7 +17,7 @@ class ReorderExperiencePhotos
     private const int MAX_DISPLAY_ORDER = 4294967295;
 
     /**
-     * @param  list<int>  $photoIds
+     * @param  array<array-key, mixed>  $photoIds
      */
     public function execute(
         User $user,
