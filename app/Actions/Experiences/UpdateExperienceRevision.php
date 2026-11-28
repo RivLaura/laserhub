@@ -2,9 +2,12 @@
 
 namespace App\Actions\Experiences;
 
+use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class UpdateExperienceRevision
@@ -19,26 +22,48 @@ class UpdateExperienceRevision
      * } $data
      *
      * @throws AuthorizationException
+     * @throws ModelNotFoundException
      */
     public function execute(
         User $user,
         ExperienceRevision $revision,
         array $data
     ): ExperienceRevision {
-        Gate::forUser($user)->authorize('update', $revision);
+        $revisionId = $revision->getRawOriginal('id');
+        $experienceId = $revision->getRawOriginal('experience_id');
 
-        $revision->update([
-            'title' => $data['title'] ?? $revision->title,
-            'description' => $data['description'] ?? $revision->description,
-            'result' => $data['result'] ?? $revision->result,
-            'observations' => array_key_exists('observations', $data)
-                ? $data['observations']
-                : $revision->observations,
-            'design_characteristics' => array_key_exists('design_characteristics', $data)
-                ? $data['design_characteristics']
-                : $revision->design_characteristics,
-        ]);
+        if (! $revision->exists || $revisionId === null || $experienceId === null
+            || $revision->isDirty(['id', 'experience_id'])) {
+            throw (new ModelNotFoundException)->setModel(ExperienceRevision::class);
+        }
 
-        return $revision->refresh();
+        return DB::transaction(function () use ($user, $revisionId, $experienceId, $data): ExperienceRevision {
+            $experience = Experience::query()
+                ->whereKey($experienceId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $currentRevision = $experience->revisions()
+                ->whereKey($revisionId)
+                ->firstOrFail();
+
+            $currentRevision->setRelation('experience', $experience);
+
+            Gate::forUser($user)->authorize('update', $currentRevision);
+
+            $currentRevision->update([
+                'title' => $data['title'] ?? $currentRevision->title,
+                'description' => $data['description'] ?? $currentRevision->description,
+                'result' => $data['result'] ?? $currentRevision->result,
+                'observations' => array_key_exists('observations', $data)
+                    ? $data['observations']
+                    : $currentRevision->observations,
+                'design_characteristics' => array_key_exists('design_characteristics', $data)
+                    ? $data['design_characteristics']
+                    : $currentRevision->design_characteristics,
+            ]);
+
+            return $currentRevision->refresh();
+        });
     }
 }

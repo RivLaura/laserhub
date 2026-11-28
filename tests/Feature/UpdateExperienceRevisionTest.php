@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Experiences\StorePhoto;
+use App\Actions\Experiences\SubmitExperienceRevision;
 use App\Actions\Experiences\UpdateExperienceRevision;
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
@@ -8,7 +10,10 @@ use App\Models\User;
 use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -327,4 +332,204 @@ test('owner without permission cannot modify revision', function () {
 
     expect($revision->fresh()->title)
         ->toBe('Versión original');
+});
+
+test('a stale revision cannot be edited after submission', function () {
+    Storage::fake('experience_photos');
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $revision = createRevisionForActionAuthorizationTest($owner);
+    $photo = app(StorePhoto::class)->execute($owner, $revision, UploadedFile::fake()->image('resultado.jpg'));
+    $staleRevision = ExperienceRevision::query()->findOrFail($revision->id)->load('experience');
+
+    app(SubmitExperienceRevision::class)->execute($owner, $revision);
+    $submitted = $revision->fresh();
+
+    expect($submitted->submitted_at)->not->toBeNull()
+        ->and($submitted->experience->status)->toBe(Experience::STATUS_PENDING)
+        ->and($submitted->moderations()->count())->toBe(0)
+        ->and($staleRevision->submitted_at)->toBeNull()
+        ->and($staleRevision->isDirty())->toBeFalse();
+
+    $snapshot = fn () => [
+        'revision' => $revision->fresh()->getAttributes(),
+        'experience' => $revision->experience()->firstOrFail()->getAttributes(),
+        'photos' => $revision->photos()->get()->map->getAttributes()->all(),
+        'moderations' => $revision->moderations()->get()->map->getAttributes()->all(),
+    ];
+    $before = $snapshot();
+    $exception = null;
+    $this->travel(2)->seconds();
+
+    try {
+        app(UpdateExperienceRevision::class)->execute($owner, $staleRevision, ['title' => 'Edición después del envío']);
+    } catch (AuthorizationException $denied) {
+        $exception = $denied::class;
+    }
+
+    expect(['exception' => $exception, 'persisted' => $snapshot()])
+        ->toBe(['exception' => AuthorizationException::class, 'persisted' => $before]);
+    Storage::disk('experience_photos')->assertExists($photo->path);
+});
+
+test('dirty attributes outside the payload are not persisted', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $revision = createRevisionForActionAuthorizationTest($owner);
+    $revision->description = 'Cambio fuera del payload';
+    $revision->version_number = 2;
+    $input = $revision->getAttributes();
+
+    $updated = app(UpdateExperienceRevision::class)->execute($owner, $revision, ['title' => 'Título permitido']);
+    $persisted = $revision->fresh();
+
+    expect([
+        'id' => $persisted->id,
+        'title' => $persisted->title,
+        'description' => $persisted->description,
+        'version' => $persisted->version_number,
+    ])->toBe([
+        'id' => $revision->id,
+        'title' => 'Título permitido',
+        'description' => 'Descripción original',
+        'version' => 1,
+    ]);
+    expect($updated->id)->toBe($revision->id)
+        ->and($updated)->not->toBe($revision)
+        ->and($revision->getAttributes())->toBe($input);
+});
+
+test('partial updates preserve recent persisted content and related records', function () {
+    $disk = Storage::fake('experience_photos');
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $revision = createRevisionForActionAuthorizationTest($owner);
+    $photo = app(StorePhoto::class)->execute($owner, $revision, UploadedFile::fake()->image('muestra.jpg'));
+    $parameterData = ['name' => 'Velocidad', 'value' => '120', 'unit' => 'mm/s', 'value_type' => 'number'];
+    $parameter = $revision->technicalParameters()->create($parameterData);
+    $hatch = $revision->hatchConfigurations()->create(['name' => 'Relleno']);
+    $hatchParameter = $hatch->hatchParameters()->create($parameterData);
+
+    $revision->fresh()->update([
+        'description' => 'Descripción guardada por otra instancia',
+        'result' => 'Resultado guardado por otra instancia',
+        'observations' => 'Observación reciente',
+        'design_characteristics' => 'Diseño reciente',
+        'material_color' => 'Azul',
+    ]);
+
+    $related = [$revision->experience, $photo, $parameter, $hatch, $hatchParameter];
+    $snapshot = fn () => array_map(fn ($record) => $record->fresh()->getAttributes(), $related);
+    $before = $snapshot();
+    $expected = $revision->fresh()->getAttributes();
+
+    $updated = app(UpdateExperienceRevision::class)->execute($owner, $revision, [
+        'title' => 'Título parcial',
+        'result' => null,
+        'observations' => null,
+    ]);
+
+    $expected['title'] = 'Título parcial';
+    $expected['observations'] = null;
+    unset($expected['updated_at']);
+
+    expect($updated->getAttributes())->toBe($revision->fresh()->getAttributes())
+        ->and($updated->getAttributes())->toMatchArray($expected)
+        ->and($snapshot())->toBe($before);
+    $disk->assertExists($photo->path);
+});
+
+test('an empty payload preserves the revision and still requires authorization', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $otherUser = User::factory()->create();
+    $otherUser->assignRole('usuario');
+    $revision = createRevisionForActionAuthorizationTest($owner);
+    $before = $revision->fresh()->getAttributes();
+    $action = app(UpdateExperienceRevision::class);
+    $this->travel(2)->seconds();
+
+    $updated = $action->execute($owner, $revision, []);
+
+    expect($updated->getAttributes())->toBe($before);
+    expect(fn () => $action->execute($otherUser, $revision, []))
+        ->toThrow(AuthorizationException::class);
+    expect($revision->fresh()->getAttributes())->toBe($before);
+});
+
+test('an unsaved revision cannot be used to update a persisted row', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $revision = createRevisionForActionAuthorizationTest($owner);
+    $before = $revision->fresh()->getAttributes();
+    $unsaved = $revision->replicate();
+    $unsaved->id = $revision->id;
+    $unsaved->syncOriginal();
+
+    expect(fn () => app(UpdateExperienceRevision::class)->execute($owner, $unsaved, ['title' => 'Cambio']))
+        ->toThrow(ModelNotFoundException::class);
+    expect($revision->fresh()->getAttributes())->toBe($before);
+});
+
+test('a deleted revision is not replaced by a surviving revision', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $missing = createRevisionForActionAuthorizationTest($owner);
+    $surviving = $missing->replicate();
+    $surviving->version_number = 2;
+    $surviving->save();
+    $before = $surviving->fresh()->getAttributes();
+
+    $stale = $missing->fresh();
+    $missing->delete();
+
+    expect(fn () => app(UpdateExperienceRevision::class)->execute($owner, $stale, ['title' => 'Cambio']))
+        ->toThrow(ModelNotFoundException::class);
+    expect($surviving->fresh()->getAttributes())->toBe($before);
+    $this->assertDatabaseMissing('experience_revisions', ['id' => $stale->id]);
+});
+
+test('a soft-deleted experience makes its revision unavailable for updates', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $revision = createRevisionForActionAuthorizationTest($owner)->load('experience');
+    $before = $revision->fresh()->getAttributes();
+    Experience::query()->findOrFail($revision->experience_id)->delete();
+
+    expect(fn () => app(UpdateExperienceRevision::class)->execute($owner, $revision, ['title' => 'Cambio']))
+        ->toThrow(ModelNotFoundException::class);
+
+    $this->assertSoftDeleted('experiences', ['id' => $revision->experience_id]);
+    expect($revision->fresh()->getAttributes())->toBe($before);
+});
+
+test('a failure after the revision update rolls back the persisted content', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $revision = createRevisionForActionAuthorizationTest($owner);
+    $experience = $revision->experience;
+    $before = $revision->fresh()->getAttributes();
+    $experienceBefore = $experience->fresh()->getAttributes();
+    $this->travel(2)->seconds();
+
+    $dispatcher = ExperienceRevision::getEventDispatcher();
+    ExperienceRevision::setEventDispatcher(clone $dispatcher);
+
+    try {
+        ExperienceRevision::updated(function (ExperienceRevision $updated) use ($revision): never {
+            expect($updated->id)->toBe($revision->id)
+                ->and($revision->fresh()->title)->toBe('Título antes del fallo');
+
+            throw new RuntimeException('Controlled failure after revision UPDATE');
+        });
+
+        expect(fn () => app(UpdateExperienceRevision::class)->execute($owner, $revision, [
+            'title' => 'Título antes del fallo',
+        ]))->toThrow(RuntimeException::class, 'Controlled failure after revision UPDATE');
+    } finally {
+        ExperienceRevision::setEventDispatcher($dispatcher);
+    }
+
+    expect($revision->fresh()->getAttributes())->toBe($before)
+        ->and($experience->fresh()->getAttributes())->toBe($experienceBefore);
 });
