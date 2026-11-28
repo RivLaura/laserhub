@@ -1,9 +1,9 @@
 <?php
 
 use App\Actions\Experiences\GetOwnExperienceDetail;
+use App\Actions\Experiences\ResolveEditableExperienceRevision;
 use App\Actions\Experiences\StoreHatchConfigurations;
 use App\Actions\Experiences\StoreTechnicalParameters;
-use App\Models\ExperienceRevision;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -15,8 +15,10 @@ use Livewire\Component;
  * SCRUM-87 — Editar la revisión vigente de una experiencia propia: parámetros técnicos y
  * configuraciones Hatch. Datos descriptivos y técnicos, listado y navegación son de SCRUM-216.
  * Precarga con GetOwnExperienceDetail (solo experiencias propias: 404 si es ajena) y guarda con
- * StoreTechnicalParameters y StoreHatchConfigurations: cada una autoriza la revisión editable,
- * valida y reemplaza su propio conjunto. Son dos guardados independientes (dos botones).
+ * StoreTechnicalParameters y StoreHatchConfigurations. Antes de cada guardado, la revisión cargada se
+ * vuelve a resolver con ResolveEditableExperienceRevision (404 si no existe o es ajena, 403 si ya no es
+ * editable); cada Action vuelve a autorizar, valida y reemplaza su propio conjunto. Son dos guardados
+ * independientes (dos botones).
  * Los controles dependen de la bandera can_edit del backend, nunca del status.
  */
 new #[Title('Editar experiencia')] class extends Component
@@ -122,11 +124,16 @@ new #[Title('Editar experiencia')] class extends Component
     /**
      * Reemplaza todos los parámetros de la revisión (lista vacía = borrar todos).
      */
-    public function saveParameters(StoreTechnicalParameters $storeTechnicalParameters): void
-    {
+    public function saveParameters(
+        ResolveEditableExperienceRevision $resolveRevision,
+        StoreTechnicalParameters $storeTechnicalParameters,
+    ): void {
         $this->parametersSaved = false;
 
-        $storeTechnicalParameters->execute($this->user(), $this->ownRevision(), $this->parametersPayload());
+        $user = $this->user();
+        $revision = $resolveRevision->execute($user, $this->experienceId, $this->revisionId);
+
+        $storeTechnicalParameters->execute($user, $revision, $this->parametersPayload());
 
         $this->resetErrorBag();
         $this->parametersSaved = true;
@@ -198,11 +205,16 @@ new #[Title('Editar experiencia')] class extends Component
     /**
      * Reemplaza todas las configuraciones Hatch de la revisión (lista vacía = borrar todas).
      */
-    public function saveConfigurations(StoreHatchConfigurations $storeHatchConfigurations): void
-    {
+    public function saveConfigurations(
+        ResolveEditableExperienceRevision $resolveRevision,
+        StoreHatchConfigurations $storeHatchConfigurations,
+    ): void {
         $this->configurationsSaved = false;
 
-        $storeHatchConfigurations->execute($this->user(), $this->ownRevision(), $this->configurationsPayload());
+        $user = $this->user();
+        $revision = $resolveRevision->execute($user, $this->experienceId, $this->revisionId);
+
+        $storeHatchConfigurations->execute($user, $revision, $this->configurationsPayload());
 
         $this->resetErrorBag(['configurations', 'configurations.*']);
         $this->configurationsSaved = true;
@@ -313,22 +325,6 @@ new #[Title('Editar experiencia')] class extends Component
         }
 
         return $row;
-    }
-
-    /**
-     * Único lugar que resuelve la revisión: lo usan saveParameters() y saveConfigurations().
-     * Acotada al usuario, igual que OwnExperienceTechnicalParametersController. Laura la va a
-     * reemplazar por la Action ResolveEditableExperienceRevision.
-     * Las Actions de guardado vuelven a autorizar (revisión vigente, sin envío y sin moderación).
-     */
-    private function ownRevision(): ExperienceRevision
-    {
-        return $this->user()->experiences()
-            ->whereKey($this->experienceId)
-            ->firstOrFail()
-            ->revisions()
-            ->whereKey($this->revisionId)
-            ->firstOrFail();
     }
 
     private function blankToNull(string $value): ?string

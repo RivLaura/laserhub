@@ -590,3 +590,67 @@ it('muestra el aviso de error solo en la sección que falló', function () {
     expect($sectionAlerts($parametersPart))->toBe(1)
         ->and($sectionAlerts($hatchPart))->toBe(0);
 });
+
+// 19. Antes de cada guardado la revisión cargada se vuelve a resolver (ResolveEditableExperienceRevision
+//     con el revisionId de la pantalla): si mientras tanto apareció la versión 2, la cargada ya no es la
+//     vigente y los dos guardados dan 403 sin tocar ninguna de las dos revisiones.
+it('si después de cargar aparece una versión nueva, los dos guardados dan 403 y no cambian nada', function () {
+    $owner = scrum87HatchOwner();
+    [$experience, $revision] = scrum87HatchExperience($owner, [
+        ['name' => 'Relleno registrado', 'display_order' => 1, 'parameters' => [
+            ['name' => 'Ángulo registrado', 'value' => '45', 'value_type' => 'number', 'display_order' => 1],
+        ]],
+    ]);
+    $revision->technicalParameters()->create(['name' => 'Potencia registrada', 'value' => '75', 'value_type' => 'number', 'display_order' => 1]);
+
+    // Una pantalla por guardado: después de un 403 la respuesta no trae el estado del componente y
+    // no se puede volver a llamar sobre la misma instancia. Las dos se cargan antes del cambio.
+    $parametersPage = scrum87HatchPage($owner, $experience)
+        ->assertSet('canEdit', true)
+        ->set('parameters.0.name', 'Potencia sin guardar');
+    $hatchPage = scrum87HatchPage($owner, $experience)
+        ->assertSet('canEdit', true)
+        ->set('configurations.0.name', 'Relleno sin guardar');
+
+    $newVersion = $experience->revisions()->create([
+        'version_number' => 2,
+        'material_id' => $revision->material_id,
+        'work_type_id' => $revision->work_type_id,
+        'title' => 'Versión 2',
+        'description' => 'Descripción de prueba',
+        'result' => 'Resultado de prueba',
+    ]);
+
+    $before = scrum87HatchSaved($revision);
+
+    $parametersPage->call('saveParameters')->assertForbidden();
+    $hatchPage->call('saveConfigurations')->assertForbidden();
+
+    expect($revision->technicalParameters()->pluck('name')->all())->toBe(['Potencia registrada'])
+        ->and(scrum87HatchSaved($revision))->toBe($before)
+        ->and(array_column($before, 'name'))->toBe(['Relleno registrado'])
+        ->and($newVersion->technicalParameters()->count())->toBe(0)
+        ->and($newVersion->hatchConfigurations()->count())->toBe(0);
+});
+
+// 20. Si la experiencia se borra después de cargar la pantalla, el resolver ya no la encuentra entre las
+//     del usuario: los dos guardados dan 404 y la revisión conserva lo que tenía.
+it('si después de cargar se borra la experiencia, los dos guardados dan 404', function () {
+    $owner = scrum87HatchOwner();
+    [$experience, $revision] = scrum87HatchExperience($owner, [
+        ['name' => 'Relleno registrado', 'display_order' => 1],
+    ]);
+    $revision->technicalParameters()->create(['name' => 'Potencia registrada', 'value' => '75', 'value_type' => 'number', 'display_order' => 1]);
+
+    // Una pantalla por guardado (ver test 19); las dos se cargan antes de borrar la experiencia.
+    $parametersPage = scrum87HatchPage($owner, $experience)->set('parameters.0.name', 'Potencia sin guardar');
+    $hatchPage = scrum87HatchPage($owner, $experience)->set('configurations.0.name', 'Relleno sin guardar');
+
+    $experience->delete();
+
+    $parametersPage->call('saveParameters')->assertNotFound();
+    $hatchPage->call('saveConfigurations')->assertNotFound();
+
+    expect($revision->technicalParameters()->pluck('name')->all())->toBe(['Potencia registrada'])
+        ->and(array_column(scrum87HatchSaved($revision), 'name'))->toBe(['Relleno registrado']);
+});
