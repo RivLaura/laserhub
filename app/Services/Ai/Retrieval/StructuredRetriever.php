@@ -25,8 +25,8 @@ use Illuminate\Support\Str;
  * son la referencia de trazabilidad). El modelo nunca accede a la base: recibe solo el
  * texto de RevisionTechnicalText que arma SCRUM-160.
  *
- * SCRUM-192 agrega la recuperación vectorial con el mismo formato de resultado, y
- * SCRUM-164 decide si los resultados alcanzan como evidencia.
+ * HybridRetriever (SCRUM-203) le suma, si está activa, la recuperación vectorial con el
+ * mismo formato de resultado, y SCRUM-164 decide si los resultados alcanzan como evidencia.
  *
  * Los candidatos se traen en una sola consulta (con todo precargado) y se puntúan en
  * memoria. Con muchos datos y sin material nombrado eso no escala; la búsqueda vectorial
@@ -62,11 +62,8 @@ class StructuredRetriever
             return [];
         }
 
-        $text = $this->fold($question);
-        $materials = $this->detectMaterials($text);
-        $workTypes = $this->detectWorkTypes($text);
-        $technologies = $this->detectTechnologies($text);
-        $keywords = $this->keywords($text);
+        $detection = $this->detect($question);
+        $materials = $detection['materials'];
 
         $query = $this->publishable->query();
 
@@ -75,7 +72,6 @@ class StructuredRetriever
             $query->whereHas('latestRevision.material', fn (Builder $material) => $material->whereIn('name', $names));
         }
 
-        $variantTerms = $materials !== [] ? array_merge(...array_values($materials)) : [];
         $results = [];
 
         foreach ($query->get() as $experience) {
@@ -85,43 +81,7 @@ class StructuredRetriever
                 continue;
             }
 
-            $matched = ['materials' => [], 'work_types' => [], 'technologies' => [], 'keywords' => []];
-            $score = 0.0;
-
-            $material = $revision->material?->name;
-
-            if ($material !== null && isset($materials[$material])) {
-                $matched['materials'][] = $material;
-                $score += self::MATERIAL_SCORE;
-
-                if ($this->containsAny($this->fold((string) $revision->material_variant), $variantTerms)) {
-                    $score += self::VARIANT_SCORE;
-                }
-            }
-
-            $workType = $revision->workType?->name;
-
-            if ($this->workTypeMatches($workType, $workTypes)) {
-                $matched['work_types'][] = $workType;
-                $score += self::WORK_TYPE_SCORE;
-            }
-
-            $technology = $this->technicalText->technologyName($revision);
-
-            if ($technology !== null && in_array($technology, $technologies, true)) {
-                $matched['technologies'][] = $technology;
-                $score += self::TECHNOLOGY_SCORE;
-            }
-
-            $haystack = $this->fold($revision->title.' '.$revision->description);
-
-            foreach ($keywords as $keyword) {
-                if ($this->containsAny($haystack, [$keyword])) {
-                    $matched['keywords'][] = $keyword;
-                }
-            }
-
-            $score += min(self::KEYWORD_MAX_SCORE, count($matched['keywords']) * self::KEYWORD_SCORE);
+            ['score' => $score, 'matched' => $matched] = $this->scoreRevision($revision, $detection);
 
             if ($score > 0) {
                 $results[] = ['experience' => $experience, 'revision' => $revision, 'score' => $score, 'matched' => $matched];
@@ -131,6 +91,76 @@ class StructuredRetriever
         usort($results, fn (array $a, array $b): int => [$b['score'], $a['experience']->id] <=> [$a['score'], $b['experience']->id]);
 
         return array_slice($results, 0, $limit);
+    }
+
+    /**
+     * Qué nombra la consulta: materiales (con los términos que los nombraron), tipos de
+     * trabajo, tecnologías y palabras clave. Lo usan retrieve() y HybridRetriever (SCRUM-203)
+     * para calcular el matched de los resultados vectoriales con la misma detección.
+     *
+     * @return array{materials: array<string, list<string>>, work_types: list<string>, technologies: list<string>, keywords: list<string>}
+     */
+    public function detect(string $question): array
+    {
+        $text = $this->normalizeQuestion($question);
+
+        return [
+            'materials' => $this->detectMaterials($text),
+            'work_types' => $this->detectWorkTypes($text),
+            'technologies' => $this->detectTechnologies($text),
+            'keywords' => $this->keywords($text),
+        ];
+    }
+
+    /**
+     * Puntaje y coincidencias de una revisión para lo que detectó detect().
+     *
+     * @param  array{materials: array<string, list<string>>, work_types: list<string>, technologies: list<string>, keywords: list<string>}  $detection
+     * @return array{score: float, matched: array{materials: list<string>, work_types: list<string>, technologies: list<string>, keywords: list<string>}}
+     */
+    public function scoreRevision(ExperienceRevision $revision, array $detection): array
+    {
+        $materials = $detection['materials'];
+        $variantTerms = $materials !== [] ? array_merge(...array_values($materials)) : [];
+        $matched = ['materials' => [], 'work_types' => [], 'technologies' => [], 'keywords' => []];
+        $score = 0.0;
+
+        $material = $revision->material?->name;
+
+        if ($material !== null && isset($materials[$material])) {
+            $matched['materials'][] = $material;
+            $score += self::MATERIAL_SCORE;
+
+            if ($this->containsAny($this->fold((string) $revision->material_variant), $variantTerms)) {
+                $score += self::VARIANT_SCORE;
+            }
+        }
+
+        $workType = $revision->workType?->name;
+
+        if ($workType !== null && $this->workTypeMatches($workType, $detection['work_types'])) {
+            $matched['work_types'][] = $workType;
+            $score += self::WORK_TYPE_SCORE;
+        }
+
+        $technology = $this->technicalText->technologyName($revision);
+
+        if ($technology !== null && in_array($technology, $detection['technologies'], true)) {
+            $matched['technologies'][] = $technology;
+            $score += self::TECHNOLOGY_SCORE;
+        }
+
+        $haystack = $this->fold($revision->title.' '.$revision->description);
+
+        foreach ($detection['keywords'] as $keyword) {
+            if ($this->containsAny($haystack, [$keyword])) {
+                $matched['keywords'][] = $keyword;
+            }
+        }
+
+        $score += min(self::KEYWORD_MAX_SCORE, count($matched['keywords']) * self::KEYWORD_SCORE);
+
+        return ['score' => $score, 'matched' => $matched];
     }
 
     /**
@@ -257,6 +287,31 @@ class StructuredRetriever
             $words,
             fn (string $word): bool => strlen($word) >= 3 && ! ctype_digit($word) && ! in_array($word, $stopwords, true),
         )));
+    }
+
+    /**
+     * La consulta como la usa la detección: fold() y, después, las abreviaturas de
+     * retrieval.term_expansions reemplazadas por la palabra completa (SCRUM-203). "inox"
+     * pasa a "inoxidable", así coincide con la variante "Acero inoxidable" de la experiencia,
+     * que se compara por palabra completa. La usan también EvidenceEvaluator y TopicGuard.
+     */
+    public function normalizeQuestion(string $question): string
+    {
+        $text = $this->fold($question);
+        $expansions = config('ai.retrieval.term_expansions', []);
+
+        if (! is_array($expansions)) {
+            return $text;
+        }
+
+        foreach ($expansions as $short => $full) {
+            if (is_string($short) && is_string($full) && trim($short) !== '') {
+                $replacement = $this->fold($full);
+                $text = (string) preg_replace_callback('/\b'.preg_quote($this->fold($short), '/').'\b/', fn (): string => $replacement, $text);
+            }
+        }
+
+        return $text;
     }
 
     /**

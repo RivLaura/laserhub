@@ -56,7 +56,9 @@ return [
             // Prefijos requeridos por nomic-embed-text; vaciarlos con otros modelos.
             'query_prefix' => env('OLLAMA_QUERY_PREFIX', 'search_query: '),
             'document_prefix' => env('OLLAMA_DOCUMENT_PREFIX', 'search_document: '),
-            // Calibrado con nomic-embed-text en español. Cambia con cada modelo.
+            // SIN calibrar (SCRUM-203): Ollama no tenía índice al calibrar. Correr
+            // `ai:benchmark --provider=ollama` antes de encender AI_VECTOR_RETRIEVAL con
+            // Ollama (docs/ai/calibracion.md). Cambia con cada modelo.
             'similarity_threshold' => (float) env('OLLAMA_SIMILARITY_THRESHOLD', 0.60),
             // Modelos con razonamiento (Gemma 4): pensando, gastan el límite de tokens en el
             // razonamiento y pueden devolver una respuesta vacía o tardar diez veces más.
@@ -79,8 +81,9 @@ return [
             'embed_model' => env('GEMINI_EMBED_MODEL', 'gemini-embedding-2'),
             'embed_dimensions' => (int) env('GEMINI_EMBED_DIMENSIONS', 768),
             'max_output_tokens' => (int) env('GEMINI_MAX_OUTPUT_TOKENS', 1024),
-            // SIN calibrar: ajustar antes de desplegar.
-            'similarity_threshold' => (float) env('GEMINI_SIMILARITY_THRESHOLD', 0.60),
+            // Calibrado con gemini-embedding-2 (SCRUM-203, docs/ai/calibracion.md): apenas por
+            // encima de la máxima similitud incorrecta medida (0.766). Cambia con cada modelo.
+            'similarity_threshold' => (float) env('GEMINI_SIMILARITY_THRESHOLD', 0.77),
         ],
     ],
 
@@ -328,18 +331,18 @@ return [
         'max_results' => (int) env('RAG_MAX_RESULTS', 5),
 
         'materials' => [
-            'Madera' => ['madera', 'pino', 'roble', 'cedro', 'bambu', 'haya', 'abedul', 'terciado', 'multilaminado', 'fenolico'],
-            'MDF' => ['mdf', 'fibrofacil'],
+            'Madera' => ['madera', 'pino', 'roble', 'cedro', 'bambu', 'haya', 'abedul', 'algarrobo', 'terciado', 'multilaminado', 'fenolico'],
+            'MDF' => ['mdf', 'fibrofacil', 'trupan', 'fibropanel'],
             'Cartón' => ['carton'],
             'Papel' => ['papel', 'kraft', 'cartulina'],
             'Corcho' => ['corcho'],
-            'Acrílico' => ['acrilico', 'pmma', 'plexiglas', 'metacrilato'],
+            'Acrílico' => ['acrilico', 'pmma', 'plexiglas', 'metacrilato', 'perspex'],
             'Goma' => ['goma', 'eva', 'caucho', 'silicona'],
             'Metal' => ['metal', 'acero', 'inoxidable', 'aluminio', 'anodizado', 'cobre', 'laton', 'titanio'],
             'Vidrio' => ['vidrio', 'cristal', 'borosilicato'],
-            'Cerámica' => ['ceramica', 'porcelana', 'azulejo', 'bizcocho'],
+            'Cerámica' => ['ceramica', 'mayolica', 'porcelana', 'azulejo', 'bizcocho'],
             'Piedra' => ['piedra', 'pizarra', 'marmol', 'granito'],
-            'Cuero' => ['cuero', 'cuerina', 'polipiel'],
+            'Cuero' => ['cuero', 'vaqueta', 'cuerina', 'polipiel'],
             'Tela' => ['tela', 'algodon', 'lino', 'jean', 'denim', 'fieltro'],
         ],
 
@@ -363,11 +366,34 @@ return [
         // Otros nombres del material genérico, no variantes (SCRUM-164): "cortar plexiglas"
         // pide acrílico en general. El resto de los sinónimos (pino, acero, borosilicato…)
         // son específicos: una experiencia de pino no respalda una consulta sobre roble.
+        // SCRUM-203 sumó trupán, fibropanel, perspex, mayólica y vaqueta como alias, y
+        // algarrobo como término específico de Madera (docs/ai/calibracion.md).
         'material_aliases' => [
-            'MDF' => ['fibrofacil'],
-            'Acrílico' => ['pmma', 'plexiglas', 'metacrilato'],
+            'MDF' => ['fibrofacil', 'trupan', 'fibropanel'],
+            'Acrílico' => ['pmma', 'plexiglas', 'metacrilato', 'perspex'],
             'Vidrio' => ['cristal'],
             'Goma' => ['caucho'],
+            'Cerámica' => ['mayolica'],
+            'Cuero' => ['vaqueta'],
+        ],
+
+        // Abreviaturas que se reemplazan en la consulta por la palabra completa antes de
+        // detectar (SCRUM-203), como palabra completa: "inox" pasa a "inoxidable", así
+        // "marcar inox" se detecta y se compara igual que "marcar acero inoxidable".
+        'term_expansions' => [
+            'inox' => 'inoxidable',
+        ],
+
+        // Búsqueda híbrida (SCRUM-203, docs/ai/recuperacion.md): a los resultados
+        // estructurados se suman los del índice de embeddings que superan el
+        // similarity_threshold del proveedor que vectorizó la consulta. Apagada por
+        // defecto: en la calibración no mejoró ningún resultado (docs/ai/calibracion.md).
+        // Sin índice o si falla la vectorización, se usa solo la recuperación
+        // estructurada. 'max_results' limita la parte vectorial; el total sigue limitado
+        // por retrieval.max_results.
+        'vector' => [
+            'enabled' => (bool) env('AI_VECTOR_RETRIEVAL', false),
+            'max_results' => (int) env('AI_VECTOR_MAX_RESULTS', 5),
         ],
 
         // No cuentan como palabras clave: palabras comunes en español y algunas genéricas
@@ -458,8 +484,8 @@ return [
     | docs/ai/embeddings.md). Comandos: ai:embeddings:generate (faltantes o
     | desactualizados) y ai:embeddings:regenerate (todo). 'schedule' programa
     | generate todos los días (requiere el scheduler de Laravel); 'chunk_size'
-    | es el tamaño de cada lote de experiencias. Todavía no lo usa el RAG
-    | (SCRUM-203).
+    | es el tamaño de cada lote de experiencias. El RAG lo usa solo con la
+    | búsqueda híbrida activa (retrieval.vector, SCRUM-203).
     |
     | Sincronización al moderar (SCRUM-193): con 'auto_generate', aprobar una
     | experiencia la indexa y modificarla, rechazarla o eliminarla la quita,

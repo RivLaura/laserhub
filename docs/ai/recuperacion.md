@@ -27,7 +27,8 @@ Si la regla del dominio cambia, se cambia en `PublishableExperiences` y en ning�
 
 `StructuredRetriever` pasa la consulta a minúsculas y sin tildes ("CERÁMICA" queda como "ceramica") y busca los términos de `config/ai.php` → `retrieval`:
 
-- **Material** (`materials`): sinónimos por material del catálogo (pino → Madera, pizarra → Piedra, eva → Goma, etc.). Se buscan como palabra completa, admitiendo plural.
+- **Abreviaturas** (`term_expansions`, SCRUM-203): antes de detectar, se reemplazan por la palabra completa ("inox" → "inoxidable"), también como palabra completa. Lo hace `normalizeQuestion()`, que usan también `EvidenceEvaluator` y `TopicGuard`.
+- **Material** (`materials`): sinónimos por material del catálogo (pino → Madera, pizarra → Piedra, eva → Goma, trupán → MDF, etc.). Se buscan como palabra completa, admitiendo plural. Las listas se ampliaron en la calibración ([calibracion.md](calibracion.md#listas-de-términos-ampliadas)).
 - **Tecnología** (`technologies`): diodo, co2, fibra o mopa, uv o ultravioleta. Es palabra completa, así que "uva" no es UV.
 - **Tipo de trabajo** (`work_types`): raíces al comienzo de una palabra: `grab`, `marc`, `cort`. "Corte y grabado" coincide cuando aparecen `cort` y `grab`.
 - **Palabras clave:** las de 3 letras o más que no son `stopwords` ni números.
@@ -50,6 +51,35 @@ Solo se devuelven resultados con puntaje mayor a 0, por puntaje descendente y, a
 
 Cada resultado trae la experiencia, la revisión vigente aprobada (con todo precargado), el puntaje y qué coincidió (`matched`). Los ids exactos de la experiencia y la revisión son la referencia de trazabilidad.
 
+## Búsqueda híbrida (SCRUM-203)
+
+`App\Services\Ai\Retrieval\HybridRetriever` es lo que usa el asistente (`EvidenceStatus::assess()`). Tiene la misma firma y el mismo formato de resultado que `StructuredRetriever::retrieve()`.
+
+| `AI_VECTOR_RETRIEVAL` | Qué devuelve |
+|---|---|
+| `false` (por defecto) | Exactamente lo de `StructuredRetriever`, sin campos extra. No vectoriza. |
+| `true` | Los estructurados más los del índice de embeddings ([embeddings.md](embeddings.md)) que superan el umbral |
+
+Encendida:
+
+1. Parte de los resultados estructurados.
+2. Vectoriza la consulta con `AiManager::embedQuery($question, $proveedoresConIndice)`: solo los proveedores configurados que tienen índice con su modelo actual, con la misma contingencia y sanitización que el resto.
+3. Busca en el índice del proveedor que vectorizó, con **su** `similarity_threshold` y su modelo, hasta `AI_VECTOR_MAX_RESULTS` (5).
+4. Agrega los resultados vectoriales que no estén ya en la lista:
+   - `matched` se calcula con la misma detección que la estructurada;
+   - `score` = similitud × 3 (el puntaje de material), así que nunca supera a un resultado estructurado con material, y ante empate va después.
+5. Ordena por puntaje y respeta `RAG_MAX_RESULTS` sobre la unión.
+
+Cada resultado trae además `similarity` (`null` si no salió de la búsqueda vectorial) y `origin` (`structured`, `vector` o `both`). Son para `ai:probe` y `ai:benchmark`: **no** forman parte del contrato de respuesta del asistente.
+
+**Por qué no se usa el umbral 0.0 de TifTEST.** TifTEST bajaba el umbral a 0.0 cuando la consulta nombraba un material, para que "metal" no dejara afuera al acero inoxidable. Acá la búsqueda estructurada ya trae todas las experiencias del material nombrado; en la unión, el umbral 0.0 solo sumaría ruido.
+
+**Quién decide la evidencia.** `EvidenceEvaluator` recalcula material, tecnología y tipo de trabajo desde la revisión. Un resultado vectorial de otro material queda como relacionado; uno sin material nombrado, solo es evidencia si coincide con la tecnología y el trabajo pedidos ([criterio-de-relevancia.md](criterio-de-relevancia.md)).
+
+### Respaldo
+
+Sin índice, o si falla `embedQuery()` o la búsqueda, devuelve solo los estructurados y registra un warning con el proveedor y el motivo (o la clase de la excepción), **nunca la consulta**. La parte vectorial nunca lanza: una falla de embeddings no cambia la respuesta del asistente.
+
 ## Límite conocido
 
-Los candidatos se traen en una sola consulta (más una por relación precargada) y se puntúan en memoria. Con muchos datos, y sobre todo si la consulta no nombra material, eso carga muchas experiencias. La búsqueda vectorial (SCRUM-192) es la que escala, y devuelve el mismo formato de resultado. Si los resultados alcanzan como evidencia lo decide SCRUM-164.
+Los candidatos se traen en una sola consulta (más una por relación precargada) y se puntúan en memoria. Con muchos datos, y sobre todo si la consulta no nombra material, eso carga muchas experiencias. La búsqueda vectorial (SCRUM-192) es la que escala; la búsqueda híbrida la suma, pero sigue haciendo también la estructurada. Si los resultados alcanzan como evidencia lo decide SCRUM-164.

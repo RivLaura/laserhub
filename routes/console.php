@@ -2,14 +2,19 @@
 
 use App\Models\User;
 use App\Services\Ai\AiManager;
+use App\Services\Ai\Calibration\CalibrationBenchmark;
+use App\Services\Ai\Calibration\RetrievalProbe;
 use App\Services\Ai\EmbeddingService;
 use App\Services\Ai\Exceptions\AiProviderException;
 use App\Services\Ai\Providers\OllamaProvider;
+use App\Services\Ai\Retrieval\HybridRetriever;
+use App\Services\Ai\TopicGuard;
 use Illuminate\Console\Command;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schedule;
@@ -324,6 +329,191 @@ Artisan::command('ai:embeddings:generate', function (AiManager $ai, EmbeddingSer
 Artisan::command('ai:embeddings:regenerate', function (AiManager $ai, EmbeddingService $embeddings) use ($runEmbeddings): int {
     return $runEmbeddings($this, $ai, $embeddings, true);
 })->purpose('Regenerar todos los embeddings de las experiencias publicables');
+
+// Calibración del criterio de relevancia (SCRUM-203, docs/ai/criterio-de-relevancia.md).
+// Ninguno de los dos llama al chat: solo vectorizan la consulta si hay índice. Si se pide
+// un proveedor sin índice, avisan y siguen solo con la recuperación estructurada.
+$vectorProviderCheck = function (Command $command, AiManager $ai, ?string $provider): ?bool {
+    if ($provider !== null) {
+        try {
+            $ai->make($provider);
+        } catch (InvalidArgumentException) {
+            $command->error("Proveedor de IA desconocido: {$provider}");
+
+            return null;
+        }
+    }
+
+    if (app(HybridRetriever::class)->with(provider: $provider)->indexedProviders() === []) {
+        $command->warn(($provider !== null ? "El proveedor {$provider} no tiene índice de embeddings" : 'No hay índice de embeddings')
+            .' (o no está configurado): se usa solo la recuperación estructurada. Ver ai:embeddings:generate.');
+
+        return false;
+    }
+
+    return true;
+};
+
+$originLabel = fn (string $origin): string => match ($origin) {
+    HybridRetriever::ORIGIN_VECTOR => 'vectorial',
+    HybridRetriever::ORIGIN_BOTH => 'ambos',
+    default => 'estructurado',
+};
+
+$formatSimilarity = fn (?float $value): string => $value === null ? '—' : number_format($value, 3, '.', '');
+
+Artisan::command('ai:probe {question} {--provider=}', function (AiManager $ai, RetrievalProbe $probe) use ($vectorProviderCheck, $originLabel, $formatSimilarity): int {
+    $question = $this->argument('question');
+
+    if (! is_string($question) || trim($question) === '') {
+        $this->error('Ingresá una consulta.');
+
+        return 1;
+    }
+
+    $option = $this->option('provider');
+    $provider = is_string($option) && $option !== '' ? $option : null;
+
+    if ($vectorProviderCheck($this, $ai, $provider) === null) {
+        return 1;
+    }
+
+    $report = $probe->probe($question, $provider);
+    $detection = $report['detection'];
+    $materials = [];
+
+    foreach ($detection['materials'] as $name => $terms) {
+        $materials[] = $name.' ('.implode(', ', $terms).')';
+    }
+
+    $this->line('Tema: '.($report['topic'] === TopicGuard::IN_SCOPE
+        ? 'en tema'
+        : "{$report['topic']} (el asistente respondería fuera de tema sin recuperar)"));
+    $this->line('Materiales: '.($materials === [] ? '—' : implode('; ', $materials)));
+    $this->line('Tecnologías: '.($detection['technologies'] === [] ? '—' : implode(', ', $detection['technologies'])));
+    $this->line('Trabajos: '.($detection['work_types'] === [] ? '—' : implode(', ', $detection['work_types'])));
+
+    if ($report['vector']['available']) {
+        $this->line(sprintf(
+            'Índice: %s (%s) · umbral %s',
+            $report['vector']['provider'],
+            $report['vector']['model'],
+            $formatSimilarity($report['vector']['threshold']),
+        ));
+    }
+
+    $yesNo = fn (?bool $value): string => $value === null ? '—' : ($value ? 'sí' : 'no');
+    $rows = fn (array $items): array => array_map(fn (array $row): array => [
+        $row['experience_id'],
+        Str::limit($row['title'], 60),
+        $originLabel($row['origin']),
+        $formatSimilarity($row['similarity']),
+        $yesNo($row['above_threshold']),
+        $row['relevance'],
+        Str::limit($row['reason'], 70),
+    ], $items);
+    $headers = ['Id', 'Experiencia', 'Origen', 'Similitud', 'Supera umbral', 'Relevancia', 'Motivo'];
+
+    if ($report['rows'] === []) {
+        $this->line('Resultados: ninguno.');
+    } else {
+        $this->table($headers, $rows($report['rows']));
+    }
+
+    if ($report['discarded'] !== []) {
+        $this->line('Descartadas (las más parecidas por vector que no entraron):');
+        $this->table($headers, $rows($report['discarded']));
+    }
+
+    $this->info(sprintf(
+        'Estado: %s%s',
+        $report['status'],
+        $report['primary_reason'] !== null ? " (motivo: {$report['primary_reason']})" : ($report['evidence'] !== null ? " (evidence: {$report['evidence']})" : ''),
+    ));
+
+    return 0;
+})->purpose('Diagnosticar la recuperación y el criterio de relevancia de una consulta (SCRUM-203)');
+
+Artisan::command('ai:benchmark {--provider=} {--vector}', function (AiManager $ai, CalibrationBenchmark $benchmark) use ($vectorProviderCheck, $formatSimilarity): int {
+    $option = $this->option('provider');
+    $provider = is_string($option) && $option !== '' ? $option : null;
+    $vector = (bool) $this->option('vector');
+
+    if ($vectorProviderCheck($this, $ai, $provider) === null) {
+        return 1;
+    }
+
+    try {
+        $report = $benchmark->run($provider, $vector);
+    } catch (RuntimeException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+
+    $similarity = $report['similarity'];
+
+    $this->line(sprintf(
+        'Banco de calibración: %d preguntas · modo: %s · proveedor: %s%s',
+        $report['totals']['total'],
+        $report['mode'],
+        $report['provider'],
+        $similarity['available'] ? " ({$similarity['model']}, umbral {$formatSimilarity($similarity['threshold'])})" : '',
+    ));
+
+    $categoryRows = [];
+
+    foreach ($report['categories'] as $category => $stats) {
+        $categoryRows[] = [$category, "{$stats['ok']}/{$stats['total']}"];
+    }
+
+    $categoryRows[] = ['TOTAL', "{$report['totals']['ok']}/{$report['totals']['total']}"];
+    $this->table(['Categoría', 'Aciertos'], $categoryRows);
+
+    if ($report['failures'] === []) {
+        $this->info('Fallan: ninguna.');
+    } else {
+        $this->line('Fallan:');
+        $this->table(['Pregunta', 'Categoría', 'Esperado', 'Obtenido', 'Títulos', 'Brecha conocida'], array_map(fn (array $failure): array => [
+            Str::limit($failure['question'], 55),
+            $failure['category'],
+            $failure['expected_status'],
+            $failure['obtained_status'],
+            $failure['titles_ok'] ? 'ok' : 'distintos',
+            $failure['known_gap'] ? 'sí' : 'no',
+        ], $report['failures']));
+    }
+
+    if ($similarity['available']) {
+        $this->line("Similitudes con todo el índice ({$similarity['provider']}, {$similarity['model']}; sin las preguntas fuera de tema):");
+        $this->line('- mínima de las correctas: '.$formatSimilarity($similarity['min_correct']));
+        $this->line('- máxima de las correctas: '.$formatSimilarity($similarity['max_correct']));
+        $this->line('- máxima de las incorrectas: '.$formatSimilarity($similarity['max_incorrect']));
+        $this->line(sprintf(
+            '- con el umbral actual (%s): %d preguntas con alguna correcta debajo, %d con alguna incorrecta encima',
+            $formatSimilarity($similarity['threshold']),
+            $similarity['correct_below_threshold'],
+            $similarity['incorrect_above_threshold'],
+        ));
+
+        $this->table(['Categoría', 'Mín. correctas', 'Máx. incorrectas'], array_map(
+            fn (string $category, array $values): array => [$category, $formatSimilarity($values['min_correct']), $formatSimilarity($values['max_incorrect'])],
+            array_keys($similarity['by_category']),
+            $similarity['by_category'],
+        ));
+    } else {
+        $this->line('Similitudes: no disponibles (sin índice de embeddings).');
+    }
+
+    $directory = storage_path('app/ai-benchmark');
+    File::ensureDirectoryExists($directory);
+    $path = $directory.'/'.Str::slug($report['provider']).'-'.$report['mode'].'-'.now()->format('Ymd-His').'.json';
+    File::put($path, (string) json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+
+    $this->info('Informe: '.Str::after($path, base_path().'/'));
+
+    return 0;
+})->purpose('Correr el banco de calibración del criterio de relevancia, sin llamar al chat (SCRUM-203)');
 
 // Tarea diaria (requiere el scheduler), solo con AI_EMBEDDINGS_SCHEDULE=true.
 Schedule::command('ai:embeddings:generate')

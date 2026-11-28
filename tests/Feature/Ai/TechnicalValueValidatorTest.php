@@ -76,3 +76,21 @@ test('las unidades salen de config', function () {
 
     expect(unverifiedValues('Usá 55 % y 99 mm/s.'))->toBe(['55 %']);
 });
+
+/*
+ * Separador de miles (SCRUM-203): "1.500" se lee como 1,5 o como 1500, y alcanza con que
+ * cualquiera de las dos lecturas figure en el contexto con una unidad compatible.
+ */
+test('el separador de miles acepta cualquiera de sus dos lecturas', function (string $answer, string $context, array $expected) {
+    expect(unverifiedValues($answer, context: $context))->toBe($expected);
+})->with([
+    '1.500 mm/min con 1500 en el contexto' => ['Velocidad de 1.500 mm/min.', 'Velocidad: 1500 mm/min', []],
+    '1.500 mm con 1.5 mm de espesor' => ['Una placa de 1.500 mm.', 'Material: Metal (Acero, 1.5 mm)', []],
+    '1.500 mm con 1,5 mm de espesor' => ['Una placa de 1.500 mm.', 'Material: Metal (Acero, 1,5 mm)', []],
+    '12.000 mm/min con 12000' => ['Velocidad de 12.000 mm/min.', 'Velocidad: 12000 mm/min', []],
+    '1.000.000 mm/min solo como entero' => ['Velocidad de 1.000.000 mm/min.', 'Velocidad: 1000000 mm/min', []],
+    'ninguna lectura en el contexto' => ['Velocidad de 2.500 mm/min.', 'Velocidad: 1500 mm/min; Espesor: 1.5 mm', ['2.500 mm/min']],
+    'la unidad tiene que ser compatible' => ['Velocidad de 1.500 mm/s.', 'Velocidad: 1500 mm/min', ['1.500 mm/s']],
+    'en un rango' => ['Probá 1.500-2.000 mm/min.', 'Velocidad: 1500 mm/min', ['2.000 mm/min']],
+    'el contexto con separador también vale' => ['Velocidad de 1500 mm/min.', 'Velocidad: 1.500 mm/min', []],
+]);

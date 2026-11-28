@@ -4,14 +4,16 @@ namespace App\Services\Ai;
 
 use App\Services\Ai\Knowledge\PublishableExperiences;
 use App\Services\Ai\Knowledge\RevisionTechnicalText;
-use App\Services\Ai\Retrieval\StructuredRetriever;
+use App\Services\Ai\Retrieval\HybridRetriever;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Clasifica la evidencia recuperada y detecta la ausencia o insuficiencia de información
  * (SCRUM-165). RF19 exige informar la insuficiencia de forma explícita y ANTES de cualquier
  * orientación, así que la decisión la toma Laravel, antes de llamar al modelo: esta clase
- * no usa AiManager ni hace peticiones HTTP. Guía: docs/ai/criterio-de-relevancia.md.
+ * nunca llama al chat. Solo con la búsqueda vectorial activa (SCRUM-203, apagada por
+ * defecto) HybridRetriever vectoriza la consulta; si eso falla, sigue con la recuperación
+ * estructurada. Guía: docs/ai/criterio-de-relevancia.md.
  *
  * Estados:
  * - insufficient: no hay hits (EvidenceEvaluator). evidence = 'none' si la consulta nombra
@@ -56,14 +58,16 @@ class EvidenceStatus
     public const REASON_UNSPECIFIED_MATERIAL = 'unspecified_material';
 
     public function __construct(
-        private readonly StructuredRetriever $retriever,
+        private readonly HybridRetriever $retriever,
         private readonly EvidenceEvaluator $evaluator,
         private readonly PublishableExperiences $publishable,
         private readonly RevisionTechnicalText $technicalText,
     ) {}
 
     /**
-     * Punto de entrada para SCRUM-160: recupera, evalúa y clasifica, sin llamar al modelo.
+     * Punto de entrada para SCRUM-160: recupera, evalúa y clasifica, sin llamar al modelo
+     * de chat. Recupera con HybridRetriever (SCRUM-203): con la búsqueda vectorial apagada
+     * (por defecto) es exactamente StructuredRetriever; encendida, vectoriza la consulta.
      *
      * @return array{question: string, results: list<RetrievalResult>, evaluation: Evaluation, classification: Classification}
      */

@@ -9,9 +9,11 @@ use App\Services\Ai\Retrieval\StructuredRetriever;
 
 /**
  * Criterio de relevancia (SCRUM-164): decide cuáles de las experiencias recuperadas por
- * StructuredRetriever son evidencia para la consulta y con qué relevancia. Trabaja solo
- * sobre esos resultados (ya precargados), sin consultar la base, y usa la misma detección
- * de material, tecnología y tipo de trabajo que el retriever. Guía: docs/ai/criterio-de-relevancia.md.
+ * StructuredRetriever (o HybridRetriever, SCRUM-203) son evidencia para la consulta y con
+ * qué relevancia. Trabaja solo sobre esos resultados (ya precargados), sin consultar la
+ * base, y usa la misma detección de material, tecnología y tipo de trabajo que el
+ * retriever, sobre la consulta normalizada (normalizeQuestion()). Guía:
+ * docs/ai/criterio-de-relevancia.md.
  *
  * a. Material específico: si la consulta nombra un sinónimo específico (pino, roble, acero,
  *    aluminio, borosilicato…; no el nombre genérico ni sus alias de material_aliases), una
@@ -64,7 +66,7 @@ class EvidenceEvaluator
      */
     public function evaluate(string $question, array $results): array
     {
-        $text = $this->retriever->fold($question);
+        $text = $this->retriever->normalizeQuestion($question);
         $materials = $this->retriever->detectMaterials($text);
         $technologies = $this->retriever->detectTechnologies($text);
         $workTypes = $this->retriever->detectWorkTypes($text);
