@@ -15,6 +15,8 @@ new class extends Component
 
     public mixed $page = 1;
 
+    public mixed $search = '';
+
     public function boot(): void
     {
         Gate::authorize('viewAny', Experience::class);
@@ -22,7 +24,21 @@ new class extends Component
 
     public function mount(Request $request): void
     {
-        $this->page = ($request->query() + ['page' => 1])['page'];
+        $query = $request->query();
+        $this->page = ($query + ['page' => 1])['page'];
+        $this->search = $query['search'] ?? '';
+    }
+
+    public function updated(string $property): void
+    {
+        if (explode('.', $property)[0] === 'search') {
+            $this->page = 1;
+        }
+    }
+
+    public function clearSearch(): void
+    {
+        $this->reset('search', 'page');
     }
 
     public function goToPage(mixed $page): void
@@ -40,10 +56,19 @@ new class extends Component
             'page' => ['bail', 'required', 'integer', 'between:1,'.self::MAX_PAGE],
         ]);
         $invalidPage = $pageValidation->fails();
+        $search = is_string($this->search) ? trim($this->search) : $this->search;
+        $searchValidation = Validator::make(['search' => $search], [
+            'search' => ['bail', 'nullable', 'string', 'max:100'],
+        ], [
+            'search.string' => __('experiences.community_search_string'),
+            'search.max' => __('experiences.community_search_max'),
+        ]);
+        $searchError = $searchValidation->errors()->first('search');
+        $title = $searchError === '' && $search !== '' ? $search : null;
 
-        if (! $invalidPage) {
+        if (! $invalidPage && $searchError === '') {
             try {
-                $experiences = app(ListApprovedExperiences::class)->execute()
+                $experiences = app(ListApprovedExperiences::class)->execute(title: $title)
                     ->orderByDesc('experiences.created_at')
                     ->orderByDesc('experiences.id')
                     ->paginate(perPage: 15, page: (int) $page);
@@ -76,6 +101,9 @@ new class extends Component
             'invalidPage' => $invalidPage,
             'queryFailed' => $queryFailed,
             'maxPage' => self::MAX_PAGE,
+            'searchError' => $searchError,
+            'searchTitle' => $title,
+            'canClearSearch' => $this->search !== '' && $this->search !== null,
         ])->title('Explorar experiencias');
     }
 };
@@ -91,6 +119,29 @@ new class extends Component
         </p>
     </header>
 
+    <div class="max-w-xl space-y-3">
+        <flux:input
+            wire:model.live.debounce.350ms="search"
+            :label="__('experiences.community_search_label')"
+            :placeholder="__('experiences.community_search_placeholder')"
+            icon="magnifying-glass"
+            maxlength="100"
+            type="search"
+            :aria-invalid="$searchError !== '' ? 'true' : null"
+            :aria-describedby="$searchError !== '' ? 'community-search-error' : null"
+        />
+
+        @if ($searchError !== '')
+            <p id="community-search-error" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ $searchError }}</p>
+        @endif
+
+        @if ($canClearSearch)
+            <flux:button wire:click="clearSearch" wire:loading.attr="disabled" class="min-h-11">
+                {{ __('experiences.community_search_clear') }}
+            </flux:button>
+        @endif
+    </div>
+
     <p wire:loading.delay role="status" class="text-sm text-[#475569] dark:text-zinc-300">
         Cargando experiencias…
     </p>
@@ -105,8 +156,10 @@ new class extends Component
             <p role="alert">No pudimos cargar las experiencias.</p>
             <flux:button wire:click="$refresh" wire:loading.attr="disabled">Reintentar</flux:button>
         </div>
-    @elseif ($experiences->isEmpty())
-        @if ($experiences->currentPage() > 1 || $experiences->total() > 0)
+    @elseif ($experiences?->isEmpty())
+        @if ($searchTitle !== null && $experiences->total() === 0)
+            <p role="status">{{ __('experiences.community_search_empty') }}</p>
+        @elseif ($experiences->currentPage() > 1 || $experiences->total() > 0)
             <div class="space-y-3">
                 <p>No hay experiencias para mostrar en esta página.</p>
                 <flux:button wire:click="goToPage(1)" wire:loading.attr="disabled">Volver a la primera página</flux:button>
@@ -114,7 +167,7 @@ new class extends Component
         @else
             <p>Todavía no hay experiencias publicadas por la comunidad.</p>
         @endif
-    @else
+    @elseif ($experiences !== null)
         <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             @foreach ($experiences as $experience)
                 @php
@@ -124,7 +177,7 @@ new class extends Component
 
                 <x-experience-card
                     wire:key="experience-{{ $experience->id }}"
-                    :href="route('community.experiences.show', ['experience' => $experience->id, 'page' => $experiences->currentPage()])"
+                    :href="route('community.experiences.show', ['experience' => $experience->id, 'page' => $experiences->currentPage()] + ($searchTitle === null ? [] : ['search' => $searchTitle]))"
                     :title="$revision->title"
                     :material="$revision->material?->name"
                     :work-type="$revision->workType?->name"

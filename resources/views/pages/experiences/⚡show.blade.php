@@ -5,6 +5,7 @@ use App\Models\Experience;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -15,6 +16,9 @@ new class extends Component
 
     #[Locked]
     public ?int $returnPage = null;
+
+    #[Locked]
+    public ?string $returnSearch = null;
 
     public function boot(): void
     {
@@ -31,6 +35,16 @@ new class extends Component
             'options' => ['min_range' => 1, 'max_range' => 10_000],
         ]);
         $this->returnPage = $page === false ? null : $page;
+
+        $search = $request->query()['search'] ?? null;
+        $search = is_string($search) ? trim($search) : $search;
+        $validation = Validator::make(['search' => $search], [
+            'search' => ['bail', 'nullable', 'string', 'max:100'],
+        ]);
+
+        if (! $validation->fails() && $search !== '') {
+            $this->returnSearch = $search;
+        }
     }
 
     public function render()
@@ -43,9 +57,14 @@ new class extends Component
             report($exception);
         }
 
+        $returnQuery = array_filter([
+            'page' => $this->returnPage,
+            'search' => $this->returnSearch,
+        ], static fn (mixed $value): bool => $value !== null);
+
         return $this->view([
             'revision' => $revision,
-            'returnUrl' => route('community.experiences.index', $this->returnPage === null ? [] : ['page' => $this->returnPage]),
+            'returnUrl' => route('community.experiences.index', $returnQuery),
         ])->title($revision['title'] ?? 'Detalle de experiencia');
     }
 };

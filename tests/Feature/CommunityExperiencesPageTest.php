@@ -224,6 +224,114 @@ test('paginates fifteen at a time by descending creation date and ID', function 
         ->assertSeeInOrder($firstPage);
 });
 
+test('searches titles for an unverified member and preserves the criterion while paginating', function () {
+    $user = User::factory()->unverified()->create();
+    $experience = $user->experiences()->create(['status' => Experience::STATUS_APPROVED]);
+    $revision = communityPageRevision($experience, 'Grabado 0 en madera');
+    $cover = communityPagePhoto($revision, 1, 'Portada del grabado');
+
+    foreach (range(1, 15) as $number) {
+        $matching = $user->experiences()->create(['status' => Experience::STATUS_APPROVED]);
+        communityPageRevision($matching, sprintf('Trabajo en madera %02d', $number));
+    }
+
+    $other = $user->experiences()->create(['status' => Experience::STATUS_APPROVED]);
+    communityPageRevision($other, 'Corte en acrílico');
+
+    $detailUrl = route('community.experiences.show', [
+        'experience' => $experience->id,
+        'page' => 2,
+        'search' => 'madera',
+    ]);
+
+    Livewire::actingAs($user)->test('pages::experiences.index')
+        ->assertSee('Corte en acrílico')
+        ->call('goToPage', 2)
+        ->set('search', '  madera  ')
+        ->assertSet('page', 1)
+        ->assertSee('Trabajo en madera 15')
+        ->assertDontSee('Corte en acrílico')
+        ->call('goToPage', 2)
+        ->assertSee('Grabado 0 en madera')
+        ->assertDontSee('Trabajo en madera 15')
+        ->assertDontSee('Corte en acrílico')
+        ->assertSeeHtml('href="'.e($detailUrl).'" wire:navigate')
+        ->assertSeeHtml('src="'.route('experience-photos.show', $cover).'"')
+        ->call('goToPage', 3)
+        ->assertSee('No hay experiencias para mostrar en esta página.')
+        ->assertDontSee(__('experiences.community_search_empty'))
+        ->set('search', '0 en madera')
+        ->assertSet('page', 1)
+        ->assertSee('Grabado 0 en madera')
+        ->set('search', '0')
+        ->assertDontSee('Trabajo en madera 15')
+        ->assertSee('Grabado 0 en madera')
+        ->set('search', '   ')
+        ->assertSee('Corte en acrílico')
+        ->set('search', 'sin coincidencias')
+        ->assertSee(__('experiences.community_search_empty'))
+        ->assertSee(__('experiences.community_search_clear'))
+        ->call('clearSearch')
+        ->assertSet('search', '')
+        ->assertSet('page', 1)
+        ->assertSee('Corte en acrílico');
+
+    Livewire::withQueryParams(['search' => 'madera', 'page' => 2])->test('pages::experiences.index')
+        ->assertSee('Grabado 0 en madera')
+        ->assertDontSee('Corte en acrílico')
+        ->call('clearSearch')
+        ->assertSet('page', 1)
+        ->assertSee('Corte en acrílico');
+});
+
+test('distinguishes a search without matches from an empty general listing', function () {
+    $user = User::factory()->create();
+    $emptyListing = 'Todavía no hay experiencias publicadas por la comunidad.';
+
+    Livewire::actingAs($user)->test('pages::experiences.index')
+        ->assertSee($emptyListing)
+        ->assertDontSee(__('experiences.community_search_empty'))
+        ->set('search', 'madera')
+        ->assertSee(__('experiences.community_search_empty'))
+        ->assertDontSee($emptyListing)
+        ->call('clearSearch')
+        ->assertSee($emptyListing);
+});
+
+test('rejects invalid search values from the URL and Livewire before querying', function (mixed $search, string $messageKey) {
+    $user = User::factory()->create();
+    $experience = $user->experiences()->create(['status' => Experience::STATUS_APPROVED]);
+    communityPageRevision($experience, 'Grabado en madera');
+    $message = __($messageKey);
+    $action = app(ListApprovedExperiences::class);
+    $this->mock(ListApprovedExperiences::class)->shouldNotReceive('execute');
+
+    $this->actingAs($user)->get(route('community.experiences.index', ['search' => $search]))
+        ->assertOk()->assertSee($message);
+
+    $page = Livewire::withQueryParams(['search' => $search])->test('pages::experiences.index')
+        ->assertSee($message)
+        ->set('search', $search)
+        ->assertSee($message);
+
+    $this->app->instance(ListApprovedExperiences::class, $action);
+
+    $page->set('search', 'madera')
+        ->assertDontSee($message)
+        ->assertSee('Grabado en madera');
+
+    $this->mock(ListApprovedExperiences::class)->shouldNotReceive('execute');
+    $page->set('search', $search)->assertSee($message);
+
+    $this->app->instance(ListApprovedExperiences::class, $action);
+    $page->call('clearSearch')
+        ->assertDontSee($message)
+        ->assertSee('Grabado en madera');
+})->with([
+    'array' => [['madera'], 'experiences.community_search_string'],
+    'too long' => [str_repeat('á', 101), 'experiences.community_search_max'],
+]);
+
 test('rejects invalid page values before querying from both HTTP and Livewire', function (mixed $page) {
     $user = User::factory()->create();
     $message = 'Ingresá un número de página entero entre 1 y 10000.';
