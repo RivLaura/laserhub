@@ -64,6 +64,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // --- Fin SCRUM-87 ---
 
     // --- SCRUM-138: gestión visual de categorías ---
+    Route::view('/administracion', 'pages.administration.index')
+        ->can('accessAdministration')
+        ->name('administration.index');
+
+    Route::livewire('/administracion/usuarios', 'pages::administration.users.index')
+        ->can('viewAdminList', User::class)
+        ->name('administration.users.index');
+
     Route::livewire('/administracion/categorias', 'pages::administration.categories.index')
         ->can('viewAny', Category::class)
         ->name('administration.categories.index');

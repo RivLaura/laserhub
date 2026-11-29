@@ -11,6 +11,11 @@
                 request()->routeIs('community.experiences.show') => 'location',
                 default => null,
             };
+            $administrationCurrent = match (true) {
+                request()->routeIs('administration.index') => 'page',
+                request()->routeIs('administration.*') => 'location',
+                default => null,
+            };
         @endphp
 
         <!-- Encabezado de escritorio -->
@@ -62,6 +67,16 @@
                         >
                             {{ __('Publicar experiencia') }}
                         </span>
+                    @endcan
+                    @can('accessAdministration')
+                        <a
+                            href="{{ route('administration.index') }}"
+                            wire:navigate
+                            @if ($administrationCurrent !== null) aria-current="{{ $administrationCurrent }}" @endif
+                            class="flex h-[72px] items-center border-b-2 px-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] {{ $administrationCurrent !== null ? 'border-[#8050C7] text-[#8050C7] dark:border-[#c4b5fd] dark:text-[#c4b5fd]' : 'border-transparent text-[#334155] hover:text-[#8050C7] dark:text-zinc-300 dark:hover:text-[#c4b5fd]' }}"
+                        >
+                            {{ __('administration.navigation') }}
+                        </a>
                     @endcan
                 </nav>
 
@@ -120,6 +135,17 @@
                         @else
                             <flux:menu.item disabled>
                                 {{ __('Publicar experiencia') }}
+                            </flux:menu.item>
+                        @endcan
+
+                        @can('accessAdministration')
+                            <flux:menu.item
+                                :href="route('administration.index')"
+                                :aria-current="$administrationCurrent"
+                                class="aria-[current=page]:font-semibold aria-[current=location]:font-semibold"
+                                wire:navigate
+                            >
+                                {{ __('administration.navigation') }}
                             </flux:menu.item>
                         @endcan
 
