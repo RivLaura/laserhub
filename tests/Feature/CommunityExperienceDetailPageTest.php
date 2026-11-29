@@ -177,13 +177,13 @@ test('blocks client changes to the experience ID and the return context', functi
     $experience = detailPageExperience();
     detailPageRevision($experience);
     $page = Livewire::actingAs(User::factory()->create())
-        ->withQueryParams(['page' => '3'])
+        ->withQueryParams(['page' => '3', 'search' => 'madera'])
         ->test('pages::experiences.show', ['experience' => (string) $experience->id])
-        ->assertSet('experienceId', $experience->id)->assertSet('returnPage', 3);
+        ->assertSet('experienceId', $experience->id)->assertSet('returnPage', 3)->assertSet('returnSearch', 'madera');
 
     expect(fn () => $page->set($property, 99))->toThrow(CannotUpdateLockedPropertyException::class);
-    $page->call('$refresh')->assertSet('experienceId', $experience->id)->assertSet('returnPage', 3);
-})->with(['experienceId', 'returnPage']);
+    $page->call('$refresh')->assertSet('experienceId', $experience->id)->assertSet('returnPage', 3)->assertSet('returnSearch', 'madera');
+})->with(['experienceId', 'returnPage', 'returnSearch']);
 
 test('keeps the technical detail out of the Livewire snapshot and marks both menu links as current location', function () {
     $experience = detailPageExperience();
@@ -194,8 +194,8 @@ test('keeps the technical detail out of the Livewire snapshot and marks both men
         ->assertOk()->getContent();
 
     $snapshot = json_decode(detailPageSnapshot($html), true, flags: JSON_THROW_ON_ERROR);
-    expect($snapshot['data'])->toMatchArray(['experienceId' => $experience->id, 'returnPage' => 3])
-        ->and($snapshot['data'])->toHaveCount(2);
+    expect($snapshot['data'])->toMatchArray(['experienceId' => $experience->id, 'returnPage' => 3, 'returnSearch' => null])
+        ->and($snapshot['data'])->toHaveCount(3);
 
     $dom = new DOMDocument;
     @$dom->loadHTML($html);
@@ -221,6 +221,37 @@ test('falls back to the base listing for absent or invalid page context', functi
     'array' => [['page' => ['3']]],
     'overflow' => [['page' => '99999999999999999999999']],
     'over maximum' => [['page' => '10001']],
+]);
+
+test('returns to the community with the validated search and page', function (string $search, string $expectedSearch) {
+    $experience = detailPageExperience();
+    detailPageRevision($experience);
+
+    $returnUrl = route('community.experiences.index', ['page' => 3, 'search' => $expectedSearch]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('community.experiences.show', ['experience' => $experience, 'page' => 3, 'search' => $search]))
+        ->assertOk()
+        ->assertSee('href="'.e($returnUrl).'" wire:navigate class="inline-flex', false);
+})->with([
+    'trimmed text' => ['  MDF & madera  ', 'MDF & madera'],
+    'zero' => ['0', '0'],
+]);
+
+test('discards invalid return searches and preserves a valid return page', function (mixed $search) {
+    $experience = detailPageExperience();
+    detailPageRevision($experience);
+
+    $returnUrl = route('community.experiences.index', ['page' => 3]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('community.experiences.show', ['experience' => $experience, 'page' => 3, 'search' => $search]))
+        ->assertOk()
+        ->assertSee('href="'.e($returnUrl).'" wire:navigate class="inline-flex', false);
+})->with([
+    'array' => [['madera']],
+    'too long' => [str_repeat('á', 101)],
+    'blank' => ['   '],
 ]);
 
 test('renders the complete current technical detail in order with protected photos and escaped content', function () {

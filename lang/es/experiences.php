@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'community_search_label' => 'Buscar por título',
+    'community_search_placeholder' => 'Ej.: Grabado en madera',
+    'community_search_clear' => 'Limpiar búsqueda',
+    'community_search_empty' => 'No hay experiencias que coincidan con la búsqueda.',
+    'community_search_string' => 'Ingresá un texto para buscar por título.',
+    'community_search_max' => 'La búsqueda no puede superar los 100 caracteres.',
     'material_required' => 'Debe seleccionar un material.',
     'material_invalid' => 'El material seleccionado no existe o está inactivo.',
     'work_type_required' => 'Debe seleccionar un tipo de trabajo.',
