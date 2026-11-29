@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
+use App\Models\User;
 use App\Observers\ExperienceEmbeddingCleanup;
 use App\Observers\ExperienceEmbeddingObserver;
 use App\Services\Ai\AiManager;
@@ -13,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -36,6 +38,10 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         $this->configureAssistantRateLimit();
         $this->configureEmbeddingSync();
+
+        Gate::define('accessAdministration', fn (User $user): bool => $user->hasVerifiedEmail()
+            && $user->hasRole('administrador')
+            && $user->can('admin.access'));
     }
 
     /**

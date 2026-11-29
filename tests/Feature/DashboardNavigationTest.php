@@ -151,6 +151,57 @@ it('ofrece Publicar experiencia al verificado con permiso de creación', functio
         ->toContain('Disponible');
 });
 
+it('oculta el enlace administrativo cuando falta algún requisito del área', function (string $profile) {
+    $this->seed(RolePermissionSeeder::class);
+
+    if ($profile === 'administrador sin verificar') {
+        $actor = User::factory()->unverified()->create()->assignRole('administrador');
+    } else {
+        $actor = User::factory()->create();
+
+        if ($profile === 'administrador sin área') {
+            $actor->assignRole('administrador');
+            Role::findByName('administrador')->revokePermissionTo('admin.access');
+        } else {
+            $actor->givePermissionTo('admin.access');
+        }
+    }
+
+    $this->actingAs($actor)->get(route('dashboard'))
+        ->assertOk()
+        ->assertDontSee('href="'.route('administration.index').'"', false)
+        ->assertDontSeeText(__('administration.navigation'));
+})->with(['administrador sin verificar', 'administrador sin área', 'permiso sin rol']);
+
+it('muestra un acceso administrativo por menú con la ubicación activa correspondiente', function (string $routeName, ?string $current) {
+    $this->seed(RolePermissionSeeder::class);
+    $actor = User::factory()->create()->assignRole('administrador');
+    $html = $this->actingAs($actor)->get(route($routeName))->assertOk()->getContent();
+    $headerCount = preg_match_all('~<header\b[^>]*>.*?</header>~is', $html, $headers);
+    expect($headerCount)->toBeGreaterThanOrEqual(2);
+
+    $href = preg_quote(route('administration.index'), '~');
+
+    foreach (array_slice($headers[0], 0, 2) as $header) {
+        $linkCount = preg_match_all('~<a\b[^>]*\bhref="'.$href.'"[^>]*>~i', $header, $links);
+        expect($linkCount)->toBe(1)
+            ->and($header)->toContain('href="'.route('dashboard').'"')
+            ->and($header)->toContain('href="'.route('community.experiences.index').'"')
+            ->and($header)->toContain('href="'.route('my-experiences.create').'"');
+
+        if ($current === null) {
+            expect($links[0][0])->not->toContain('aria-current=');
+        } else {
+            expect($links[0][0])->toContain('aria-current="'.$current.'"');
+        }
+    }
+})->with([
+    'inicio comunitario' => ['dashboard', null],
+    'panel administrativo' => ['administration.index', 'page'],
+    'listado de usuarios' => ['administration.users.index', 'location'],
+    'gestión de categorías' => ['administration.categories.index', 'location'],
+]);
+
 it('no ofrece Publicar experiencia al no verificado aunque tenga el rol', function () {
     $this->seed(RolePermissionSeeder::class);
 
