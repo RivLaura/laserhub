@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Experiences\ListApprovedExperiences;
+use App\Actions\Experiences\ListCommunityFilterOptions;
 use App\Actions\Experiences\ReorderExperiencePhotos;
 use App\Actions\Experiences\StorePhoto;
 use App\Models\Experience;
@@ -104,12 +105,146 @@ test('honors a viewAny denial before querying the initial page', function () {
 
 test('revalidates community authorization on Livewire requests', function () {
     $user = User::factory()->create();
-    $this->mock(ExperiencePolicy::class)->shouldReceive('viewAny')->twice()->with($user)->andReturn(true, false);
+    $this->mock(ExperiencePolicy::class)->shouldReceive('viewAny')->times(3)->with($user)->andReturn(true, true, false);
 
     Livewire::actingAs($user)->test('pages::experiences.index')
         ->assertStatus(200)
         ->call('goToPage', 2)
         ->assertForbidden();
+});
+
+test('rejects invalid or unavailable filters before querying experiences', function (
+    string $property,
+    string $parameter,
+    mixed $value,
+    string $message,
+    bool $checkUrl,
+) {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    $action = app(ListApprovedExperiences::class);
+    $page = Livewire::test('pages::experiences.index');
+    $this->mock(ListApprovedExperiences::class)->shouldNotReceive('execute');
+
+    if ($checkUrl) {
+        Livewire::withQueryParams([$parameter => $value])->test('pages::experiences.index')
+            ->assertSee(__($message));
+    }
+
+    $page->set($property, $value)
+        ->assertSee(__($message))
+        ->assertSee(__('experiences.community_filter_clear'));
+
+    $this->app->instance(ListApprovedExperiences::class, $action);
+    $page->call('clearFilters')
+        ->assertSet('materialId', '')
+        ->assertSet('workTypeId', '')
+        ->assertSet('page', 1)
+        ->assertDontSee(__($message));
+})->with([
+    'array material' => ['materialId', 'material_id', ['1'], 'experiences.community_filter_invalid', true],
+    'boolean work type' => ['workTypeId', 'work_type_id', true, 'experiences.community_filter_invalid', false],
+    'decimal material' => ['materialId', 'material_id', '1.5', 'experiences.community_filter_invalid', true],
+    'decimal work type update' => ['workTypeId', 'work_type_id', 1.5, 'experiences.community_filter_invalid', false],
+    'negative work type' => ['workTypeId', 'work_type_id', '-1', 'experiences.community_filter_invalid', true],
+    'zero material' => ['materialId', 'material_id', '0', 'experiences.community_filter_invalid', true],
+    'overflow work type' => ['workTypeId', 'work_type_id', '99999999999999999999999', 'experiences.community_filter_invalid', true],
+    'missing material' => ['materialId', 'material_id', '999999', 'experiences.community_filter_unavailable', true],
+    'missing work type' => ['workTypeId', 'work_type_id', '999999', 'experiences.community_filter_unavailable', true],
+]);
+
+test('shows only active options and rejects inactive filters for an unverified member', function () {
+    $user = User::factory()->unverified()->create();
+    $activeMaterial = Material::create(['name' => 'Material elegible', 'active' => true]);
+    $inactiveMaterial = Material::create(['name' => 'Material archivado', 'active' => false]);
+    $activeWorkType = WorkType::create(['name' => 'Tipo elegible', 'active' => true]);
+    $inactiveWorkType = WorkType::create(['name' => 'Tipo archivado', 'active' => false]);
+
+    $page = Livewire::actingAs($user)->test('pages::experiences.index')
+        ->assertSee($activeMaterial->name)
+        ->assertSee($activeWorkType->name)
+        ->assertDontSee($inactiveMaterial->name)
+        ->assertDontSee($inactiveWorkType->name);
+
+    $this->mock(ListApprovedExperiences::class)->shouldNotReceive('execute');
+    $page->set('materialId', (string) $inactiveMaterial->id)
+        ->assertSee(__('experiences.community_filter_unavailable'));
+
+    Livewire::withQueryParams(['work_type_id' => $inactiveWorkType->id])->test('pages::experiences.index')
+        ->assertSee(__('experiences.community_filter_unavailable'));
+});
+
+test('keeps title search available when both active catalogs are empty', function () {
+    $user = User::factory()->create();
+    $material = Material::create(['name' => 'Material inactivo sin reemplazo', 'active' => false]);
+    $workType = WorkType::create(['name' => 'Tipo inactivo sin reemplazo', 'active' => false]);
+
+    $html = $this->actingAs($user)->get(route('community.experiences.index'))
+        ->assertOk()
+        ->assertDontSee($material->name)
+        ->assertDontSee($workType->name)
+        ->getContent();
+
+    $dom = new DOMDocument;
+    @$dom->loadHTML($html);
+    $xpath = new DOMXPath($dom);
+
+    foreach ([
+        'materialId' => __('experiences.community_filter_all_materials'),
+        'workTypeId' => __('experiences.community_filter_all_work_types'),
+    ] as $property => $label) {
+        $selects = $xpath->query('//select[@*[name()="wire:model.live" and .="'.$property.'"]]');
+        expect($selects->length)->toBe(1);
+
+        $options = $xpath->query('.//option', $selects->item(0));
+        expect($options->length)->toBe(1);
+
+        $option = $options->item(0);
+        expect(trim($option->textContent))->toBe($label)
+            ->and($option->hasAttribute('value'))->toBeTrue()
+            ->and($option->getAttribute('value'))->toBe('');
+    }
+
+    Livewire::actingAs($user)->test('pages::experiences.index')
+        ->assertSee(__('experiences.community_filter_all_materials'))
+        ->assertSee(__('experiences.community_filter_all_work_types'))
+        ->assertSee('Todavía no hay experiencias publicadas por la comunidad.')
+        ->set('search', 'madera')
+        ->assertSee(__('experiences.community_search_empty'))
+        ->assertDontSee(__('experiences.community_filter_options_failed'));
+});
+
+test('preserves criteria and retries after filter options fail to load', function () {
+    $user = User::factory()->create();
+    $material = Material::create(['name' => 'Material de prueba', 'active' => true]);
+    $workType = WorkType::create(['name' => 'Tipo de prueba', 'active' => true]);
+    $optionsAction = app(ListCommunityFilterOptions::class);
+    $listingAction = app(ListApprovedExperiences::class);
+    $this->mock(ListCommunityFilterOptions::class)
+        ->shouldReceive('execute')->once()
+        ->andThrow(new QueryException('testing', 'select options', [], new RuntimeException('fallo interno')));
+    $this->mock(ListApprovedExperiences::class)->shouldNotReceive('execute');
+
+    $page = Livewire::actingAs($user)->withQueryParams([
+        'page' => 2,
+        'search' => 'madera',
+        'material_id' => (string) $material->id,
+        'work_type_id' => (string) $workType->id,
+    ])->test('pages::experiences.index')
+        ->assertSee(__('experiences.community_filter_options_failed'))
+        ->assertSee('Reintentar')
+        ->assertDontSee('fallo interno')
+        ->assertDontSee(__('experiences.community_filter_empty'));
+
+    $this->app->instance(ListCommunityFilterOptions::class, $optionsAction);
+    $this->app->instance(ListApprovedExperiences::class, $listingAction);
+    $page->call('$refresh')
+        ->assertSet('page', '2')
+        ->assertSet('search', 'madera')
+        ->assertSet('materialId', (string) $material->id)
+        ->assertSet('workTypeId', (string) $workType->id)
+        ->assertSee(__('experiences.community_filter_empty'))
+        ->assertDontSee(__('experiences.community_filter_options_failed'));
 });
 
 test('rejects a Livewire update after the session is lost', function () {
@@ -230,13 +365,14 @@ test('searches titles for an unverified member and preserves the criterion while
     $revision = communityPageRevision($experience, 'Grabado 0 en madera');
     $cover = communityPagePhoto($revision, 1, 'Portada del grabado');
 
+    $matchingRevisions = [];
     foreach (range(1, 15) as $number) {
         $matching = $user->experiences()->create(['status' => Experience::STATUS_APPROVED]);
-        communityPageRevision($matching, sprintf('Trabajo en madera %02d', $number));
+        $matchingRevisions[$number] = communityPageRevision($matching, sprintf('Trabajo en madera %02d', $number));
     }
 
     $other = $user->experiences()->create(['status' => Experience::STATUS_APPROVED]);
-    communityPageRevision($other, 'Corte en acrílico');
+    $otherRevision = communityPageRevision($other, 'Corte en acrílico');
 
     $detailUrl = route('community.experiences.show', [
         'experience' => $experience->id,
@@ -282,6 +418,84 @@ test('searches titles for an unverified member and preserves the criterion while
         ->call('clearSearch')
         ->assertSet('page', 1)
         ->assertSee('Corte en acrílico');
+
+    $material = Material::create(['name' => 'Material filtrable', 'active' => true]);
+    $workType = WorkType::create(['name' => 'Tipo filtrable', 'active' => true]);
+    foreach ([$revision, ...$matchingRevisions] as $matchingRevision) {
+        $matchingRevision->update([
+            'material_id' => $material->id,
+            'work_type_id' => $workType->id,
+        ]);
+    }
+
+    $filters = ['material_id' => (string) $material->id, 'work_type_id' => (string) $workType->id];
+    $filteredDetailUrl = route('community.experiences.show', [
+        'experience' => $experience->id,
+        'page' => 2,
+        'search' => 'madera',
+    ] + $filters);
+
+    $page = Livewire::withQueryParams(['page' => 2, 'search' => 'madera'] + $filters)
+        ->test('pages::experiences.index')
+        ->assertSeeHtml('href="'.e($filteredDetailUrl).'" wire:navigate')
+        ->assertSet('materialId', (string) $material->id)
+        ->assertSet('workTypeId', (string) $workType->id)
+        ->set('materialId', '')
+        ->assertSet('page', 1)
+        ->assertSet('workTypeId', (string) $workType->id)
+        ->call('goToPage', 2)
+        ->assertSee('Grabado 0 en madera')
+        ->set('workTypeId', '')
+        ->assertSet('page', 1)
+        ->set('materialId', (string) $material->id)
+        ->call('goToPage', 2)
+        ->set('workTypeId', (string) $workType->id)
+        ->assertSet('page', 1)
+        ->call('goToPage', 2)
+        ->assertSeeHtml('href="'.e($filteredDetailUrl).'" wire:navigate')
+        ->call('clearSearch')
+        ->assertSet('page', 1)
+        ->assertSet('search', '')
+        ->assertSet('materialId', (string) $material->id)
+        ->assertSet('workTypeId', (string) $workType->id)
+        ->assertDontSee('Corte en acrílico')
+        ->set('search', 'título sin coincidencias')
+        ->assertSee(__('experiences.community_filter_empty'))
+        ->assertDontSee(__('experiences.community_search_empty'))
+        ->call('clearFilters')
+        ->assertSet('page', 1)
+        ->assertSet('search', 'título sin coincidencias')
+        ->assertSet('materialId', '')
+        ->assertSet('workTypeId', '')
+        ->assertSee(__('experiences.community_search_empty'));
+
+    $otherRevision->update(['material_id' => $material->id]);
+    $otherMaterial = Material::create(['name' => 'Otro material filtrable', 'active' => true]);
+    $matchingRevisions[15]->update(['material_id' => $otherMaterial->id]);
+    $experience->delete();
+
+    $page->call('clearSearch')
+        ->set('materialId', (string) $material->id)
+        ->assertSee('Corte en acrílico')
+        ->assertDontSee('Trabajo en madera 15')
+        ->set('materialId', '')
+        ->set('workTypeId', (string) $workType->id)
+        ->assertSee('Trabajo en madera 15')
+        ->assertDontSee('Corte en acrílico')
+        ->set('materialId', (string) $material->id)
+        ->assertDontSee('Trabajo en madera 15')
+        ->assertDontSee('Corte en acrílico')
+        ->set('search', 'Grabado 0 en madera')
+        ->assertSee(__('experiences.community_filter_empty'));
+
+    $otherMaterial->update(['active' => false]);
+    $unmatchedWorkType = WorkType::create(['name' => 'Tipo sin publicaciones', 'active' => true]);
+
+    $page->call('clearSearch')
+        ->call('clearFilters')
+        ->assertSee('Trabajo en madera 15')
+        ->set('workTypeId', (string) $unmatchedWorkType->id)
+        ->assertSee(__('experiences.community_filter_empty'));
 });
 
 test('distinguishes a search without matches from an empty general listing', function () {

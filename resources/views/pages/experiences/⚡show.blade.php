@@ -20,6 +20,12 @@ new class extends Component
     #[Locked]
     public ?string $returnSearch = null;
 
+    #[Locked]
+    public ?int $returnMaterialId = null;
+
+    #[Locked]
+    public ?int $returnWorkTypeId = null;
+
     public function boot(): void
     {
         Gate::authorize('viewAny', Experience::class);
@@ -45,6 +51,18 @@ new class extends Component
         if (! $validation->fails() && $search !== '') {
             $this->returnSearch = $search;
         }
+
+        $this->returnMaterialId = $this->returnFilterId($request->query()['material_id'] ?? null);
+        $this->returnWorkTypeId = $this->returnFilterId($request->query()['work_type_id'] ?? null);
+    }
+
+    private function returnFilterId(mixed $value): ?int
+    {
+        $id = is_int($value) || is_string($value)
+            ? filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+            : false;
+
+        return $id === false ? null : $id;
     }
 
     public function render()
@@ -60,6 +78,8 @@ new class extends Component
         $returnQuery = array_filter([
             'page' => $this->returnPage,
             'search' => $this->returnSearch,
+            'material_id' => $this->returnMaterialId,
+            'work_type_id' => $this->returnWorkTypeId,
         ], static fn (mixed $value): bool => $value !== null);
 
         return $this->view([
