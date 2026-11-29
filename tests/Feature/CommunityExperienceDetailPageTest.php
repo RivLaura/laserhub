@@ -177,13 +177,15 @@ test('blocks client changes to the experience ID and the return context', functi
     $experience = detailPageExperience();
     detailPageRevision($experience);
     $page = Livewire::actingAs(User::factory()->create())
-        ->withQueryParams(['page' => '3', 'search' => 'madera'])
+        ->withQueryParams(['page' => '3', 'search' => 'madera', 'material_id' => '11', 'work_type_id' => '22'])
         ->test('pages::experiences.show', ['experience' => (string) $experience->id])
-        ->assertSet('experienceId', $experience->id)->assertSet('returnPage', 3)->assertSet('returnSearch', 'madera');
+        ->assertSet('experienceId', $experience->id)->assertSet('returnPage', 3)->assertSet('returnSearch', 'madera')
+        ->assertSet('returnMaterialId', 11)->assertSet('returnWorkTypeId', 22);
 
     expect(fn () => $page->set($property, 99))->toThrow(CannotUpdateLockedPropertyException::class);
-    $page->call('$refresh')->assertSet('experienceId', $experience->id)->assertSet('returnPage', 3)->assertSet('returnSearch', 'madera');
-})->with(['experienceId', 'returnPage', 'returnSearch']);
+    $page->call('$refresh')->assertSet('experienceId', $experience->id)->assertSet('returnPage', 3)->assertSet('returnSearch', 'madera')
+        ->assertSet('returnMaterialId', 11)->assertSet('returnWorkTypeId', 22);
+})->with(['experienceId', 'returnPage', 'returnSearch', 'returnMaterialId', 'returnWorkTypeId']);
 
 test('keeps the technical detail out of the Livewire snapshot and marks both menu links as current location', function () {
     $experience = detailPageExperience();
@@ -194,8 +196,13 @@ test('keeps the technical detail out of the Livewire snapshot and marks both men
         ->assertOk()->getContent();
 
     $snapshot = json_decode(detailPageSnapshot($html), true, flags: JSON_THROW_ON_ERROR);
-    expect($snapshot['data'])->toMatchArray(['experienceId' => $experience->id, 'returnPage' => 3, 'returnSearch' => null])
-        ->and($snapshot['data'])->toHaveCount(3);
+    expect($snapshot['data'])->toMatchArray([
+        'experienceId' => $experience->id,
+        'returnPage' => 3,
+        'returnSearch' => null,
+        'returnMaterialId' => null,
+        'returnWorkTypeId' => null,
+    ])->and($snapshot['data'])->toHaveCount(5);
 
     $dom = new DOMDocument;
     @$dom->loadHTML($html);
@@ -330,6 +337,24 @@ test('renders the complete current technical detail in order with protected phot
         ->assertSee('<dd>0</dd>', false)
         ->assertSeeText(['12.5 mm/s', 'Primera pasada', 'modo preciso', '0.15 mm', '15 °', 'No se registraron parámetros para esta configuración.']);
 });
+
+test('returns to the community with both filters or discards only the malformed filter', function (array $filters, array $expected) {
+    $experience = detailPageExperience();
+    detailPageRevision($experience);
+    $query = ['page' => 3, 'search' => 'MDF & madera'];
+    $returnUrl = route('community.experiences.index', $query + $expected);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('community.experiences.show', ['experience' => $experience] + $query + $filters))
+        ->assertOk()
+        ->assertSee('href="'.e($returnUrl).'" wire:navigate class="inline-flex', false);
+})->with([
+    'both valid' => [['material_id' => '11', 'work_type_id' => '22'], ['material_id' => 11, 'work_type_id' => 22]],
+    'material array' => [['material_id' => ['11'], 'work_type_id' => '22'], ['work_type_id' => 22]],
+    'material overflow' => [['material_id' => '99999999999999999999999', 'work_type_id' => '22'], ['work_type_id' => 22]],
+    'work type decimal' => [['material_id' => '11', 'work_type_id' => '2.5'], ['material_id' => 11]],
+    'work type zero' => [['material_id' => '11', 'work_type_id' => '0'], ['material_id' => 11]],
+]);
 
 test('renders optional and empty data independently of persistence errors', function () {
     $experience = detailPageExperience();

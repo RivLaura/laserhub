@@ -1,10 +1,13 @@
 <?php
 
 use App\Actions\Experiences\ListApprovedExperiences;
+use App\Actions\Experiences\ListCommunityFilterOptions;
 use App\Models\Experience;
 use App\Models\Photo;
+use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Livewire\Component;
@@ -17,6 +20,10 @@ new class extends Component
 
     public mixed $search = '';
 
+    public mixed $materialId = '';
+
+    public mixed $workTypeId = '';
+
     public function boot(): void
     {
         Gate::authorize('viewAny', Experience::class);
@@ -27,11 +34,13 @@ new class extends Component
         $query = $request->query();
         $this->page = ($query + ['page' => 1])['page'];
         $this->search = $query['search'] ?? '';
+        $this->materialId = $query['material_id'] ?? '';
+        $this->workTypeId = $query['work_type_id'] ?? '';
     }
 
     public function updated(string $property): void
     {
-        if (explode('.', $property)[0] === 'search') {
+        if (in_array(explode('.', $property)[0], ['search', 'materialId', 'workTypeId'], true)) {
             $this->page = 1;
         }
     }
@@ -44,6 +53,36 @@ new class extends Component
     public function goToPage(mixed $page): void
     {
         $this->page = $page;
+    }
+
+    public function clearFilters(): void
+    {
+        $this->reset('materialId', 'workTypeId', 'page');
+    }
+
+    /**
+     * @param  Collection<int, array{id: int, name: string}>  $options
+     * @return array{?int, string}
+     */
+    private function validateFilter(mixed $value, Collection $options): array
+    {
+        if ($value === '' || $value === null) {
+            return [null, ''];
+        }
+
+        $id = is_int($value) || is_string($value)
+            ? filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+            : false;
+
+        if ($id === false) {
+            return [null, __('experiences.community_filter_invalid')];
+        }
+
+        if (! $options->containsStrict('id', $id)) {
+            return [null, __('experiences.community_filter_unavailable')];
+        }
+
+        return [$id, ''];
     }
 
     public function render()
@@ -66,9 +105,29 @@ new class extends Component
         $searchError = $searchValidation->errors()->first('search');
         $title = $searchError === '' && $search !== '' ? $search : null;
 
-        if (! $invalidPage && $searchError === '') {
+        $options = null;
+        try {
+            /** @var User|null $user */
+            $user = request()->user();
+            $options = app(ListCommunityFilterOptions::class)->execute($user);
+        } catch (QueryException $exception) {
+            report($exception);
+        }
+
+        [$materialId, $materialError] = $options === null
+            ? [null, '']
+            : $this->validateFilter($this->materialId, $options['materials']);
+        [$workTypeId, $workTypeError] = $options === null
+            ? [null, '']
+            : $this->validateFilter($this->workTypeId, $options['work_types']);
+
+        if ($options !== null && ! $invalidPage && $searchError === '' && $materialError === '' && $workTypeError === '') {
             try {
-                $experiences = app(ListApprovedExperiences::class)->execute(title: $title)
+                $experiences = app(ListApprovedExperiences::class)->execute(
+                    title: $title,
+                    materialId: $materialId,
+                    workTypeId: $workTypeId,
+                )
                     ->orderByDesc('experiences.created_at')
                     ->orderByDesc('experiences.id')
                     ->paginate(perPage: 15, page: (int) $page);
@@ -104,6 +163,17 @@ new class extends Component
             'searchError' => $searchError,
             'searchTitle' => $title,
             'canClearSearch' => $this->search !== '' && $this->search !== null,
+            'options' => $options,
+            'materialError' => $materialError,
+            'workTypeError' => $workTypeError,
+            'hasFilters' => $materialId !== null || $workTypeId !== null,
+            'canClearFilters' => ! in_array($this->materialId, ['', null], true)
+                || ! in_array($this->workTypeId, ['', null], true),
+            'detailQuery' => array_filter([
+                'search' => $title,
+                'material_id' => $materialId,
+                'work_type_id' => $workTypeId,
+            ], static fn (mixed $value): bool => $value !== null),
         ])->title('Explorar experiencias');
     }
 };
@@ -142,11 +212,62 @@ new class extends Component
         @endif
     </div>
 
+    @if ($options !== null)
+        <div class="grid max-w-3xl gap-4 sm:grid-cols-2">
+            <div class="min-w-0 space-y-2">
+                <flux:select
+                    wire:model.live="materialId"
+                    :label="__('experiences.community_filter_material')"
+                    :aria-invalid="$materialError !== '' ? 'true' : null"
+                    :aria-describedby="$materialError !== '' ? 'community-material-error' : null"
+                >
+                    <flux:select.option value="">{{ __('experiences.community_filter_all_materials') }}</flux:select.option>
+                    @foreach ($options['materials'] as $material)
+                        <flux:select.option value="{{ $material['id'] }}">{{ $material['name'] }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+
+                @if ($materialError !== '')
+                    <p id="community-material-error" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ $materialError }}</p>
+                @endif
+            </div>
+
+            <div class="min-w-0 space-y-2">
+                <flux:select
+                    wire:model.live="workTypeId"
+                    :label="__('experiences.community_filter_work_type')"
+                    :aria-invalid="$workTypeError !== '' ? 'true' : null"
+                    :aria-describedby="$workTypeError !== '' ? 'community-work-type-error' : null"
+                >
+                    <flux:select.option value="">{{ __('experiences.community_filter_all_work_types') }}</flux:select.option>
+                    @foreach ($options['work_types'] as $workType)
+                        <flux:select.option value="{{ $workType['id'] }}">{{ $workType['name'] }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+
+                @if ($workTypeError !== '')
+                    <p id="community-work-type-error" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ $workTypeError }}</p>
+                @endif
+            </div>
+        </div>
+    @endif
+
+    @if ($canClearFilters)
+        <flux:button wire:click="clearFilters" wire:loading.attr="disabled" class="min-h-11">
+            {{ __('experiences.community_filter_clear') }}
+        </flux:button>
+    @endif
+
     <p wire:loading.delay role="status" class="text-sm text-[#475569] dark:text-zinc-300">
         Cargando experiencias…
     </p>
 
-    @if ($invalidPage)
+    @if ($options === null)
+        <div class="space-y-3">
+            <p role="alert">{{ __('experiences.community_filter_options_failed') }}</p>
+            <flux:button wire:click="$refresh" wire:loading.attr="disabled">Reintentar</flux:button>
+        </div>
+    @elseif ($invalidPage)
         <div class="space-y-3">
             <p role="alert">Ingresá un número de página entero entre 1 y {{ $maxPage }}.</p>
             <flux:button wire:click="goToPage(1)" wire:loading.attr="disabled">Ir a la primera página</flux:button>
@@ -157,7 +278,9 @@ new class extends Component
             <flux:button wire:click="$refresh" wire:loading.attr="disabled">Reintentar</flux:button>
         </div>
     @elseif ($experiences?->isEmpty())
-        @if ($searchTitle !== null && $experiences->total() === 0)
+        @if ($hasFilters && $experiences->total() === 0)
+            <p role="status">{{ __('experiences.community_filter_empty') }}</p>
+        @elseif ($searchTitle !== null && $experiences->total() === 0)
             <p role="status">{{ __('experiences.community_search_empty') }}</p>
         @elseif ($experiences->currentPage() > 1 || $experiences->total() > 0)
             <div class="space-y-3">
@@ -177,7 +300,7 @@ new class extends Component
 
                 <x-experience-card
                     wire:key="experience-{{ $experience->id }}"
-                    :href="route('community.experiences.show', ['experience' => $experience->id, 'page' => $experiences->currentPage()] + ($searchTitle === null ? [] : ['search' => $searchTitle]))"
+                    :href="route('community.experiences.show', ['experience' => $experience->id, 'page' => $experiences->currentPage()] + $detailQuery)"
                     :title="$revision->title"
                     :material="$revision->material?->name"
                     :work-type="$revision->workType?->name"
