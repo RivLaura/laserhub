@@ -72,6 +72,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->can('viewAdminList', User::class)
         ->name('administration.users.index');
 
+    Route::livewire('/administracion/experiencias', 'pages::administration.experiences.index')
+        ->can('viewAdminList', Experience::class)
+        ->name('administration.experiences.index');
+
     Route::livewire('/administracion/categorias', 'pages::administration.categories.index')
         ->can('viewAny', Category::class)
         ->name('administration.categories.index');

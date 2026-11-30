@@ -35,7 +35,7 @@ it('deniega el panel a perfiles sin autorización general', function (string $pr
     $this->actingAs($actor)->get(route('administration.index'))->assertForbidden();
 })->with(['usuario común', 'permisos directos', 'administrador sin área']);
 
-it('habilita cada destino por separado sin impedir el acceso general al panel', function (bool $users, bool $categories) {
+it('habilita cada destino por separado sin impedir el acceso general al panel', function (bool $users, bool $categories, bool $experiences) {
     $role = Role::findByName('administrador');
 
     if (! $users) {
@@ -46,12 +46,20 @@ it('habilita cada destino por separado sin impedir el acceso general al panel', 
         $role->revokePermissionTo('categories.manage');
     }
 
+    if (! $experiences) {
+        $role->revokePermissionTo('experiences.moderate');
+    }
+
     $actor = User::factory()->create()->assignRole($role);
     $response = $this->actingAs($actor)->get(route('administration.index'))
         ->assertOk()
         ->assertSeeText(__('administration.panel_title'));
 
-    foreach (['administration.users.index' => $users, 'administration.categories.index' => $categories] as $destination => $allowed) {
+    foreach ([
+        'administration.users.index' => $users,
+        'administration.categories.index' => $categories,
+        'administration.experiences.index' => $experiences,
+    ] as $destination => $allowed) {
         $link = 'href="'.route($destination).'"';
 
         if ($allowed) {
@@ -59,19 +67,22 @@ it('habilita cada destino por separado sin impedir el acceso general al panel', 
         } else {
             $response->assertDontSee($link, false);
         }
+
+        $this->get(route($destination))->assertStatus($allowed ? 200 : 403);
     }
 
-    if ($users || $categories) {
+    if ($users || $categories || $experiences) {
         $response->assertDontSeeText(__('administration.panel_empty'));
     } else {
         $response->assertSeeText(__('administration.panel_empty'));
     }
-
-    $this->get(route('administration.users.index'))->assertStatus($users ? 200 : 403);
-    $this->get(route('administration.categories.index'))->assertStatus($categories ? 200 : 403);
 })->with([
-    'solo área' => [false, false],
-    'solo usuarios' => [true, false],
-    'solo categorías' => [false, true],
-    'ambos destinos' => [true, true],
+    'solo área' => [false, false, false],
+    'solo experiencias' => [false, false, true],
+    'solo categorías' => [false, true, false],
+    'categorías y experiencias' => [false, true, true],
+    'solo usuarios' => [true, false, false],
+    'usuarios y experiencias' => [true, false, true],
+    'usuarios y categorías' => [true, true, false],
+    'todos los destinos' => [true, true, true],
 ]);

@@ -200,6 +200,7 @@ it('muestra un acceso administrativo por menú con la ubicación activa correspo
     'panel administrativo' => ['administration.index', 'page'],
     'listado de usuarios' => ['administration.users.index', 'location'],
     'gestión de categorías' => ['administration.categories.index', 'location'],
+    'listado de experiencias' => ['administration.experiences.index', 'location'],
 ]);
 
 it('no ofrece Publicar experiencia al no verificado aunque tenga el rol', function () {
