@@ -2,6 +2,7 @@
     @php
         $canViewUsers = auth()->user()->can('viewAdminList', \App\Models\User::class);
         $canViewCategories = auth()->user()->can('viewAny', \App\Models\Category::class);
+        $canViewExperiences = auth()->user()->can('viewAdminList', \App\Models\Experience::class);
     @endphp
 
     <div class="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
@@ -10,7 +11,7 @@
             <p class="text-sm text-[#334155] dark:text-zinc-300">{{ __('administration.panel_description') }}</p>
         </header>
 
-        @if ($canViewUsers || $canViewCategories)
+        @if ($canViewUsers || $canViewCategories || $canViewExperiences)
             <nav aria-label="{{ __('administration.navigation') }}" class="grid gap-4 sm:grid-cols-2">
                 @if ($canViewUsers)
                     <flux:card class="space-y-3">
@@ -25,6 +26,13 @@
                         <h2 class="text-lg font-semibold">{{ __('administration.categories') }}</h2>
                         <p class="text-sm text-[#334155] dark:text-zinc-300">{{ __('administration.categories_description') }}</p>
                         <flux:button :href="route('administration.categories.index')" icon="tag" wire:navigate class="min-h-11">{{ __('administration.open_categories') }}</flux:button>
+                    </flux:card>
+                @endif
+                @if ($canViewExperiences)
+                    <flux:card class="space-y-3">
+                        <h2 class="text-lg font-semibold">{{ __('administration.experiences.title') }}</h2>
+                        <p class="text-sm text-[#334155] dark:text-zinc-300">{{ __('administration.experiences.description') }}</p>
+                        <flux:button :href="route('administration.experiences.index')" wire:navigate class="min-h-11">{{ __('administration.experiences.open') }}</flux:button>
                     </flux:card>
                 @endif
             </nav>
