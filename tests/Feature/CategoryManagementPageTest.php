@@ -1,11 +1,24 @@
 <?php
 
+use App\Actions\Categories\AddCategoryAssociations;
+use App\Actions\Categories\CreateCategory;
+use App\Actions\Categories\GetAdminCategoryDetail;
+use App\Actions\Categories\ListAdminCategories;
+use App\Actions\Categories\ListCategoryAssociationOptions;
+use App\Actions\Categories\UpdateCategory;
+use App\Actions\Categories\UpdateCategoryStatus;
 use App\Models\Category;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Database\Connection;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -380,3 +393,504 @@ it('rechaza consultas y métodos directos tras perder acceso sin escribir datos'
         ->and($category->fresh()->active)->toBeTrue()
         ->and($category->materials()->count())->toBe(0);
 })->with(['admin.access', 'categories.manage', 'role', 'verification']);
+
+function categoryManagementSnapshot(string $html, string $component): string
+{
+    preg_match_all('/\bwire:snapshot="([^"]+)"/', $html, $matches);
+    $snapshots = [];
+
+    foreach ($matches[1] as $encoded) {
+        $raw = html_entity_decode($encoded, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $snapshot = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
+
+        if (($snapshot['memo']['name'] ?? null) === $component) {
+            $snapshots[] = $raw;
+        }
+    }
+
+    expect($snapshots)->toHaveCount(1);
+
+    return $snapshots[0];
+}
+
+function categoryManagementUpdate(string $snapshot, array $updates, array $calls): array
+{
+    return ['components' => [[
+        'snapshot' => $snapshot,
+        'updates' => $updates,
+        'calls' => array_map(
+            fn (array $call): array => ['path' => '', 'method' => $call[0], 'params' => $call[1] ?? []],
+            $calls,
+        ),
+    ]]];
+}
+
+function categoryManagementPersistedState(): array
+{
+    $tables = [
+        'categories' => DB::table('categories')->orderBy('id'),
+        'materials' => DB::table('materials')->orderBy('id'),
+        'work_types' => DB::table('work_types')->orderBy('id'),
+        'category_material' => DB::table('category_material')->orderBy('category_id')->orderBy('material_id'),
+        'category_work_type' => DB::table('category_work_type')->orderBy('category_id')->orderBy('work_type_id'),
+    ];
+
+    return array_map(fn (Builder $table): array => $table->get()->map(fn (object $row): array => (array) $row)->all(), $tables);
+}
+
+function categoryManagementQueries(Closure $operation): array
+{
+    $connection = (new Category)->getConnection();
+    $wasLogging = $connection->logging();
+    $offset = count($connection->getQueryLog());
+    $connection->enableQueryLog();
+
+    try {
+        $result = $operation();
+
+        return [$result, array_column(array_slice($connection->getQueryLog(), $offset), 'query')];
+    } finally {
+        if (! $wasLogging) {
+            $connection->disableQueryLog();
+            $connection->flushQueryLog();
+        }
+    }
+}
+
+it('rechaza :dataset al perder la sesión', function (
+    bool $detail,
+    array $preparation,
+    array $preparedState,
+    array $preparationUpdates,
+    array $updates,
+    array $calls,
+    ?string $writeAction,
+) {
+    $admin = categoryManagementAdmin();
+    $category = categoryManagementRecord(['description' => 'Descripción administrativa reservada']);
+    $linked = Material::create(['name' => 'Vínculo administrativo histórico', 'active' => false]);
+    $candidate = Material::create(['name' => 'Candidato administrativo disponible', 'active' => true]);
+    $category->materials()->attach($linked);
+    $component = 'pages::administration.categories.'.($detail ? 'show' : 'index');
+    $url = $detail ? route('administration.categories.show', $category) : route('administration.categories.index');
+    $sessionKey = auth()->guard('web')->getName();
+    $initial = $this->withSession([$sessionKey => $admin->id, 'category_test_context' => $category->id])
+        ->get($url)->assertOk()->assertSeeText($category->name);
+    $markers = [$category->name, $category->description, $linked->name, $candidate->name];
+
+    if ($detail) {
+        $initial->assertSeeText($category->description)->assertSeeText($linked->name)->assertSeeText($candidate->name);
+    }
+
+    $cookie = $initial->getCookie(config('session.cookie'));
+    expect($cookie)->not->toBeNull();
+    $snapshot = categoryManagementSnapshot($initial->getContent(), $component);
+    $initialMemo = json_decode($snapshot, true, flags: JSON_THROW_ON_ERROR)['memo'];
+    expect($initialMemo['path'])->toBe(ltrim(parse_url($url, PHP_URL_PATH), '/'))
+        ->and($initialMemo['method'])->toBe('GET');
+
+    if ($writeAction === AddCategoryAssociations::class) {
+        $preparationUpdates['selectedIds'] = [(string) $candidate->id];
+    }
+
+    $this->withCredentials()->withCookie($cookie->getName(), $cookie->getValue());
+    $positive = $this->postJson(
+        Livewire::getUpdateUri(),
+        categoryManagementUpdate($snapshot, $preparationUpdates, $preparation),
+        ['X-Livewire' => 'true'],
+    )->assertOk()->assertSessionHas($sessionKey, $admin->id);
+
+    $snapshot = $positive->json('components.0.snapshot');
+    expect($snapshot)->toBeString()->not->toBeEmpty();
+    $prepared = json_decode($snapshot, true, flags: JSON_THROW_ON_ERROR);
+    expect($prepared['memo'])->toMatchArray([
+        'id' => $initialMemo['id'],
+        'name' => $component,
+        'path' => $initialMemo['path'],
+        'method' => 'GET',
+    ]);
+    foreach ($preparedState as $property => $value) {
+        expect($prepared['data'])->toHaveKey($property);
+        expect($prepared['data'][$property])->toBe($value);
+    }
+    expect($positive->json('components.0.effects.html'))->toContain($category->name);
+
+    if ($writeAction === AddCategoryAssociations::class) {
+        expect($prepared['data']['selectedIds'][0])->toBe([(string) $candidate->id]);
+    }
+
+    if ($writeAction === CreateCategory::class) {
+        expect(array_column($positive->json('components.0.effects.dispatches'), 'name'))->toContain('modal-show');
+    }
+
+    $before = categoryManagementPersistedState();
+    $session = session();
+    $session->forget($sessionKey);
+    $session->save();
+    $this->app['auth']->forgetGuards();
+    Livewire::flushState();
+
+    $protectedActions = $detail
+        ? [GetAdminCategoryDetail::class, ListCategoryAssociationOptions::class]
+        : [ListAdminCategories::class];
+
+    if ($writeAction !== null) {
+        $protectedActions[] = $writeAction;
+    }
+
+    foreach ($protectedActions as $action) {
+        $this->mock($action)->shouldNotReceive('execute');
+    }
+
+    [$response, $queries] = categoryManagementQueries(
+        fn () => $this->postJson(
+            Livewire::getUpdateUri(),
+            categoryManagementUpdate($snapshot, $updates, $calls),
+            ['X-Livewire' => 'true'],
+        ),
+    );
+
+    $response->assertUnauthorized()->assertJsonMissingPath('components')
+        ->assertSessionMissing($sessionKey)->assertSessionHas('category_test_context', $category->id);
+
+    $publicResponse = json_encode($response->json(), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    foreach ([...$markers, ...array_filter($updates, is_string(...))] as $marker) {
+        expect($publicResponse)->not->toContain($marker);
+    }
+
+    expect(implode("\n", $queries))->not->toMatch('/\b(categories|materials|work_types|category_material|category_work_type)\b/i');
+    expect(categoryManagementPersistedState())->toBe($before);
+})->with([
+    'la actualización del listado de categorías' => [
+        false, [], ['page' => 1, 'search' => 'Catálogo de prueba'], ['search' => 'Catálogo de prueba'],
+        ['search' => 'Catálogo'], [], null,
+    ],
+    'la actualización del detalle de categoría' => [
+        true, [['goToCandidatePage', [1]]], ['candidatePage' => 1], [], [], [['goToCandidatePage', [2]]], null,
+    ],
+    'la creación de una categoría' => [
+        false, [['openCreate']], ['created' => false, 'name' => ''], [],
+        ['name' => 'Creación sin sesión', 'type' => 'material', 'description' => 'Descripción nueva'],
+        [['createCategory']], CreateCategory::class,
+    ],
+    'la edición de una categoría' => [
+        true, [['openEdit']], ['editing' => true, 'originalDescription' => 'Descripción administrativa reservada'], [],
+        ['name' => 'Edición sin sesión', 'description' => 'Descripción reemplazada'], [['editCategory']], UpdateCategory::class,
+    ],
+    'un cambio de estado confirmado' => [
+        true, [['confirmStatus', [false]]], ['pendingStatus' => false], [], [], [['updateStatus']], UpdateCategoryStatus::class,
+    ],
+    'la incorporación de asociaciones' => [
+        true, [['goToCandidatePage', [1]]], ['candidatePage' => 1], [], [], [['addAssociations']], AddCategoryAssociations::class,
+    ],
+]);
+
+function categoryManagementQueryFailure(): QueryException
+{
+    return new QueryException(
+        'testing',
+        'select rf16_columna_privada from rf16_tabla_privada',
+        [],
+        new RuntimeException('rf16_diagnostico_privado'),
+    );
+}
+
+function categoryManagementAssertPublicFailure(Testable $page, QueryException $failure, string $message): void
+{
+    $page->assertSee(__("category-management.$message"));
+    $publicPayload = json_encode([$page->html(), $page->snapshot, $page->effects], JSON_THROW_ON_ERROR);
+    foreach ([$failure->getSql(), 'rf16_columna_privada', 'rf16_tabla_privada', 'rf16_diagnostico_privado'] as $privateValue) {
+        expect($publicPayload)->not->toContain($privateValue);
+    }
+
+    Exceptions::assertReportedCount(1);
+    Exceptions::assertReported(fn (QueryException $reported): bool => $reported === $failure);
+}
+
+function categoryManagementWithoutWrites(Closure $operation): Testable
+{
+    [$page, $queries] = categoryManagementQueries($operation);
+    expect(implode("\n", $queries))->not->toMatch('/\b(insert\s+into|update|delete\s+from|replace\s+into)\s+[`"\[]?(categories|materials|work_types|category_material|category_work_type)\b/i');
+
+    return $page;
+}
+
+function categoryManagementWriteFailure(Testable $page, string $operation, QueryException $failure, string $field, string $success): void
+{
+    categoryManagementWithoutWrites(fn () => $page->call($operation));
+    categoryManagementAssertPublicFailure($page, $failure, 'save_error');
+    $page->assertHasErrors($field)->assertDontSee(__("category-management.$success"))->assertNotDispatched('modal-close');
+}
+
+it('reporta un fallo del listado y reintenta con los mismos filtros', function () {
+    Exceptions::fake();
+    $admin = categoryManagementAdmin();
+    foreach (range(1, 15) as $number) {
+        categoryManagementRecord(['name' => sprintf('Muestra RF16 %02d', $number)]);
+    }
+    $category = categoryManagementRecord(['name' => 'Muestra RF16 16']);
+
+    $failure = categoryManagementQueryFailure();
+    $query = ['search' => 'Muestra RF16', 'type' => 'material', 'active' => '1', 'page' => '2'];
+    $filters = ['search' => 'Muestra RF16', 'page' => '2', 'type' => 'material', 'active' => '1'];
+    $before = categoryManagementPersistedState();
+    $realAction = app(ListAdminCategories::class);
+    $action = $this->mock(ListAdminCategories::class);
+    $action->shouldReceive('execute')->once()->with($admin, $filters)->ordered()->andThrow($failure);
+    $action->shouldReceive('execute')->once()->with($admin, $filters)->ordered()
+        ->andReturnUsing($realAction->execute(...));
+
+    $page = categoryManagementWithoutWrites(
+        fn () => Livewire::actingAs($admin)->withQueryParams($query)->test('pages::administration.categories.index'),
+    );
+    categoryManagementAssertPublicFailure($page, $failure, 'read_error');
+    $page->assertSee(__('category-management.retry'))
+        ->assertDontSee($category->name)
+        ->assertDontSee(__('category-management.empty'))
+        ->assertDontSee(__('category-management.search_empty'))
+        ->assertDontSee(__('category-management.filters_empty'))
+        ->assertDontSee(__('category-management.page_empty'))
+        ->assertSet('search', 'Muestra RF16')->assertSet('filterType', 'material')
+        ->assertSet('active', '1')->assertSet('page', '2')->assertSet('created', false);
+
+    expect(categoryManagementPersistedState())->toBe($before);
+
+    categoryManagementWithoutWrites(fn () => $page->call('$refresh'))->assertSee($category->name)
+        ->assertDontSee(__('category-management.read_error'))->assertDontSee(__('category-management.retry'))
+        ->assertSet('search', 'Muestra RF16')->assertSet('filterType', 'material')
+        ->assertSet('active', '1')->assertSet('page', '2');
+    expect(categoryManagementPersistedState())->toBe($before);
+});
+
+it('reporta un fallo del detalle sin consultar candidatos y permite reintentar', function () {
+    Exceptions::fake();
+    $admin = categoryManagementAdmin();
+    $category = categoryManagementRecord(['description' => 'Descripción del detalle RF16']);
+    $linked = Material::create(['name' => 'Vínculo histórico RF16', 'active' => false]);
+    $candidate = Material::create(['name' => 'Candidato recuperado RF16', 'active' => true]);
+    $category->materials()->attach($linked);
+    $id = (string) $category->id;
+    $failure = categoryManagementQueryFailure();
+    $before = categoryManagementPersistedState();
+
+    $realDetail = app(GetAdminCategoryDetail::class);
+    $realCandidates = app(ListCategoryAssociationOptions::class);
+    $detail = $this->mock(GetAdminCategoryDetail::class);
+    $candidates = $this->mock(ListCategoryAssociationOptions::class);
+    $detail->shouldReceive('execute')->once()->with($admin, $id)->globally()->ordered()->andThrow($failure);
+    $detail->shouldReceive('execute')->once()->with($admin, $id)->globally()->ordered()
+        ->andReturnUsing($realDetail->execute(...));
+    $candidates->shouldReceive('execute')->once()->with($admin, $id, ['page' => 1])->globally()->ordered()
+        ->andReturnUsing($realCandidates->execute(...));
+
+    $page = categoryManagementWithoutWrites(
+        fn () => Livewire::actingAs($admin)->test('pages::administration.categories.show', ['category' => $id]),
+    );
+    categoryManagementAssertPublicFailure($page, $failure, 'read_error');
+    $page->assertSee(__('category-management.retry'))->assertDontSee($category->name)
+        ->assertDontSee($category->description)->assertDontSee($linked->name)->assertDontSee($candidate->name)
+        ->assertDontSeeHtml('wire:submit="addAssociations"')
+        ->assertSet('categoryId', $id)->assertSet('candidatePage', 1)->assertSet('notice', null);
+    expect(categoryManagementPersistedState())->toBe($before);
+
+    categoryManagementWithoutWrites(fn () => $page->call('goToCandidatePage', 1))
+        ->assertSee($category->name)->assertSee($category->description)
+        ->assertSee($linked->name)->assertSee($candidate->name)
+        ->assertDontSee(__('category-management.read_error'))->assertDontSee(__('category-management.retry'));
+    expect(categoryManagementPersistedState())->toBe($before);
+});
+
+it('conserva el detalle si falla la carga de candidatos y permite reintentar', function () {
+    Exceptions::fake();
+    $admin = categoryManagementAdmin();
+    $category = categoryManagementRecord(['description' => 'Descripción disponible RF16']);
+    $linked = Material::create(['name' => 'Vínculo disponible RF16', 'active' => false]);
+    $candidate = Material::create(['name' => 'Candidato tras reintento RF16', 'active' => true]);
+    $category->materials()->attach($linked);
+    $id = (string) $category->id;
+    $failure = categoryManagementQueryFailure();
+    $before = categoryManagementPersistedState();
+
+    $realCandidates = app(ListCategoryAssociationOptions::class);
+    $candidates = $this->mock(ListCategoryAssociationOptions::class);
+    $candidates->shouldReceive('execute')->once()->with($admin, $id, ['page' => 1])->ordered()->andThrow($failure);
+    $candidates->shouldReceive('execute')->once()->with($admin, $id, ['page' => 1])->ordered()
+        ->andReturnUsing($realCandidates->execute(...));
+
+    $page = categoryManagementWithoutWrites(
+        fn () => Livewire::actingAs($admin)->test('pages::administration.categories.show', ['category' => $id]),
+    );
+    categoryManagementAssertPublicFailure($page, $failure, 'read_error');
+    $page->assertSee(__('category-management.retry'))->assertSee($category->name)
+        ->assertSee($category->description)->assertSee($linked->name)->assertDontSee($candidate->name)
+        ->assertDontSeeHtml('wire:submit="addAssociations"')
+        ->assertSet('candidatePage', 1)->assertSet('selectedIds', [])->assertSet('notice', null);
+    expect(categoryManagementPersistedState())->toBe($before);
+
+    categoryManagementWithoutWrites(fn () => $page->call('goToCandidatePage', 1))
+        ->assertSee($linked->name)->assertSee($candidate->name)
+        ->assertSeeHtml('wire:submit="addAssociations"')
+        ->assertDontSee(__('category-management.read_error'))->assertDontSee(__('category-management.retry'));
+    expect(categoryManagementPersistedState())->toBe($before);
+});
+
+it('conserva los campos y permite reintentar una creación tras un fallo de BD', function () {
+    Exceptions::fake();
+    $admin = categoryManagementAdmin();
+    $failure = categoryManagementQueryFailure();
+    $name = 'Categoría nueva RF16';
+    $description = 'Descripción nueva RF16';
+    $before = categoryManagementPersistedState();
+
+    $realAction = app(CreateCategory::class);
+    $action = $this->mock(CreateCategory::class);
+    $action->shouldReceive('execute')->once()->with($admin, $name, 'material', $description)->ordered()->andThrow($failure);
+    $action->shouldReceive('execute')->once()->with($admin, $name, 'material', $description)->ordered()
+        ->andReturnUsing($realAction->execute(...));
+
+    $page = Livewire::actingAs($admin)->test('pages::administration.categories.index')->call('openCreate')
+        ->assertDispatched('modal-show', name: 'create-category')
+        ->set('name', $name)->set('type', 'material')->set('description', $description);
+    categoryManagementWriteFailure($page, 'createCategory', $failure, 'operation', 'created');
+    $page->assertSet('name', $name)->assertSet('type', 'material')
+        ->assertSet('description', $description)->assertSet('created', false);
+    expect(categoryManagementPersistedState())->toBe($before);
+
+    $page->call('createCategory')->assertHasNoErrors()->assertDontSee(__('category-management.save_error'))
+        ->assertSet('name', '')->assertSet('type', '')->assertSet('description', '')
+        ->assertSet('created', true)->assertDispatched('modal-close', name: 'create-category')
+        ->assertSee(__('category-management.created'));
+    $this->assertDatabaseCount('categories', 1);
+    $this->assertDatabaseHas('categories', ['name' => $name, 'type' => 'material', 'description' => $description, 'active' => true]);
+});
+
+it('conserva la edición abierta y permite reintentar tras un fallo de BD', function () {
+    Exceptions::fake();
+    $admin = categoryManagementAdmin();
+    $category = categoryManagementRecord(['description' => 'Descripción original RF16']);
+    $linked = Material::create(['name' => 'Vínculo de edición RF16', 'active' => false]);
+    $category->materials()->attach($linked);
+    $failure = categoryManagementQueryFailure();
+    $changes = ['name' => 'Nombre editado RF16', 'description' => 'Descripción editada RF16'];
+    $before = categoryManagementPersistedState();
+
+    $realAction = app(UpdateCategory::class);
+    $action = $this->mock(UpdateCategory::class);
+    $arguments = [$admin, Mockery::on(fn (Category $target): bool => $target->is($category)), $changes];
+    $action->shouldReceive('execute')->once()->with(...$arguments)->ordered()->andThrow($failure);
+    $action->shouldReceive('execute')->once()->with(...$arguments)->ordered()->andReturnUsing($realAction->execute(...));
+
+    $page = Livewire::actingAs($admin)->test('pages::administration.categories.show', ['category' => (string) $category->id])
+        ->call('openEdit')->assertDispatched('modal-show', name: 'edit-category')
+        ->set('name', $changes['name'])->set('description', $changes['description']);
+    categoryManagementWriteFailure($page, 'editCategory', $failure, 'editOperation', 'updated');
+    $page->assertSet('editing', true)->assertSet('name', $changes['name'])->assertSet('description', $changes['description'])
+        ->assertSet('originalDescription', $category->description)->assertSet('notice', null);
+    expect(categoryManagementPersistedState())->toBe($before);
+
+    $page->call('editCategory')->assertHasNoErrors()->assertDontSee(__('category-management.save_error'))
+        ->assertSet('editing', false)->assertDispatched('modal-close', name: 'edit-category')
+        ->assertSet('notice', 'updated')->assertSee(__('category-management.updated'));
+    expect($category->fresh()->only(['name', 'description']))->toBe($changes);
+    expect(categoryManagementPersistedState()['category_material'])->toBe($before['category_material']);
+});
+
+it('conserva la confirmación de estado y permite reintentar tras un fallo de BD', function () {
+    Exceptions::fake();
+    $admin = categoryManagementAdmin();
+    $category = categoryManagementRecord();
+    $linked = Material::create(['name' => 'Vínculo de estado RF16', 'active' => false]);
+    $category->materials()->attach($linked);
+    $failure = categoryManagementQueryFailure();
+    $before = categoryManagementPersistedState();
+
+    $realAction = app(UpdateCategoryStatus::class);
+    $action = $this->mock(UpdateCategoryStatus::class);
+    $arguments = [$admin, Mockery::on(fn (Category $target): bool => $target->is($category)), false];
+    $action->shouldReceive('execute')->once()->with(...$arguments)->ordered()->andThrow($failure);
+    $action->shouldReceive('execute')->once()->with(...$arguments)->ordered()->andReturnUsing($realAction->execute(...));
+
+    $page = Livewire::actingAs($admin)->test('pages::administration.categories.show', ['category' => (string) $category->id])
+        ->call('confirmStatus', false)->assertDispatched('modal-show', name: 'category-status');
+    categoryManagementWriteFailure($page, 'updateStatus', $failure, 'statusOperation', 'deactivated');
+    $page->assertSet('pendingStatus', false)->assertSet('notice', null)->assertSee($linked->name);
+    expect(categoryManagementPersistedState())->toBe($before);
+
+    $page->call('updateStatus')->assertHasNoErrors()->assertDontSee(__('category-management.save_error'))
+        ->assertSet('pendingStatus', null)->assertDispatched('modal-close', name: 'category-status')
+        ->assertSet('notice', 'deactivated')->assertSee(__('category-management.deactivated'))->assertSee($linked->name);
+    expect($category->fresh()->active)->toBeFalse();
+    expect(categoryManagementPersistedState()['category_material'])->toBe($before['category_material']);
+});
+
+it('revierte el lote de asociaciones cuando falla la lectura posterior a insertar', function () {
+    Exceptions::fake();
+    $category = categoryManagementRecord();
+    $linked = Material::create(['name' => 'Vínculo histórico del lote RF16', 'active' => false]);
+    $category->materials()->attach($linked);
+    $candidates = collect(range(1, 16))->map(
+        fn (int $number): Material => Material::create(['name' => sprintf('Candidato de lote RF16 %02d', $number), 'active' => true]),
+    );
+    $candidateIds = [$candidates->first()->id, $candidates->last()->id];
+    $selection = array_map(strval(...), $candidateIds);
+    $before = categoryManagementPersistedState();
+
+    $page = Livewire::actingAs(categoryManagementAdmin())
+        ->test('pages::administration.categories.show', ['category' => (string) $category->id])
+        ->assertSee($candidates->first()->name)
+        ->set('selectedIds', [$selection[0]])->call('goToCandidatePage', 2)
+        ->assertSee($candidates->last()->name)->set('selectedIds', $selection);
+
+    $connection = $category->getConnection();
+    $outerTransactionLevel = $connection->transactionLevel();
+    $queryLogOffset = count($connection->getQueryLog());
+    $failure = categoryManagementQueryFailure();
+    $armed = true;
+    $injected = 0;
+    $connection->beforeExecuting(function (string $sql, array $bindings, Connection $connection) use (
+        &$armed, &$injected, $failure, $outerTransactionLevel, $queryLogOffset, $category, $candidateIds,
+    ): void {
+        if (! $armed || $connection->transactionLevel() <= $outerTransactionLevel) {
+            return;
+        }
+
+        $normalized = str_replace(['`', '"', '[', ']'], '', strtolower($sql));
+        if (! str_starts_with($normalized, 'select ') || ! str_contains($normalized, 'inner join category_material')) {
+            return;
+        }
+
+        $inserts = array_values(array_filter(
+            array_slice($connection->getQueryLog(), $queryLogOffset),
+            fn (array $query): bool => (bool) preg_match('/^insert into [`"\[]?category_material\b/i', $query['query']),
+        ));
+        expect($inserts)->toHaveCount(1);
+        expect($connection->transactionLevel())->toBe($outerTransactionLevel + 1);
+        expect($inserts[0]['bindings'])->toBe([$category->id, $candidateIds[0], $category->id, $candidateIds[1]]);
+        expect($bindings)->toBe([$category->id]);
+        $armed = false;
+        $injected++;
+
+        throw $failure;
+    });
+
+    try {
+        categoryManagementQueries(fn () => $page->call('addAssociations'));
+    } finally {
+        $armed = false;
+    }
+
+    expect($injected)->toBe(1);
+    expect($connection->transactionLevel())->toBe($outerTransactionLevel);
+    categoryManagementAssertPublicFailure($page, $failure, 'save_error');
+    $page->assertHasErrors('associationOperation')->assertDontSee(__('category-management.added'))
+        ->assertSet('notice', null)->assertSet('selectedIds', $selection)->assertSet('candidatePage', 2)
+        ->assertSee($linked->name);
+    expect(categoryManagementPersistedState())->toBe($before);
+    expect($category->materials()->pluck('materials.id')->all())->toBe([$linked->id]);
+
+    $page->call('addAssociations')->assertHasNoErrors()->assertDontSee(__('category-management.save_error'))
+        ->assertSee(__('category-management.added'))->assertSee($linked->name)
+        ->assertSet('notice', 'added')->assertSet('selectedIds', [])->assertSet('candidatePage', 1);
+    expect($category->materials()->orderBy('materials.id')->pluck('materials.id')->all())->toBe([$linked->id, ...$candidateIds]);
+    expect($injected)->toBe(1);
+});
