@@ -1,6 +1,6 @@
 # Evidencia manual del asistente de IA (SCRUM-176)
 
-Guía para correr a mano, con Gemini y Ollama reales, los mismos tres casos que `tests/Feature/Ai/PlanAcceptanceTest.php` prueba con proveedores simulados. Matriz de requisitos y tests: [matriz-pruebas.md](matriz-pruebas.md).
+Guía para correr a mano, con Gemini y Ollama reales, los mismos tres casos que `tests/Feature/Ai/PlanAcceptanceTest.php` prueba con proveedores simulados. Matriz de requisitos y tests: [matriz-pruebas.md](matriz-pruebas.md). Los resultados de la corrida del 30/11/2026 están en la [sección 5](#5-resultados-de-la-corrida-del-30112026).
 
 Las preguntas son las mismas del test:
 
@@ -165,28 +165,39 @@ AI_SIMULATE_UNAVAILABLE=gemini,ollama
 - `await salud()`. Se espera **HTTP 503**, `status` unavailable y `sources_available` true.
 - `ai:ping`. Se espera que termine con error (código 1) y muestre los dos proveedores caídos.
 
-## 5. Resultados
+## 5. Resultados de la corrida del 30/11/2026
 
-Completar con lo observado. La columna "Proveedor" es la configuración de la ronda; "provider" es lo que devolvió el JSON.
+Entorno: local con Sail, Ollama en Docker con CPU (`llama3.2` y `nomic-embed-text`) y Gemini como principal. La columna "Proveedor" es la configuración de la ronda; "provider" es lo que devolvió el JSON. La latencia es la del navegador (pestaña Network) y, entre paréntesis, el `response_time_ms` del servidor cuando se registró. El caso opcional A2b (orientación) no se corrió en esta ronda.
 
-| Caso | Proveedor | Pregunta | status | origin | provider | degraded | Cant. fuentes | Latencia (Network) | Captura | OK / observación |
-|---|---|---|---|---|---|---|---|---|---|---|
-| A1 | Solo Gemini | grabar madera de pino con diodo | | | | | | | | |
-| A2 | Solo Gemini | ¿cómo grabar corcho? | | | | | | | | |
-| A2b | Solo Gemini + orientación | ¿cómo grabar corcho? | | | | | | | | |
-| B1 / 3b | Solo Ollama (Gemini simulado caído) | grabar madera de pino con diodo | | | | | | | | |
-| B2 | Solo Ollama (Gemini simulado caído) | ¿cómo grabar corcho? | | | | | | | | |
-| 3a | Gemini con falla real → Ollama | grabar madera de pino con diodo | | | | | | | | |
-| 3c | Todos caídos | grabar madera de pino con diodo | | | | | | | | |
+Las capturas **no se commitean**: quedan fuera del repositorio, para el informe.
 
-Salud y `ai:ping` por ronda:
+### Preparación
 
-| Ronda | Health: HTTP / status | ai:ping: resultado / código | Captura | OK / observación |
-|---|---|---|---|---|
-| A | | | | |
-| B / 3b | | | | |
-| 3a | | | | |
-| 3c | | | | |
+- `db:seed --class=AiExperienceSeeder`: respondió "ya existen".
+- `ai:embeddings:generate`: gemini, 10 al día; ollama, 10 generados.
+- `ai:ping`: respondió gemini en 929 ms.
+
+### Consultas, salud y `ai:ping`
+
+| Caso | Proveedor | Pregunta | status | origin | provider | degraded | Fuentes | Latencia navegador (servidor) | OK / observación |
+|---|---|---|---|---|---|---|---|---|---|
+| A1 | Solo Gemini (`AI_SIMULATE_UNAVAILABLE=ollama`) | grabar madera de pino con diodo | community | community_context | gemini | false | 1 (E1, citada) | 1283 ms (1095 ms) | OK. Cita [E1] y reproduce los parámetros reales de la experiencia |
+| A2 | Solo Gemini | ¿cómo grabar corcho? | insufficient | none | null | false | 0 | 91 ms (12 ms) | OK. Aviso de que no hay experiencias sobre corcho; no se llama al modelo |
+| A-health | Solo Gemini | — | ok (200) | — | — | — | — | — | OK. Ollama simulated, no reachable; índices de 10 y 10 |
+| B1 / 3b | Solo Ollama (`AI_SIMULATE_UNAVAILABLE=gemini`) | grabar madera de pino con diodo | community | community_context | ollama | false | 1 (E1, citada) | 7982 ms (7734 ms) | OK funcional. Observación: llama3.2 copió casi textual el bloque [E1] del contexto dentro de la respuesta, después de una recomendación genérica |
+| B2 | Solo Ollama | ¿cómo grabar corcho? | insufficient | none | — | false | 0 | 86 ms | OK, igual que con Gemini |
+| B-health | Solo Ollama | — | degraded (200) | — | — | — | — | — | OK. Aviso: "funciona con el proveedor de respaldo: las respuestas pueden tardar más" |
+| B-ping | Solo Ollama | — | — | — | ollama | — | — | 32274 ms | Primera llamada tras levantar Ollama: carga del modelo en memoria |
+| 3a | Gemini caído real (`GEMINI_URL=https://gemini-caido.invalid/v1beta`) | grabar madera de pino con diodo | community | community_context | ollama | false | 1 (E1, NO citada) | 5583 ms (5286 ms) | OK, la contingencia funciona. llama3.2 no escribió [E1]: cited false. `ai:ping`: gemini falló y respondió ollama en 951 ms. Nota: `ai:ping` dejó a Gemini en pausa 60 s; la consulta se hizo al vencer esa espera, así que no se puede asegurar si el ask intentó Gemini o lo salteó por la pausa |
+| 3a-health | Gemini caído real | — | degraded (200) | — | — | — | — | — | OK. Gemini no reachable y en pausa |
+| 3c | Todos caídos (`AI_SIMULATE_UNAVAILABLE=gemini,ollama`) | grabar madera de pino con diodo | community | sources_only | null | true | 1 (E1, no citada) | 330 ms (46 ms) | OK. answer null; aviso "el asistente de IA no está disponible, pero estas experiencias aprobadas coinciden" |
+| 3c-health | Todos caídos | — | unavailable (503) | — | — | — | — | — | OK. sources_available true |
+| 3c-ping | Todos caídos | — | — | — | — | — | — | 11 ms | "ningún proveedor respondió (motivo: connection)" |
+
+### Observaciones
+
+- **Latencia típica:** con Gemini, alrededor de 1,1 s; con Ollama en CPU, entre 5 y 8 s con el modelo cargado, y unos 32 s en la primera consulta tras levantarlo; sin evidencia, menos de 100 ms, porque no se llama al modelo; con todos los proveedores caídos, menos de 400 ms (solo fuentes).
+- **Redacción de `llama3.2`:** a veces no cita [E#] (cited false, caso 3a) y a veces copia el bloque del contexto en lugar de redactar (caso B1). Con Gemini la respuesta es redactada y citada (caso A1).
 
 ## 6. Al terminar
 

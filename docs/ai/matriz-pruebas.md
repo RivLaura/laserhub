@@ -210,11 +210,11 @@ Comparación con `TifTEST/tests/Feature/Ai/ChatbotRequirementsTest.php`. Quedan 
 
 ```bash
 ./vendor/bin/sail stop ollama
-./vendor/bin/sail php -d memory_limit=512M vendor/bin/pest tests/Feature/Ai
+./vendor/bin/sail bash -c 'ulimit -v 3000000; php -d memory_limit=512M vendor/bin/pest tests/Feature/Ai'
 ```
 
 Solo los casos de aceptación:
 
 ```bash
-./vendor/bin/sail php -d memory_limit=512M vendor/bin/pest tests/Feature/Ai/PlanAcceptanceTest.php
+./vendor/bin/sail bash -c 'ulimit -v 3000000; php -d memory_limit=512M vendor/bin/pest tests/Feature/Ai/PlanAcceptanceTest.php'
 ```
