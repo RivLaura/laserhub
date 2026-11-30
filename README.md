@@ -290,6 +290,7 @@ healthy
 ```
 
 El asistente de IA puede usar Ollama como servicio opcional de Docker. Con la configuración por defecto no se levanta. Para activarlo, con o sin GPU NVIDIA, seguir la guía [Ollama en Docker](docs/ai/ollama-docker.md).
+Para levantar, configurar y probar el asistente de IA completo, ver [docs/ai/README.md](docs/ai/README.md).
 
 ---
 

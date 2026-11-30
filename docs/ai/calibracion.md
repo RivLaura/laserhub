@@ -18,9 +18,7 @@ Este documento es la evidencia de la calibración. Responde tres preguntas: qué
 - **Sin chat:** `ai:benchmark` pasa cada pregunta por `TopicGuard` y `EvidenceStatus::assess()`, el mismo camino que `RagService` antes de llamar al modelo. Solo vectoriza la consulta, una vez por pregunta.
 - **Acierto:** coinciden el estado y los títulos de la evidencia.
 - **Similitudes:** cada pregunta en tema se compara con **todas** las experiencias indexadas. Las "correctas" son las de `expected_titles`; las "incorrectas", el resto. Las preguntas fuera de tema no cuentan, porque `TopicGuard` las corta antes de recuperar.
-- **Corridas** (27/11/2026, Gemini `gemini-embedding-2` con el índice al día de 10 experiencias; Ollama sin índice):
-  - `storage/app/ai-benchmark/gemini-estructurada-20261127-232504.json`
-  - `storage/app/ai-benchmark/gemini-vector-20261127-232558.json`
+- **Corridas** del benchmark con Gemini del 27/11/2026 (`gemini-embedding-2`, con el índice al día de 10 experiencias; Ollama sin índice): una en modo estructurada y otra en modo vectorial (`--vector`), con el umbral 0.60. Después de ampliar las listas y fijar el umbral en 0.77, una tercera corrida en modo estructurada confirmó el total de 54/56.
 
 ## Resultados por categoría (modo estructurada)
 
@@ -93,7 +91,7 @@ Por eso la búsqueda híbrida queda apagada. Con muchas experiencias, la estruct
 
 **No hay un umbral que separe** las correctas de las incorrectas: los rangos se superponen entre 0.679 y 0.766. Por ejemplo, en "cortar con CO2" la mejor correcta da 0.708 y la mejor incorrecta, 0.712. La similitud sola no alcanza para decidir la evidencia, y por eso la decide el evaluador.
 
-**Elección de 0.77.** En la búsqueda híbrida, el umbral solo decide qué resultados vectoriales se **suman** a los estructurados. Las experiencias correctas ya las trae la estructurada. Entonces conviene un umbral que priorice la precisión: con 0.77, por encima de la máxima incorrecta medida (0.766), solo se agregan resultados más parecidos que cualquier incorrecta de esta medición. Las correctas por debajo de 0.77 no se pierden, porque las trae la estructurada. Con más experiencias, la distribución puede cambiar: hay que repetir la medición.
+**Elección de 0.77.** En la búsqueda híbrida, el umbral solo decide qué resultados vectoriales se **suman** a los estructurados. Las experiencias correctas ya las trae la estructurada. Entonces conviene un umbral que priorice la precisión: con 0.77, por encima de la máxima incorrecta medida (0.766), solo se agregan resultados más parecidos que cualquier incorrecta de esta medición. Las correctas por debajo de 0.77 no se pierden, porque las trae la estructurada. En la corrida del benchmark con Gemini del 27/11/2026, ya con el umbral en 0.77, hubo **22 preguntas en las que alguna experiencia correcta quedó por debajo de 0.77**, y **ninguna** con una incorrecta por encima. Ese es el compromiso del umbral: menos resultados vectoriales a cambio de no sumar ninguna incorrecta. Con más experiencias, la distribución puede cambiar: hay que repetir la medición.
 
 **Ollama:** sin índice al calibrar, así que `OLLAMA_SIMILARITY_THRESHOLD` queda en 0.60 **sin calibrar**. Los vectores de `nomic-embed-text` no son comparables con los de Gemini ([contingencia.md](contingencia.md#un-índice-por-modelo)), así que su umbral no se puede deducir de esta medición. Antes de encender la búsqueda híbrida con Ollama:
 
