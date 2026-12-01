@@ -1,9 +1,11 @@
 <?php
 
 use App\Actions\Experiences\CreateRejectedExperienceCorrection;
+use App\Actions\Experiences\ResubmitApprovedExperience;
 use App\Actions\Experiences\ResubmitRejectedExperience;
 use App\Actions\Experiences\StorePhoto;
 use App\Actions\Experiences\SubmitExperienceRevision;
+use App\Actions\Experiences\UpdateExperienceRevision;
 use App\Actions\Moderations\ApproveExperienceRevision;
 use App\Actions\Moderations\ListPendingModerationRevisions;
 use App\Actions\Moderations\RejectExperienceRevision;
@@ -138,4 +140,88 @@ test('complete moderation cycle preserves revision and moderation history', func
         ->and($firstRevision->photos()->count())->toBe(1)
         ->and($correction->photos()->count())->toBe(1)
         ->and($queue->execute($moderator)->total())->toBe(0);
+});
+
+test('rejecting a new version does not republish the previous approval and preserves history', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $moderator = User::factory()->create();
+    $moderator->assignRole('administrador');
+    $reader = User::factory()->create();
+    $reader->assignRole('usuario');
+
+    $material = Material::create(['name' => 'MDF', 'active' => true]);
+    $workType = WorkType::create(['name' => 'Grabado', 'active' => true]);
+    $experience = Experience::create([
+        'user_id' => $owner->id,
+        'status' => Experience::STATUS_PENDING,
+    ]);
+    $original = $experience->revisions()->create([
+        'version_number' => 1,
+        'material_id' => $material->id,
+        'work_type_id' => $workType->id,
+        'title' => 'Grabado original',
+        'description' => 'Descripción original',
+        'result' => 'Resultado original',
+    ]);
+
+    app(StorePhoto::class)->execute($owner, $original, UploadedFile::fake()->image('original.jpg'));
+    app(SubmitExperienceRevision::class)->execute($owner, $original);
+    app(ApproveExperienceRevision::class)->execute($moderator, $original, 'Resultado aprobado.');
+
+    $approvedContent = $original->fresh()->getAttributes();
+    $approval = $original->moderations()->sole()->getAttributes();
+    expect($experience->fresh()->status)->toBe(Experience::STATUS_APPROVED);
+    expect($approval)->toMatchArray([
+        'experience_revision_id' => $original->id,
+        'moderator_id' => $moderator->id,
+        'decision' => Experience::STATUS_APPROVED,
+    ]);
+
+    $this->actingAs($reader);
+    $listUrl = route('experiences.index');
+    $detailUrl = route('experiences.show', $experience->id);
+    $this->getJson($listUrl)
+        ->assertOk()
+        ->assertJsonPath('data.0.id', $experience->id)
+        ->assertJsonPath('data.0.latest_revision.id', $original->id);
+    $this->getJson($detailUrl)
+        ->assertOk()
+        ->assertJsonPath('revision.id', $original->id);
+
+    $newRevision = app(ResubmitApprovedExperience::class)->execute($owner, $original, [
+        'title' => 'Grabado actualizado',
+    ]);
+    expect($newRevision->version_number)->toBe(2)
+        ->and($experience->fresh()->status)->toBe(Experience::STATUS_PENDING);
+    $this->getJson($listUrl)->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson($detailUrl)->assertNotFound();
+
+    $newRevision = app(UpdateExperienceRevision::class)->execute($owner, $newRevision, [
+        'result' => 'Resultado de la nueva prueba',
+    ]);
+    app(StorePhoto::class)->execute($owner, $newRevision, UploadedFile::fake()->image('actualizada.jpg'));
+    app(SubmitExperienceRevision::class)->execute($owner, $newRevision);
+
+    $submittedContent = $newRevision->fresh()->getAttributes();
+    expect($submittedContent['submitted_at'])->not->toBeNull()
+        ->and($submittedContent['result'])->toBe('Resultado de la nueva prueba')
+        ->and(app(ListPendingModerationRevisions::class)->execute($moderator)->getCollection()->sole()->id)
+        ->toBe($newRevision->id);
+
+    app(RejectExperienceRevision::class)->execute($moderator, $newRevision, 'Falta justificar el resultado.');
+
+    expect($experience->fresh()->status)->toBe(Experience::STATUS_REJECTED)
+        ->and($experience->revisions()->count())->toBe(2)
+        ->and($original->fresh()->getAttributes())->toBe($approvedContent)
+        ->and($newRevision->fresh()->getAttributes())->toBe($submittedContent)
+        ->and($original->moderations()->sole()->getAttributes())->toBe($approval);
+    expect($newRevision->moderations()->sole()->getAttributes())->toMatchArray([
+        'experience_revision_id' => $newRevision->id,
+        'moderator_id' => $moderator->id,
+        'decision' => Experience::STATUS_REJECTED,
+        'reason' => 'Falta justificar el resultado.',
+    ]);
+    $this->getJson($listUrl)->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson($detailUrl)->assertNotFound();
 });
