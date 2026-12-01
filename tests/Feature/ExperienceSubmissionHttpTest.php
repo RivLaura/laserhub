@@ -195,7 +195,77 @@ test('photo record without physical file cannot authorize submission', function 
         ->assertJsonValidationErrors('photos');
 
     expect($revision->fresh()->submitted_at)
-        ->toBeNull();
+        ->toBeNull()
+        ->and($experience->fresh()->status)
+        ->toBe(Experience::STATUS_PENDING);
+});
+
+test('invalid photo metadata prevents resubmission even when the file exists', function (string $field, string|int $value) {
+    [$owner, $experience, , $correction] =
+        createScrum211RejectedSubmissionFixture();
+
+    $photo = app(StorePhoto::class)->execute(
+        $owner,
+        $correction,
+        UploadedFile::fake()->image('correccion.jpg')
+    );
+
+    $photo->update([$field => $value]);
+
+    Storage::disk('experience_photos')->assertExists($photo->path);
+
+    $this->actingAs($owner)
+        ->postJson(
+            route('experiences.own.revisions.submissions.store', [
+                'experience' => $experience->id,
+                'revision' => $correction->id,
+            ])
+        )
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('photos');
+
+    expect($correction->fresh()->submitted_at)->toBeNull()
+        ->and($experience->fresh()->status)->toBe(Experience::STATUS_REJECTED)
+        ->and($correction->moderations()->count())->toBe(0);
+})->with([
+    'unsupported MIME type' => ['mime_type', 'text/plain'],
+    'zero size' => ['file_size', 0],
+    'size above the limit' => ['file_size', PHP_INT_MAX],
+]);
+
+test('one valid photo allows submission alongside an invalid photo', function () {
+    [$owner, $experience, $revision] =
+        createScrum211SubmissionFixture();
+
+    $storePhoto = app(StorePhoto::class);
+    $invalidPhoto = $storePhoto->execute(
+        $owner,
+        $revision,
+        UploadedFile::fake()->image('invalida.jpg')
+    );
+    $invalidPhoto->update(['mime_type' => 'text/plain']);
+
+    $validPhoto = $storePhoto->execute(
+        $owner,
+        $revision,
+        UploadedFile::fake()->image('valida.jpg')
+    );
+
+    Storage::disk('experience_photos')->assertExists([$invalidPhoto->path, $validPhoto->path]);
+
+    $this->actingAs($owner)
+        ->postJson(
+            route('experiences.own.revisions.submissions.store', [
+                'experience' => $experience->id,
+                'revision' => $revision->id,
+            ])
+        )
+        ->assertOk()
+        ->assertJsonPath('revision.id', $revision->id)
+        ->assertJsonPath('experience.status', Experience::STATUS_PENDING);
+
+    expect($revision->fresh()->submitted_at)->not->toBeNull()
+        ->and($experience->fresh()->status)->toBe(Experience::STATUS_PENDING);
 });
 
 test('submitted revision cannot be submitted twice', function () {
