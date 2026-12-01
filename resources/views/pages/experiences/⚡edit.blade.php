@@ -61,15 +61,6 @@ new #[Title('Editar experiencia')] class extends Component
 
     public bool $configurationsSaved = false;
 
-    /**
-     * revision.photos de GetOwnExperienceDetail, solo para la carga inicial del componente de fotos
-     * (que las lista por nombre y tamaño). La página no las modifica.
-     *
-     * @var list<array{id: int, file_name: string, file_size: int}>
-     */
-    #[Locked]
-    public array $initialPhotos = [];
-
     public function mount(int $experience): void
     {
         $detail = app(GetOwnExperienceDetail::class)->execute($this->user(), $experience);
@@ -78,14 +69,6 @@ new #[Title('Editar experiencia')] class extends Component
         $this->revisionId = (int) $detail['revision']['id'];
         $this->experienceTitle = (string) $detail['revision']['title'];
         $this->canEdit = (bool) $detail['can_edit'];
-        $this->initialPhotos = array_values(array_map(
-            fn (array $photo): array => [
-                'id' => (int) $photo['id'],
-                'file_name' => (string) $photo['file_name'],
-                'file_size' => (int) $photo['file_size'],
-            ],
-            $detail['revision']['photos'],
-        ));
 
         $this->parameters = array_values(array_map(
             fn (array $parameter): array => $this->rowFromBackend($parameter, withObservation: true),
@@ -528,12 +511,12 @@ new #[Title('Editar experiencia')] class extends Component
         :description="__('Subí fotografías del resultado final. Cada foto se guarda en la revisión al subirla.')"
         class="mt-6"
     >
-        {{-- Componente anidado (SCRUM-90): llama a StorePhoto con la revisión resuelta antes de cada foto. --}}
+        {{-- Componente anidado (SCRUM-90): lee sus fotos con ListRevisionPhotos y llama a StorePhoto con la
+             revisión resuelta antes de cada foto. --}}
         <livewire:experience-form.photos
             :experience-id="$experienceId"
             :revision-id="$revisionId"
             :can-edit="$canEdit"
-            :initial-photos="$initialPhotos"
             :key="'experience-photos-'.$revisionId"
         />
     </x-experience-form.section>

@@ -64,16 +64,13 @@ function scrum90Experience(User $owner, bool $submitted = false): array
 
 /**
  * El componente tal como lo monta "Editar experiencia".
- *
- * @param  list<array<string, mixed>>  $initialPhotos
  */
-function scrum90Photos(User $user, ExperienceRevision $revision, bool $canEdit = true, array $initialPhotos = []): Testable
+function scrum90Photos(User $user, ExperienceRevision $revision, bool $canEdit = true): Testable
 {
     return Livewire::actingAs($user)->test('experience-form.photos', [
         'experienceId' => $revision->experience_id,
         'revisionId' => $revision->id,
         'canEdit' => $canEdit,
-        'initialPhotos' => $initialPhotos,
     ]);
 }
 
@@ -271,9 +268,8 @@ it('lista las fotos guardadas al cargar y la refresca después de subir', functi
         'file_size' => 2048,
     ]);
 
-    $page = scrum90Photos($owner, $revision, initialPhotos: [
-        ['id' => $existing->id, 'file_name' => 'existente.jpg', 'file_size' => 2048],
-    ]);
+    // La foto existente la lee el componente al montar (ListRevisionPhotos), no se la pasa la página.
+    $page = scrum90Photos($owner, $revision);
 
     expect($page->html())->toContain('data-photo-id="'.$existing->id.'"')
         ->and($page->html())->not->toContain('data-stored-empty');
@@ -288,7 +284,7 @@ it('lista las fotos guardadas al cargar y la refresca después de subir', functi
         ->and($page->html())->toContain('data-photo-id="'.$new->id.'"');
 });
 
-// 12. "Editar experiencia" incluye el componente con las fotos de la revisión (solo id, nombre y tamaño).
+// 12. "Editar experiencia" incluye el componente, que monta con las fotos de la revisión.
 it('la página de edición incluye el componente de fotos con las fotos de la revisión', function () {
     $owner = scrum90Owner();
     [$experience, $revision] = scrum90Experience($owner);
@@ -306,9 +302,13 @@ it('la página de edición incluye el componente de fotos con las fotos de la re
         ->assertSeeLivewire('experience-form.photos')
         ->assertSee('data-photo-id="'.$photo->id.'"', false);
 
-    Livewire::actingAs($owner)
-        ->test('pages::experiences.edit', ['experience' => $experience->id])
-        ->assertSet('initialPhotos', [['id' => $photo->id, 'file_name' => 'existente.jpg', 'file_size' => 2048]]);
+    scrum90Photos($owner, $revision)->assertSet('stored', [[
+        'id' => $photo->id,
+        'file_name' => 'existente.jpg',
+        'file_size' => 2048,
+        'alt_text' => null,
+        'v' => substr(sha1($photo->path), 0, 12),
+    ]]);
 });
 
 // 13. El aviso de que la foto es obligatoria para enviar a revisión se ve con y sin can_edit.

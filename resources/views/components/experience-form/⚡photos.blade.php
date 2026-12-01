@@ -1,10 +1,14 @@
 <?php
 
+use App\Actions\Experiences\DeleteExperiencePhoto;
 use App\Actions\Experiences\ListRevisionPhotos;
 use App\Actions\Experiences\ResolveEditableExperienceRevision;
 use App\Actions\Experiences\StorePhoto;
+use App\Actions\Experiences\UpdateExperiencePhotoMetadata;
+use App\Models\ExperienceRevision;
 use App\Models\Photo;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -19,7 +23,7 @@ use Livewire\WithFileUploads;
  * almacenamiento privado los decide el backend. Antes de cada StorePhoto la revisión cargada se vuelve a
  * resolver con ResolveEditableExperienceRevision (404 si no existe o es ajena, 403 si ya no es editable).
  * Ver, reemplazar, borrar y editar el texto alternativo u orden de las fotos guardadas es de SCRUM-93.
- * Uso: <livewire:experience-form.photos :experience-id :revision-id :can-edit :initial-photos />
+ * Uso: <livewire:experience-form.photos :experience-id :revision-id :can-edit />
  */
 new class extends Component
 {
@@ -36,11 +40,34 @@ new class extends Component
 
     /**
      * Fotos ya guardadas en la revisión, solo para listarlas por nombre y tamaño (sin miniaturas: SCRUM-93).
+     * alt_text y v (versión del archivo) se cargan ya para las miniaturas y el texto alternativo de SCRUM-93.
      *
-     * @var list<array{id: int, file_name: string, file_size: int}>
+     * @var list<array{id: int, file_name: string, file_size: int, alt_text: ?string, v: string}>
      */
     #[Locked]
     public array $stored = [];
+
+    /**
+     * SCRUM-93 — Borradores del texto alternativo, por id de foto (nunca por índice). Separados de $stored para
+     * que una recarga no pise lo que el usuario escribió en otras fotos y todavía no guardó.
+     *
+     * @var array<int, mixed>
+     */
+    public array $altTexts = [];
+
+    /** Id de la foto cuyo texto alternativo se guardó en el último intento (para su aviso role="status"). */
+    public ?int $altTextSavedId = null;
+
+    /**
+     * SCRUM-93 — Foto que se está por borrar (modal de confirmación). Locked: solo la cambia confirmDelete(),
+     * que la valida contra $stored; el cliente no puede apuntarla a otra foto.
+     */
+    #[Locked]
+    public ?int $confirmingDeletePhotoId = null;
+
+    /** Resultado del último borrado para el aviso role="status": 'deleted', 'missing' o null. */
+    #[Locked]
+    public ?string $deleteResult = null;
 
     /**
      * Selección del usuario (archivos temporales de Livewire, todavía no guardados en la revisión).
@@ -53,21 +80,23 @@ new class extends Component
     public ?int $uploadedCount = null;
 
     /**
-     * @param  list<array<string, mixed>>  $initialPhotos  revision.photos de GetOwnExperienceDetail (ya autorizado por la página).
+     * La revisión se busca por su id y el de la experiencia (no la última) y las fotos se listan con
+     * ListRevisionPhotos, que autoriza con `view`: así el montaje funciona también en solo lectura. No se usa
+     * ResolveEditableExperienceRevision porque con can_edit=false daría 403.
      */
-    public function mount(int $experienceId, int $revisionId, bool $canEdit, array $initialPhotos = []): void
+    public function mount(int $experienceId, int $revisionId, bool $canEdit, ListRevisionPhotos $listRevisionPhotos): void
     {
         $this->experienceId = $experienceId;
         $this->revisionId = $revisionId;
         $this->canEdit = $canEdit;
-        $this->stored = array_values(array_map(
-            fn (array $photo): array => [
-                'id' => (int) $photo['id'],
-                'file_name' => (string) $photo['file_name'],
-                'file_size' => (int) $photo['file_size'],
-            ],
-            $initialPhotos,
-        ));
+
+        $revision = ExperienceRevision::query()
+            ->whereKey($revisionId)
+            ->where('experience_id', $experienceId)
+            ->firstOrFail();
+
+        $this->stored = $this->storedFrom($listRevisionPhotos->execute($this->user(), $revision));
+        $this->syncAltTexts();
     }
 
     /**
@@ -143,17 +172,141 @@ new class extends Component
         }
 
         if ($uploaded > 0 && $revision !== null) {
-            $this->stored = $listRevisionPhotos->execute($user, $revision)
-                ->map(fn (Photo $photo): array => [
-                    'id' => $photo->id,
-                    'file_name' => $photo->file_name,
-                    'file_size' => $photo->file_size,
-                ])
-                ->values()
-                ->all();
+            $this->stored = $this->storedFrom($listRevisionPhotos->execute($user, $revision));
+            $this->syncAltTexts();
         }
 
         $this->uploadedCount = $uploaded;
+    }
+
+    /**
+     * SCRUM-93 — Guarda el texto alternativo de una foto. La revisión se resuelve de nuevo (404 si no existe o es
+     * ajena, 403 si ya no es editable) y la foto se busca dentro de esa revisión: una foto de otra revisión da 404.
+     * Vacío, solo espacios o un valor que no es texto se guarda como null; el máximo (255) lo valida el backend.
+     */
+    public function saveAltText(
+        int $photoId,
+        ResolveEditableExperienceRevision $resolveRevision,
+        UpdateExperiencePhotoMetadata $updateMetadata,
+        ListRevisionPhotos $listRevisionPhotos,
+    ): void {
+        $this->resetErrorBag("altTexts.{$photoId}");
+        $this->altTextSavedId = null;
+
+        $user = $this->user();
+        $revision = $resolveRevision->execute($user, $this->experienceId, $this->revisionId);
+        $photo = $revision->photos()->findOrFail($photoId);
+
+        $draft = $this->altTexts[$photoId] ?? null;
+        $value = is_string($draft) ? $draft : '';
+
+        try {
+            $updateMetadata->execute($user, $revision, $photo, ['alt_text' => trim($value) === '' ? null : $value]);
+        } catch (ValidationException $exception) {
+            // El backend usa la clave alt_text: se muestra bajo el campo de esa foto.
+            $this->addError("altTexts.{$photoId}", (string) Arr::first(Arr::flatten($exception->errors())));
+
+            return;
+        }
+
+        $this->stored = $this->storedFrom($listRevisionPhotos->execute($user, $revision));
+        $this->syncAltTexts(savedId: $photoId);
+        $this->altTextSavedId = $photoId;
+    }
+
+    /** Abre la confirmación solo para una foto que esté en la lista cargada. */
+    public function confirmDelete(int $photoId): void
+    {
+        $this->deleteResult = null;
+
+        if (! in_array($photoId, array_column($this->stored, 'id'), true)) {
+            return;
+        }
+
+        $this->confirmingDeletePhotoId = $photoId;
+        $this->modal('confirm-photo-delete')->show();
+    }
+
+    /** Cancelar, Esc o clic afuera: el modal se cierra en el navegador y acá solo se olvida la foto. */
+    public function cancelDelete(): void
+    {
+        $this->confirmingDeletePhotoId = null;
+    }
+
+    /**
+     * Borra la foto confirmada. La revisión se resuelve de nuevo (404/403) y la foto se busca dentro de ella.
+     * Si ya no está (por ejemplo, se borró en otra pestaña) no hay error: se avisa y se recarga el listado.
+     */
+    public function deletePhoto(
+        ResolveEditableExperienceRevision $resolveRevision,
+        DeleteExperiencePhoto $deletePhoto,
+        ListRevisionPhotos $listRevisionPhotos,
+    ): void {
+        $photoId = $this->confirmingDeletePhotoId;
+        $this->deleteResult = null;
+
+        if ($photoId === null) {
+            $this->modal('confirm-photo-delete')->close();
+
+            return;
+        }
+
+        $user = $this->user();
+        $revision = $resolveRevision->execute($user, $this->experienceId, $this->revisionId);
+        $photo = $revision->photos()->find($photoId);
+
+        if ($photo !== null) {
+            $deletePhoto->execute($user, $revision, $photo);
+        }
+
+        $this->confirmingDeletePhotoId = null;
+        $this->deleteResult = $photo === null ? 'missing' : 'deleted';
+        $this->stored = $this->storedFrom($listRevisionPhotos->execute($user, $revision));
+        $this->syncAltTexts();
+        $this->modal('confirm-photo-delete')->close();
+        $this->dispatch('photo-deleted');
+    }
+
+    /**
+     * Mismo armado al montar y al recargar. `v` es la versión del archivo para la URL de la miniatura:
+     * cambia solo cuando cambia el archivo (ReplacePhoto lo guarda con otro nombre) y no expone la ruta
+     * física. No se usa updated_at porque ReorderExperiencePhotos y el texto alternativo también lo cambian.
+     *
+     * @param  Collection<int, Photo>  $photos
+     * @return list<array{id: int, file_name: string, file_size: int, alt_text: ?string, v: string}>
+     */
+    private function storedFrom(Collection $photos): array
+    {
+        return $photos
+            ->map(fn (Photo $photo): array => [
+                'id' => $photo->id,
+                'file_name' => $photo->file_name,
+                'file_size' => $photo->file_size,
+                'alt_text' => $photo->alt_text,
+                'v' => substr(sha1($photo->path), 0, 12),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Un borrador por foto de $stored. Conserva lo escrito en las demás (si es texto) y toma el valor guardado
+     * solo para las fotos nuevas y para $savedId. Descarta los borradores de fotos que ya no están.
+     */
+    private function syncAltTexts(?int $savedId = null): void
+    {
+        $drafts = [];
+
+        foreach ($this->stored as $photo) {
+            $id = $photo['id'];
+            $current = $this->altTexts[$id] ?? null;
+
+            $drafts[$id] = $id !== $savedId && is_string($current)
+                ? $current
+                : (string) ($photo['alt_text'] ?? '');
+        }
+
+        $this->altTexts = $drafts;
     }
 
     private function user(): User
@@ -191,22 +344,136 @@ new class extends Component
         {{ __('Para enviar la experiencia a revisión vas a necesitar al menos una fotografía del resultado.') }}
     </p>
 
-    {{-- Fotos ya guardadas: solo nombre y tamaño. Verlas y reemplazarlas es de SCRUM-93. --}}
-    <div class="grid gap-2">
-        <p class="text-sm font-semibold text-[#334155] dark:text-zinc-200">
-            {{ __('Fotografías cargadas') }}
-        </p>
+    {{-- SCRUM-93 — Fotos guardadas: miniatura (URL protegida con la versión del archivo), nombre y tamaño.
+         El orden es el del backend; la primera es la portada de la experiencia. --}}
+    <div class="grid gap-3">
+        {{-- tabindex="-1": después de borrar, el foco vuelve acá (el botón que abrió el modal ya no existe). --}}
+        <div x-ref="storedHeading" tabindex="-1" x-data x-on:photo-deleted.window="$nextTick(() => $el.focus())" class="flex flex-wrap items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+            <p class="text-sm font-semibold text-[#334155] dark:text-zinc-200">
+                {{ __('Fotografías cargadas') }}
+            </p>
+
+            @unless ($canEdit)
+                <span data-read-only class="inline-flex items-center rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-[#334155] dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200">
+                    {{ __('Solo lectura') }}
+                </span>
+            @endunless
+        </div>
+
+        {{-- SCRUM-93 — Región en vivo persistente del borrado. --}}
+        <div role="status" id="photos-delete-status">
+            @if ($deleteResult === 'deleted')
+                <p data-delete-done class="text-sm font-medium text-emerald-700 dark:text-emerald-300">{{ __('Fotografía borrada.') }}</p>
+            @elseif ($deleteResult === 'missing')
+                <p data-delete-missing class="text-sm font-medium text-[#334155] dark:text-zinc-200">{{ __('Esa fotografía ya no estaba en la revisión (quizá se borró en otra pestaña). Actualizamos el listado.') }}</p>
+            @endif
+        </div>
 
         @if ($stored === [])
             <p data-stored-empty class="text-sm text-[#64748b] dark:text-zinc-400">
                 {{ __('Todavía no hay fotografías cargadas.') }}
             </p>
         @else
-            <ul data-stored-photos class="grid gap-1 text-sm text-[#334155] dark:text-zinc-300">
+            <p class="text-sm text-[#64748b] dark:text-zinc-400">
+                {{ __('La primera fotografía es la portada de la experiencia.') }}
+            </p>
+
+            <ul data-stored-photos class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ($stored as $photo)
-                    <li wire:key="stored-photo-{{ $photo['id'] }}" data-photo-id="{{ $photo['id'] }}" class="break-all">
-                        {{ $photo['file_name'] }}
-                        <span class="text-[#64748b] dark:text-zinc-400">({{ $formatSize($photo['file_size']) }})</span>
+                    <li wire:key="stored-photo-{{ $photo['id'] }}" data-photo-id="{{ $photo['id'] }}" class="grid min-w-0 gap-2 rounded-lg border border-slate-200 p-3 dark:border-zinc-700">
+                        <div x-data="{ unavailable: false }" class="relative grid aspect-[4/3] place-items-center overflow-hidden rounded bg-slate-50 dark:bg-zinc-900">
+                            <img
+                                src="{{ route('experience-photos.show', ['photo' => $photo['id'], 'v' => $photo['v']]) }}"
+                                alt="{{ filled($photo['alt_text']) ? $photo['alt_text'] : '' }}"
+                                loading="lazy"
+                                decoding="async"
+                                x-show="! unavailable"
+                                x-on:error="unavailable = true"
+                                x-init="$nextTick(() => { if ($el.complete && ! $el.naturalWidth) unavailable = true })"
+                                class="h-full w-full object-cover"
+                            />
+                            <span x-show="unavailable" style="display: none" class="px-3 text-center text-sm text-[#334155] dark:text-zinc-300">
+                                {{ __('Fotografía no disponible') }}
+                            </span>
+
+                            @if ($loop->first)
+                                <span data-cover class="absolute left-2 top-2 rounded-full bg-[#3156A3] px-2.5 py-0.5 text-xs font-semibold text-white">
+                                    {{ __('Portada') }}
+                                </span>
+                            @endif
+                        </div>
+
+                        <p class="break-all text-sm text-[#334155] dark:text-zinc-300">
+                            {{ $photo['file_name'] }}
+                            <span class="text-[#64748b] dark:text-zinc-400">({{ $formatSize($photo['file_size']) }})</span>
+                        </p>
+
+                        {{-- SCRUM-93 — Texto alternativo: enlazado por id de foto, guardado explícito por foto. --}}
+                        @if ($canEdit)
+                            @php
+                                $altId = 'photo-alt-'.$photo['id'];
+                                $altKey = 'altTexts.'.$photo['id'];
+                            @endphp
+
+                            <form wire:key="alt-form-{{ $photo['id'] }}" wire:submit="saveAltText({{ $photo['id'] }})" novalidate class="grid gap-2">
+                                <label for="{{ $altId }}" class="text-sm font-semibold text-[#334155] dark:text-zinc-200">
+                                    {{ __('Texto alternativo') }}
+                                </label>
+
+                                <p id="{{ $altId }}-help" class="text-xs text-[#64748b] dark:text-zinc-400">
+                                    {{ __('Describí en pocas palabras lo que se ve en la foto, para quien usa lector de pantalla.') }}
+                                </p>
+
+                                <input
+                                    id="{{ $altId }}"
+                                    type="text"
+                                    wire:model="{{ $altKey }}"
+                                    aria-describedby="{{ $altId }}-help @error($altKey) {{ $altId }}-error @enderror"
+                                    @error($altKey) aria-invalid="true" @enderror
+                                    class="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-[#172554] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] aria-[invalid=true]:border-red-500 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100"
+                                />
+
+                                @error($altKey)
+                                    <p id="{{ $altId }}-error" data-alt-error class="text-sm font-medium text-red-600 dark:text-red-400">{{ $message }}</p>
+                                @enderror
+
+                                {{-- Región en vivo persistente: existe siempre; solo el mensaje aparece al guardar. --}}
+                                <div id="{{ $altId }}-status" role="status">
+                                    @if ($altTextSavedId === $photo['id'])
+                                        <p data-alt-saved class="text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                                            {{ __('Texto alternativo guardado.') }}
+                                        </p>
+                                    @endif
+                                </div>
+
+                                <div>
+                                    <flux:button
+                                        type="submit"
+                                        size="sm"
+                                        class="min-h-11 w-full sm:w-auto"
+                                        wire:loading.attr="disabled"
+                                        wire:target="saveAltText({{ $photo['id'] }})"
+                                        aria-label="{{ __('Guardar texto alternativo de') }} {{ $photo['file_name'] }}"
+                                    >
+                                        {{ __('Guardar texto alternativo') }}
+                                    </flux:button>
+                                </div>
+                            </form>
+
+                            <div>
+                                <flux:button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    icon="trash"
+                                    class="min-h-11"
+                                    wire:click="confirmDelete({{ $photo['id'] }})"
+                                    aria-label="{{ __('Borrar la fotografía') }} {{ $photo['file_name'] }}"
+                                >
+                                    {{ __('Borrar') }}
+                                </flux:button>
+                            </div>
+                        @endif
                     </li>
                 @endforeach
             </ul>
@@ -331,5 +598,49 @@ new class extends Component
                 </flux:button>
             </div>
         </form>
+    @endif
+
+    {{-- SCRUM-93 — Un solo modal de confirmación para todas las fotos (scope: este componente). --}}
+    @if ($canEdit)
+        @php
+            $pendingDelete = collect($stored)->firstWhere('id', $confirmingDeletePhotoId);
+        @endphp
+
+        <flux:modal name="confirm-photo-delete" wire:close="cancelDelete" class="w-full max-w-md">
+            <div class="grid gap-4">
+                <flux:heading size="lg">{{ __('¿Borrar esta fotografía?') }}</flux:heading>
+
+                @if ($pendingDelete !== null)
+                    <p class="break-all text-sm text-[#334155] dark:text-zinc-300">
+                        {{ __('Se va a borrar') }} <strong data-delete-target>{{ $pendingDelete['file_name'] }}</strong>
+                        {{ __('de esta revisión. No se puede deshacer.') }}
+                    </p>
+
+                    @if (count($stored) === 1)
+                        <p data-last-photo-warning class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100">
+                            {{ __('Es la única fotografía cargada. Para enviar la experiencia a revisión vas a necesitar al menos una.') }}
+                        </p>
+                    @endif
+                @endif
+
+                {{-- "Cancelar" va primero en el DOM: es el que recibe el foco al abrir. --}}
+                <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
+                    <flux:modal.close>
+                        <flux:button type="button" variant="ghost" class="min-h-11 w-full sm:w-auto">{{ __('Cancelar') }}</flux:button>
+                    </flux:modal.close>
+
+                    <flux:button
+                        type="button"
+                        variant="danger"
+                        class="min-h-11 w-full bg-red-700! hover:bg-red-800! sm:w-auto"
+                        wire:click="deletePhoto"
+                        wire:loading.attr="disabled"
+                        wire:target="deletePhoto"
+                    >
+                        {{ __('Borrar fotografía') }}
+                    </flux:button>
+                </div>
+            </div>
+        </flux:modal>
     @endif
 </div>
