@@ -182,5 +182,13 @@
         @endpersist
 
         @fluxScripts
+
+        {{-- SCRUM-162: asistente de IA flotante, solo con el correo verificado (el componente también lo exige en boot()). @persist evita que se reinicie con wire:navigate. --}}
+        @if (auth()->user()->hasVerifiedEmail())
+            @persist('assistant')
+                <livewire:assistant />
+            @endpersist
+        @endif
+        {{-- Fin SCRUM-162 --}}
     </body>
 </html>
