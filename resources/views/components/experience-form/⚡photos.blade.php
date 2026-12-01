@@ -20,11 +20,12 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 /*
- * SCRUM-90 — Carga de fotografías de la revisión editable (componente anidado en "Editar experiencia").
- * Solo junta los archivos y llama a StorePhoto, uno por uno: el formato, el tamaño, la autorización y el
- * almacenamiento privado los decide el backend. Antes de cada StorePhoto la revisión cargada se vuelve a
- * resolver con ResolveEditableExperienceRevision (404 si no existe o es ajena, 403 si ya no es editable).
- * Ver, reemplazar, borrar y editar el texto alternativo u orden de las fotos guardadas es de SCRUM-93.
+ * SCRUM-90 / SCRUM-93 — Carga y gestión de fotografías de la revisión editable (componente anidado en
+ * "Editar experiencia"). Para subir, junta los archivos y llama a StorePhoto, uno por uno: el formato, el
+ * tamaño, la autorización y el almacenamiento privado los decide el backend. Antes de cada escritura la
+ * revisión cargada se vuelve a resolver con ResolveEditableExperienceRevision (404 si no existe o es ajena,
+ * 403 si ya no es editable). Las fotos guardadas se ven con miniatura y se reemplazan, se borran o se les
+ * edita el texto alternativo y el orden (SCRUM-93).
  * Uso: <livewire:experience-form.photos :experience-id :revision-id :can-edit />
  */
 new class extends Component
@@ -41,8 +42,8 @@ new class extends Component
     public bool $canEdit = false;
 
     /**
-     * Fotos ya guardadas en la revisión, solo para listarlas por nombre y tamaño (sin miniaturas: SCRUM-93).
-     * alt_text y v (versión del archivo) se cargan ya para las miniaturas y el texto alternativo de SCRUM-93.
+     * Fotos ya guardadas en la revisión, con la miniatura (v), el nombre, el tamaño y el texto alternativo,
+     * en el orden del backend.
      *
      * @var list<array{id: int, file_name: string, file_size: int, alt_text: ?string, v: string}>
      */
@@ -140,7 +141,8 @@ new class extends Component
     }
 
     /**
-     * Guarda cada foto seleccionada con StorePhoto (texto alternativo y orden en null: orden de subida).
+     * Guarda cada foto seleccionada con StorePhoto (sin texto alternativo; el backend le asigna la posición
+     * siguiente, así queda al final del listado).
      * Cada foto es una operación aparte: las válidas se guardan y salen de la selección; las rechazadas
      * quedan seleccionadas con su error en photos.N (N = su posición en la selección que queda).
      */
@@ -517,7 +519,7 @@ new class extends Component
             @endunless
         </div>
 
-        {{-- SCRUM-93 — Región en vivo persistente de los avisos de la lista (borrado y reemplazo). --}}
+        {{-- SCRUM-93 — Región en vivo persistente de los avisos de la lista (borrado, reemplazo y orden). --}}
         <div role="status" id="photos-list-status">
             @if ($listNotice === 'deleted')
                 <p data-delete-done class="text-sm font-medium text-emerald-700 dark:text-emerald-300">{{ __('Fotografía borrada.') }}</p>

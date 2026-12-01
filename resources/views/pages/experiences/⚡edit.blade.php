@@ -13,7 +13,8 @@ use Livewire\Component;
 
 /*
  * SCRUM-87 — Editar la revisión vigente de una experiencia propia: parámetros técnicos y
- * configuraciones Hatch. SCRUM-90: la carga de fotografías es un componente anidado aparte
+ * configuraciones Hatch. SCRUM-90 y SCRUM-93: la carga y la gestión de fotografías (miniaturas,
+ * reemplazo, borrado, texto alternativo y orden) son un componente anidado aparte
  * (<livewire:experience-form.photos>), con su propio estado, errores y guardado.
  * Datos descriptivos y técnicos, listado y navegación son de SCRUM-216.
  * Precarga con GetOwnExperienceDetail (solo experiencias propias: 404 si es ajena) y guarda con
@@ -511,8 +512,9 @@ new #[Title('Editar experiencia')] class extends Component
         :description="__('Subí fotografías del resultado final. Cada foto se guarda en la revisión al subirla.')"
         class="mt-6"
     >
-        {{-- Componente anidado (SCRUM-90): lee sus fotos con ListRevisionPhotos y llama a StorePhoto con la
-             revisión resuelta antes de cada foto. --}}
+        {{-- Componente anidado (SCRUM-90 y SCRUM-93): lista con ListRevisionPhotos y guarda con StorePhoto,
+             ReplacePhoto, DeleteExperiencePhoto, UpdateExperiencePhotoMetadata y ReorderExperiencePhotos,
+             resolviendo la revisión editable antes de cada escritura. --}}
         <livewire:experience-form.photos
             :experience-id="$experienceId"
             :revision-id="$revisionId"
