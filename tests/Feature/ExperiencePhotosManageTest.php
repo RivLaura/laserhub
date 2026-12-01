@@ -712,8 +712,8 @@ it('reemplaza el archivo conservando la foto, su posición y su texto alternativ
         ->and($page->html())->toContain('data-replace-done');
 });
 
-// 30. Archivo inválido (pdf o más de 5 MB): error del backend bajo esa foto, con aria-invalid; la foto y su archivo
-//     no cambian y no queda ningún archivo nuevo.
+// 30. Archivo inválido (pdf, más de 5 MB, gif o .jpg con tipo PDF): error del backend bajo esa foto, con
+//     aria-invalid; la foto y su archivo no cambian y no queda ningún archivo nuevo.
 it('no reemplaza con un archivo inválido y muestra el error bajo esa foto', function (Closure $makeFile) {
     $owner = scrum93Owner();
     [, $revision] = scrum93Experience($owner);
@@ -738,6 +738,11 @@ it('no reemplaza con un archivo inválido y muestra el error bajo esa foto', fun
 })->with([
     'pdf' => [fn () => UploadedFile::fake()->create('documento.pdf', 10, 'application/pdf')],
     'más de 5 MB' => [fn () => UploadedFile::fake()->image('grande.jpg')->size(6000)],
+    // SCRUM-186: imagen de un formato que no está en config('photos.allowed_extensions').
+    'gif' => [fn () => UploadedFile::fake()->image('animada.gif')],
+    // SCRUM-186: extensión .jpg con tipo PDF. Fuera de los tests Livewire detecta el tipo por el contenido;
+    // en los tests usa el tipo que declara el archivo falso, por eso se declara application/pdf.
+    'jpg que es pdf' => [fn () => UploadedFile::fake()->create('foto.jpg', 10, 'application/pdf')],
 ]);
 
 // 31. Sin archivo elegido: error bajo esa foto y nada cambia.
