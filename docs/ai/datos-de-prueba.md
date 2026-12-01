@@ -1,6 +1,6 @@
 # Datos de prueba para la IA (SCRUM-202)
 
-`AiExperienceSeeder` carga experiencias controladas, en todos los estados, para las pruebas del módulo de IA y para la demostración. Sirven para verificar que el asistente use como conocimiento **solo las experiencias aprobadas, con su revisión vigente aprobada**.
+`AiExperienceSeeder` carga experiencias controladas, en todos los estados, para las pruebas del módulo de IA. Sirven para verificar que el asistente use como conocimiento **solo las experiencias aprobadas, con su revisión vigente aprobada**.
 
 Todo se crea con las Actions del dominio (crear, cargar parámetros y Hatch, subir la foto, enviar, aprobar, rechazar, corregir, modificar y eliminar), con las mismas validaciones y autorizaciones que en la aplicación. El seeder también carga los catálogos (`AiCatalogSeeder`: tecnologías, máquinas, software, materiales base y tipos de trabajo) y los roles (`RolePermissionSeeder`). No crea categorías (SCRUM-136).
 
@@ -31,43 +31,27 @@ Para probar "material sin experiencias": **no hay experiencias de Corcho ni de T
 Los correos usan el dominio reservado `.test`, que no puede recibir correo real. El seeder crea las cuentas verificadas y con su rol, **solo si no existen**.
 
 **Contraseña:** no está escrita en el código ni en este documento.
-- Si definís `AI_DEMO_PASSWORD` en tu `.env` local (ver `.env.example`), los tres usuarios usan esa contraseña. Tiene que tener al menos 12 caracteres y no puede ser `password`; si no cumple, el seeder aborta sin escribir nada.
+- Si definís `AI_DEMO_PASSWORD` en la configuración privada de testing (ver `.env.example`), los tres usuarios usan esa contraseña. Tiene que tener al menos 12 caracteres y no puede ser `password`; si no cumple, el seeder aborta sin escribir nada.
 - Si la dejás vacía, el seeder genera una aleatoria de 20 caracteres y la muestra **una sola vez** en la consola. No se guarda en ningún lado: anotala o definí `AI_DEMO_PASSWORD` antes de cargar.
 
 ## Seguridad
 
-- **Solo local y testing.** `AiExperienceSeeder` tiene una lista de entornos permitidos (`ALLOWED_ENVIRONMENTS = ['local', 'testing']`). En cualquier otro (producción, staging, etc.) avisa y no escribe nada: ni roles, ni catálogos, ni usuarios, ni experiencias. `DatabaseSeeder` no lo llama (SCRUM-224): se carga a mano con `db:seed --class=AiExperienceSeeder`.
+- **Solo testing.** `AiExperienceSeeder` tiene una lista de entornos permitidos (`ALLOWED_ENVIRONMENTS = ['testing']`). En cualquier otro (producción, staging, etc.) avisa y no escribe nada: ni roles, ni catálogos, ni usuarios, ni experiencias. `DatabaseSeeder` no lo llama (SCRUM-224): se carga a mano con `db:seed --class=AiExperienceSeeder`.
 - **Nunca modifica una cuenta existente.** No verifica correos, no asigna roles y no cambia contraseñas de cuentas que ya estaban. Si un correo demo ya existe y no es parte de una carga demo completa anterior (sin verificar, sin el rol, con otro rol o sin las experiencias demo), aborta con *"La cuenta X ya existe y no fue creada por este seeder; no se modifica"* sin escribir nada.
-- **Credenciales solo locales.** La contraseña demo vale solo para tu base local y no se versiona.
+- **Credenciales solo locales.** La contraseña demo vale solo para tu base aislada de testing y no se versiona.
 - **No copies una base local con datos demo** a un entorno compartido, de staging o de producción: llevaría usuarios con credenciales conocidas y experiencias ilustrativas.
-- **Los datos son ilustrativos** y no deben formar parte de la base de conocimiento real del asistente: sirven solo para pruebas y demostración.
+- **Los datos son ilustrativos** y no deben formar parte de la base de conocimiento real del asistente: sirven para pruebas.
 - **Todo o nada.** Los usuarios demo, sus roles y todos los escenarios se crean en una sola transacción. Si algo falla, no queda nada, tampoco las fotos en el disco.
 
 ## Comandos
 
-Desde SCRUM-224, `DatabaseSeeder` carga solo los roles y los catálogos funcionales, no los datos demo. El flujo completo, en este orden:
+Para ejecutar los fixtures, usá el entorno de testing aislado de la suite:
 
 ```bash
-# 1. Recrear toda la base (BORRA todos los datos locales): roles y catálogos.
-./vendor/bin/sail artisan migrate:fresh --seed
-
-# 2. Cargar los datos de prueba de IA (no borra nada).
-./vendor/bin/sail artisan db:seed --class=AiExperienceSeeder
-
-# 3. Generar los embeddings de las experiencias publicables (SCRUM-192).
-#    Requiere un proveedor de IA disponible (ver docs/ai/embeddings.md).
-./vendor/bin/sail artisan ai:embeddings:generate
+./vendor/bin/sail pest tests/Feature/Ai/AiSeedersTest.php
 ```
 
-Si la base ya tiene lo del paso 1, alcanza con los pasos 2 y 3.
-
-El seeder es idempotente y compara contra la carga completa esperada (el título, el estado y si está eliminada cada una de las 17 experiencias demo):
-
-- Si no hay ningún dato demo, crea todo.
-- Si ya está la carga completa, no hace nada y avisa *"Los datos de prueba de IA ya existen; usá migrate:fresh --seed y después db:seed --class=AiExperienceSeeder para recrearlos"*.
-- Si hay una carga parcial o inconsistente, aborta con *"Carga demo incompleta: …; usá migrate:fresh --seed y después db:seed --class=AiExperienceSeeder"*.
-
-Los embeddings no los genera el seeder: con los datos ya cargados, `ai:embeddings:generate` vectoriza las 10 publicables.
+Para cargarlos manualmente, el comando es `db:seed --class=AiExperienceSeeder --env=testing`, con las migraciones aplicadas y una conexión de testing aislada y configurada. Si encuentra las 17 experiencias esperadas con sus estados, conserva los datos. Ante una carga parcial o incompatible, aborta. La demostración local se carga mediante [SampleDataSeeder](../../README.md#datos-de-demostración-del-tif).
 
 Al terminar una carga muestra una tabla con el título, el material, la tecnología, el estado y la versión vigente de cada experiencia.
 
@@ -75,4 +59,4 @@ Las fotos se guardan en el disco privado `experience_photos`.
 
 ## Créditos de las fotos
 
-Las 8 fotos de `database/seeders/images/` son de Wikimedia Commons, con licencias CC BY, CC BY-SA o de dominio público, y se usan sin modificaciones. Autoría y licencia de cada una: [CREDITOS.md](../../database/seeders/images/CREDITOS.md). Ilustran el tipo de trabajo; no son el resultado exacto de cada experiencia.
+Las 8 fotos originales de `database/seeders/images/` son de Wikimedia Commons, con licencias CC BY, CC BY-SA o de dominio público, y se usan sin modificaciones. Autoría y licencia de cada una: [CREDITOS.md](../../database/seeders/images/CREDITOS.md). Ilustran el tipo de trabajo; no son el resultado exacto de cada experiencia.

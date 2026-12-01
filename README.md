@@ -404,13 +404,21 @@ En una instalación existente, aplicá las migraciones normales y completá los 
 
 La carga funcional puede repetirse en cualquier entorno autorizado por el operador. Crea los valores faltantes activos y conserva los identificadores, atributos, estados, marcas de tiempo y asociaciones existentes. Las categorías se gestionan mediante las operaciones administrativas. Si corresponde actualizar los permisos, ejecutá `RolePermissionSeeder` por separado.
 
-Cargá las experiencias de demostración explícitamente en `local` o `testing`:
+### Datos de demostración del TIF
+
+En una base local dedicada a la demostración, con las migraciones aplicadas, ejecutá:
 
 ```bash
-./vendor/bin/sail artisan db:seed --class=AiExperienceSeeder
+./vendor/bin/sail artisan db:seed --class=SampleDataSeeder --no-interaction
 ```
 
-`AiExperienceSeeder` inicializa los datos de demostración y usa `AiCatalogSeeder` para reutilizar los catálogos funcionales y agregar nueve máquinas y cinco entradas de software. Ambos seeders aplican la restricción a `local` y `testing` antes de escribir, incluso si se fuerza la ejecución de Artisan. Ejecutá las cargas complementarias de IA de manera serializada. La unicidad por nombre protege los catálogos funcionales contra duplicados, aunque una sesión concurrente puede fallar y requerir un reintento en una transacción nueva.
+La carga inicializa los roles cuando faltan, reutiliza el catálogo funcional y prepara cuatro cuentas, cinco categorías y diecinueve experiencias. Los correos usan el dominio reservado `comunidad-laser.test`. Las imágenes son recreaciones generadas para el TIF y los valores técnicos son ficticios. Consultá la [procedencia de las imágenes](database/seeders/images/CREDITOS.md).
+
+En tu `.env` privado podés establecer `DEMO_ADMIN_PASSWORD` para Valeria y `DEMO_USER_PASSWORD` para Lucía, Martín y Camila. Los valores configurados se guardan con hashing y nunca se imprimen. Si una variable se deja vacía, se genera una contraseña aleatoria para cada cuenta nueva de ese grupo y se muestra una sola vez. Después de editar el `.env`, ejecutá `./vendor/bin/sail artisan config:clear` si había configuración en caché. Estas variables se aplican al crear las cuentas. Para cambiar contraseñas de cuentas ya cargadas se requiere una actualización explícita.
+
+Ejecutá la carga de forma serializada. Una repetición reconoce el conjunto por los títulos de la primera revisión y sus autores. Conserva los registros y las contraseñas. Una base con experiencias ajenas, una carga parcial o perfiles demo incompatibles se rechaza. La carga no genera embeddings. El asistente y la comunidad consultan las mismas trece experiencias publicables mediante el filtro vigente.
+
+`AiExperienceSeeder` y `AiCatalogSeeder` se ejecutan exclusivamente en `testing` y se reservan para los [fixtures de IA](docs/ai/datos-de-prueba.md). Usá una base de testing aislada para esos fixtures.
 
 ---
 

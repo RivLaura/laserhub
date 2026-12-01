@@ -16,6 +16,7 @@ use App\Models\WorkType;
 use Database\Seeders\AiCatalogSeeder;
 use Database\Seeders\AiExperienceSeeder;
 use Database\Seeders\RolePermissionSeeder;
+use Database\Seeders\UserSeeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -230,24 +231,34 @@ test('correr el seeder dos veces no duplica nada', function () {
     expect(seededCounts())->toBe($first);
 });
 
-test('fuera de local y testing el seeder no escribe nada', function (string $environment) {
+test('fuera de testing el seeder no escribe nada', function (string $environment) {
     inEnvironment($environment, function () use ($environment) {
         $this->artisan('db:seed', ['--class' => AiExperienceSeeder::class, '--force' => true])
-            ->expectsOutputToContain("AiExperienceSeeder solo se ejecuta en local o testing (entorno actual: {$environment}).")
+            ->expectsOutputToContain("AiExperienceSeeder solo se ejecuta en testing (entorno actual: {$environment}).")
             ->assertExitCode(0);
     });
 
     expectNothingSeeded();
     expect(Role::count())->toBe(0);
-})->with(['production', 'staging']);
+})->with(['production', 'staging', 'local']);
 
-test('en local y testing el seeder carga los datos', function (string $environment) {
-    inEnvironment($environment, fn () => $this->seed(AiExperienceSeeder::class));
+test('en testing el seeder carga los datos', function () {
+    $this->seed(AiExperienceSeeder::class);
 
     expect(Experience::withTrashed()->count())->toBe(17)
         ->and(Role::count())->toBeGreaterThan(0)
         ->and(Material::count())->toBeGreaterThan(0);
-})->with(['local', 'testing']);
+});
+
+test('los fixtures de IA omiten una base que contiene una cuenta de la demostración del TIF', function () {
+    User::factory()->create(['email' => UserSeeder::FIRST_AUTHOR_EMAIL]);
+    $before = seededCounts();
+
+    $this->seed([AiCatalogSeeder::class, AiExperienceSeeder::class]);
+
+    expect(seededCounts())->toBe($before);
+    expectNothingSeeded();
+});
 
 test('aborta sin tocar una cuenta existente con un correo demo sin verificar y sin rol', function () {
     $user = User::factory()->unverified()->create(['email' => AiExperienceSeeder::AUTHOR_EMAIL]);
@@ -422,9 +433,9 @@ test('direct AI catalog loads reuse functional records and preserve complementar
 test('direct AI catalog seeding refuses other environments even when forced', function (string $environment) {
     inEnvironment($environment, function () use ($environment) {
         $this->artisan('db:seed', ['--class' => AiCatalogSeeder::class, '--force' => true])
-            ->expectsOutput("AiCatalogSeeder solo se ejecuta en local o testing (entorno actual: {$environment}).")
+            ->expectsOutput("AiCatalogSeeder solo se ejecuta en testing (entorno actual: {$environment}).")
             ->assertSuccessful();
     });
 
     expect(seededCounts())->each->toBe(0);
-})->with(['production', 'staging', 'unrecognized']);
+})->with(['production', 'staging', 'unrecognized', 'local']);

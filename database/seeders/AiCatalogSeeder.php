@@ -36,9 +36,15 @@ class AiCatalogSeeder extends Seeder
     {
         if (! app()->environment(AiExperienceSeeder::ALLOWED_ENVIRONMENTS)) {
             $this->command?->warn(sprintf(
-                'AiCatalogSeeder solo se ejecuta en local o testing (entorno actual: %s).',
+                'AiCatalogSeeder solo se ejecuta en testing (entorno actual: %s).',
                 app()->environment(),
             ));
+
+            return;
+        }
+
+        if (SampleDataSeeder::hasDemoAccounts()) {
+            $this->command?->warn('La base contiene cuentas de demostración del TIF. Usá una base de testing aislada para los fixtures de IA.');
 
             return;
         }

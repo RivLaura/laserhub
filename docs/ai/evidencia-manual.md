@@ -37,10 +37,10 @@ Las preguntas son las mismas del test:
 3. Datos de prueba, sin borrar la base:
 
    ```bash
-   ./vendor/bin/sail artisan db:seed --class=AiExperienceSeeder
+   ./vendor/bin/sail artisan db:seed --class=SampleDataSeeder
    ```
 
-   Si ya estaban cargados, responde "Los datos de prueba de IA ya existen…" y no toca nada. **Ignorá la sugerencia de `migrate:fresh` del mensaje:** con los datos existentes alcanza. La contraseña de los usuarios demo es la de `AI_DEMO_PASSWORD`, o la que mostró el seeder la primera vez ([datos-de-prueba.md](datos-de-prueba.md)).
+   Si las experiencias ya estaban cargadas, se conservan. Las contraseñas son las que mostró `UserSeeder` la primera vez.
 
 4. Índice de embeddings para los dos proveedores:
 
@@ -48,7 +48,7 @@ Las preguntas son las mismas del test:
    ./vendor/bin/sail artisan ai:embeddings:generate
    ```
 
-   Esperado: 10 experiencias publicables, con una línea por proveedor (`gemini` y `ollama`).
+   Esperado: 13 experiencias publicables, con una línea por proveedor (`gemini` y `ollama`).
 
 5. Verificar la cadena:
 
@@ -56,7 +56,7 @@ Las preguntas son las mismas del test:
    ./vendor/bin/sail artisan ai:ping
    ```
 
-6. Iniciar sesión en el navegador con un usuario demo verificado (por ejemplo, `autora.ia@comunidad-laser.test`) y abrir las herramientas de desarrollo: pestañas **Console** y **Network**.
+6. Iniciar sesión en el navegador con un usuario demo verificado (por ejemplo, `lucia.benitez@comunidad-laser.test`) y abrir las herramientas de desarrollo: pestañas **Console** y **Network**.
 
 ## 2. Funciones para la consola
 

@@ -156,17 +156,17 @@ Después de editar el `.env`: `./vendor/bin/sail artisan config:clear`.
    ./vendor/bin/sail logs ollama-init | tail -3   # "Modelos listos: llama3.2, nomic-embed-text"
    ```
 
-3. **Migraciones y datos**, siguiendo el flujo de SCRUM-224 ([datos-de-prueba.md](datos-de-prueba.md#comandos)). `DatabaseSeeder` carga solo los roles y los catálogos; los datos demo de IA se cargan aparte, a mano:
+3. **Migraciones y datos**, siguiendo el flujo de SCRUM-224 ([datos-de-prueba.md](datos-de-prueba.md#comandos)). `DatabaseSeeder` carga solo los roles y los catálogos; los datos de demostración se cargan aparte:
 
    ```bash
    ./vendor/bin/sail artisan migrate              # base nueva o migraciones pendientes
    ./vendor/bin/sail artisan db:seed              # DatabaseSeeder: roles y catálogos
-   ./vendor/bin/sail artisan db:seed --class=AiExperienceSeeder
+   ./vendor/bin/sail artisan db:seed --class=SampleDataSeeder
    ```
 
    Si los datos demo ya están, el seeder avisa "ya existen" y no toca nada.
 
-4. **Índice de embeddings** (10 experiencias publicables por proveedor):
+4. **Índice de embeddings** (13 experiencias publicables por proveedor):
 
    ```bash
    ./vendor/bin/sail artisan ai:embeddings:generate
@@ -180,7 +180,7 @@ Después de editar el `.env`: `./vendor/bin/sail artisan config:clear`.
 
 6. **Salud del asistente.** Con la sesión iniciada en el navegador, `GET /assistant/health` debe dar 200 con `ok` o `degraded`.
 
-7. **Consulta de prueba.** Iniciar sesión con un usuario demo (`autora.ia@comunidad-laser.test`) y, desde la consola del navegador, `preguntar('grabar madera de pino con diodo')`. Las funciones `fetch` con CSRF y lo que se espera de cada caso están en [evidencia-manual.md](evidencia-manual.md).
+7. **Consulta de prueba.** Iniciar sesión con un usuario demo (`lucia.benitez@comunidad-laser.test`) y, desde la consola del navegador, `preguntar('grabar madera de pino con diodo')`. Las funciones `fetch` con CSRF y lo que se espera de cada caso están en [evidencia-manual.md](evidencia-manual.md).
 
 ## 5. Comandos
 
@@ -230,7 +230,7 @@ Cada punto se verificó contra el código o los docs indicados.
 - **El tope diario es una ventana de 24 h.** `Limit::perDay` del limitador de Laravel cuenta 24 h desde la primera consulta de la ventana; no se reinicia a medianoche (`AppServiceProvider::configureAssistantRateLimit`).
 - **Health se cachea 30 s** (`AI_HEALTH_CACHE_SECONDS`). Además, el mensaje de `degraded` ("funciona con el proveedor de respaldo…") es impreciso cuando el principal responde pero solo está en pausa: el estado se calcula así aunque no haya un alternativo disponible (`ChatbotService`, cálculo del estado general).
 - **`ai:embeddings:generate` sin la tabla** muestra la excepción completa de Laravel, con la traza, porque el comando no captura ese error (`routes/console.php`). La solución es la migración pendiente (sección 7).
-- **Indexar al moderar con `AI_EMBEDDINGS_QUEUE=sync`:** aprobar una experiencia espera a que se vectorice. En producción conviene una cola (por ejemplo `database`) con un worker (`queue:work`) ([embeddings.md](embeddings.md#sincronización-al-moderar)). Como `AiExperienceSeeder` aprueba con las Actions reales, sembrar en local con `AI_EMBEDDINGS_AUTO_GENERATE=true` (el valor de `.env.example`) llama al proveedor de embeddings durante la carga.
+- **Indexar al moderar con `AI_EMBEDDINGS_QUEUE=sync`:** aprobar una experiencia espera a que se vectorice. En producción conviene una cola (por ejemplo `database`) con un worker (`queue:work`) ([embeddings.md](embeddings.md#sincronización-al-moderar)). `SampleDataSeeder` prepara los datos locales sin generar embeddings.
 - **El umbral de 0.77 es un compromiso.** Con 0.77, ninguna experiencia incorrecta queda por encima, pero en **22** preguntas del banco alguna correcta queda por debajo. Esas correctas las sigue trayendo la búsqueda estructurada (corrida del benchmark con Gemini del 27/11/2026, [calibracion.md](calibracion.md#similitudes-y-umbral-de-gemini)).
 - **Preguntas que fallan, documentadas:**
   - "cortar policarbonato con CO2": da `partial` en vez de `insufficient`. Está fuera del catálogo y no se detecta como material, así que el corte con CO2 de acrílico y de MDF cuenta como evidencia parcial.
