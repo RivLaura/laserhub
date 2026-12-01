@@ -52,6 +52,18 @@ test('verified owner can update current pending revision', function () {
         ->allows('update', $revision))->toBeTrue();
 });
 
+test('owner cannot authorize a reloaded revision of a soft deleted experience', function (string $ability) {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+
+    $revision = createRevisionForPolicyTest($owner);
+    $revision->experience()->firstOrFail()->delete();
+    $reloadedRevision = ExperienceRevision::query()->findOrFail($revision->id);
+
+    expect($reloadedRevision->experience)->toBeNull();
+    expect(Gate::forUser($owner)->allows($ability, $reloadedRevision))->toBeFalse();
+})->with(['view', 'update']);
+
 test('other users cannot modify an experience revision', function () {
     $owner = User::factory()->create();
     $owner->assignRole('usuario');
