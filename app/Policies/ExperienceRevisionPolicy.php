@@ -17,7 +17,7 @@ class ExperienceRevisionPolicy
     ): bool {
         $experience = $revision->experience;
 
-        if ($experience->trashed()) {
+        if ($experience === null || $experience->trashed()) {
             return false;
         }
 
@@ -39,7 +39,7 @@ class ExperienceRevisionPolicy
         // Los demás usuarios solo consultan la revisión
         // vigente y efectivamente aprobada.
         return $experience->status === Experience::STATUS_APPROVED
-            && $this->isLatestRevision($revision)
+            && $this->isLatestRevision($experience, $revision)
             && $revision->moderations()
                 ->where('decision', Experience::STATUS_APPROVED)
                 ->exists();
@@ -55,8 +55,12 @@ class ExperienceRevisionPolicy
     ): bool {
         $experience = $revision->experience;
 
+        if ($experience === null || $experience->trashed()) {
+            return false;
+        }
+
         return $user->can('update', $experience)
-            && $this->isLatestRevision($revision)
+            && $this->isLatestRevision($experience, $revision)
             && $revision->submitted_at === null
             && ! $revision->moderations()->exists();
     }
@@ -65,9 +69,10 @@ class ExperienceRevisionPolicy
      * Comprueba que sea la revisión vigente.
      */
     private function isLatestRevision(
+        Experience $experience,
         ExperienceRevision $revision
     ): bool {
-        $latestRevisionId = $revision->experience
+        $latestRevisionId = $experience
             ->revisions()
             ->orderByDesc('version_number')
             ->value('id');
