@@ -61,7 +61,7 @@ use Throwable;
 class AiExperienceSeeder extends Seeder
 {
     /** Entornos donde se permite cargar los datos demo (lista de permitidos, no de excluidos). */
-    public const ALLOWED_ENVIRONMENTS = ['local', 'testing'];
+    public const ALLOWED_ENVIRONMENTS = ['testing'];
 
     /** Largo mínimo de AI_DEMO_PASSWORD. */
     public const MIN_PASSWORD_LENGTH = 12;
@@ -90,9 +90,15 @@ class AiExperienceSeeder extends Seeder
         // 1. Entorno: antes de cualquier escritura (ni roles, ni catálogos, ni usuarios).
         if (! app()->environment(self::ALLOWED_ENVIRONMENTS)) {
             $this->command?->warn(sprintf(
-                'AiExperienceSeeder solo se ejecuta en local o testing (entorno actual: %s).',
+                'AiExperienceSeeder solo se ejecuta en testing (entorno actual: %s).',
                 app()->environment(),
             ));
+
+            return;
+        }
+
+        if (SampleDataSeeder::hasDemoAccounts()) {
+            $this->command?->warn('La base contiene cuentas de demostración del TIF. Usá una base de testing aislada para los fixtures de IA.');
 
             return;
         }
@@ -101,7 +107,7 @@ class AiExperienceSeeder extends Seeder
         $configuredPassword = $this->configuredPassword();
 
         if ($this->existingDemoLoadIsComplete()) {
-            $this->command?->warn('Los datos de prueba de IA ya existen; usá migrate:fresh --seed y después db:seed --class=AiExperienceSeeder para recrearlos.');
+            $this->command?->warn('Los datos de prueba de IA ya existen en esta base de testing.');
 
             return;
         }
@@ -489,7 +495,7 @@ class AiExperienceSeeder extends Seeder
             $unexpected = array_values(array_diff($actual, $expected));
 
             throw new RuntimeException(sprintf(
-                'Carga demo incompleta: hay %d de %d cuentas demo y %d de %d experiencias esperadas (faltan o difieren %d, sobran %d); usá migrate:fresh --seed y después db:seed --class=AiExperienceSeeder.',
+                'Carga demo incompleta: hay %d de %d cuentas demo y %d de %d experiencias esperadas (faltan o difieren %d, sobran %d). Usá una base de testing aislada y vacía.',
                 $existing->count(),
                 count($this->expectedDemoRoles()),
                 count($actual),
@@ -521,7 +527,7 @@ class AiExperienceSeeder extends Seeder
     private function foreignAccount(?User $user): RuntimeException
     {
         return new RuntimeException(sprintf(
-            'La cuenta %s ya existe y no fue creada por este seeder; no se modifica. Eliminala o usá migrate:fresh --seed y después db:seed --class=AiExperienceSeeder.',
+            'La cuenta %s ya existe y no fue creada por este seeder; no se modifica. Usá una base de testing aislada y vacía.',
             $user?->email,
         ));
     }
