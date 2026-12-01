@@ -12,7 +12,9 @@ use App\Models\TechnicalParameter;
 use App\Models\User;
 use App\Models\WorkType;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -154,8 +156,61 @@ test('revision version must be unique inside the same experience', function () {
         'result' => 'Resultado de prueba',
     ];
 
-    ExperienceRevision::create($data);
+    $firstRevision = ExperienceRevision::create($data);
+
+    $otherExperience = Experience::create([
+        'user_id' => $user->id,
+        'status' => 'pending',
+    ]);
+
+    $otherRevision = ExperienceRevision::create([
+        ...$data,
+        'experience_id' => $otherExperience->id,
+    ]);
+
+    expect($otherRevision->fresh()->version_number)->toBe($firstRevision->version_number)
+        ->and($otherRevision->experience->is($otherExperience))->toBeTrue();
 
     expect(fn () => ExperienceRevision::create($data))
-        ->toThrow(QueryException::class);
+        ->toThrow(function (UniqueConstraintViolationException $exception) {
+            expect($exception->errorInfo[2])
+                ->toMatch('/experience_revisions[._]experience_id.*version_number/i');
+        });
 });
+
+test('database rejects orphaned experience relations', function (string $table, array $attributes) {
+    expect(fn () => DB::table($table)->insert($attributes))
+        ->toThrow(function (QueryException $exception) {
+            expect($exception->errorInfo[0])->toBe('23000')
+                ->and($exception->errorInfo[2])->toMatch('/foreign key constraint fail/i');
+        });
+
+    $this->assertDatabaseMissing($table, $attributes);
+})->with([
+    'experience without an existing author' => [
+        'experiences',
+        ['user_id' => 1, 'status' => 'pending'],
+    ],
+    'technical parameter without an existing revision' => [
+        'technical_parameters',
+        ['experience_revision_id' => 1, 'name' => 'Potencia', 'value' => '50', 'value_type' => 'numeric'],
+    ],
+    'Hatch configuration without an existing revision' => [
+        'hatch_configurations',
+        ['experience_revision_id' => 1, 'name' => 'Relleno'],
+    ],
+    'Hatch parameter without an existing configuration' => [
+        'hatch_parameters',
+        ['hatch_configuration_id' => 1, 'name' => 'Ángulo', 'value' => '45', 'value_type' => 'numeric'],
+    ],
+    'photo without an existing revision' => [
+        'photos',
+        [
+            'experience_revision_id' => 1,
+            'path' => 'experiences/test.jpg',
+            'file_name' => 'test.jpg',
+            'mime_type' => 'image/jpeg',
+            'file_size' => 1024,
+        ],
+    ],
+]);
