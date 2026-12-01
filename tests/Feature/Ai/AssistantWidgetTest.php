@@ -4,13 +4,22 @@
  * SCRUM-162 — Interfaz del asistente (<livewire:assistant>, resources/views/components/⚡assistant.blade.php).
  * Solo para usuarios autenticados con el correo verificado, administradores incluidos. El layout lo monta solo
  * para verificados y el componente lo vuelve a exigir en boot(), en cada pedido.
- * Ninguna prueba llama a un proveedor: en esta tarea ask() todavía no usa ChatbotService (lo conecta SCRUM-163).
+ *
+ * SCRUM-163 — Conexión con ChatbotService: ask() muestra la pregunta y generateAnswer() trae la respuesta (en el
+ * navegador la dispara $this->js; en Livewire::test se llama a mano). Ninguna prueba llama a un proveedor real:
+ * las que consultan usan FakeAiProvider con el armado de AssistantEndpointTest (assistantWidgetFake()).
  */
 
 use App\Models\User;
+use App\Services\Ai\AiManager;
+use App\Services\Ai\Exceptions\AiProviderException;
+use Database\Seeders\AiExperienceSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Tests\Support\FakeAiProvider;
 
 beforeEach(function () {
     Http::preventStrayRequests();
@@ -21,6 +30,29 @@ function assistantWidgetUser(bool $verified = true): User
     $factory = User::factory();
 
     return ($verified ? $factory : $factory->unverified())->create();
+}
+
+/** Armado de AssistantEndpointTest: seeder, fotos falsas y un único proveedor falso, sin alternativo ni pausa. */
+function assistantWidgetFake(string|Throwable $chatResponse = 'Respuesta sin cifras [E1]'): FakeAiProvider
+{
+    Storage::fake('experience_photos');
+    test()->seed(AiExperienceSeeder::class);
+    config(['ai.fallback_provider' => null, 'ai.provider_cooldown_seconds' => 0]);
+
+    $fake = new FakeAiProvider(name: 'falso', chatResponse: $chatResponse);
+    app(AiManager::class)->extend('falso', fn (array $config) => $fake);
+    config(['ai.provider' => 'falso']);
+
+    return $fake;
+}
+
+/** Los dos pasos del navegador: ask() y después generateAnswer(). */
+function assistantWidgetConsult(Testable $component, string $question): Testable
+{
+    return $component->set('question', $question)
+        ->call('ask')
+        ->assertHasNoErrors()
+        ->call('generateAnswer');
 }
 
 it('muestra el widget al verificado en el dashboard y en otra pantalla de la app', function (string $route) {
@@ -158,12 +190,233 @@ it('escapa la consulta al mostrarla', function () {
         ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false);
 });
 
-it('Limpiar vacía la lista de mensajes', function () {
-    Livewire::actingAs(assistantWidgetUser())
-        ->test('assistant')
+// --- SCRUM-163: respuesta del servicio ---------------------------------------------------------------
+
+it('una consulta con evidencia muestra notice, answer y disclaimer, en ese orden', function () {
+    $fake = assistantWidgetFake();
+
+    $component = Livewire::actingAs(assistantWidgetUser())->test('assistant')
         ->set('question', 'grabar madera de pino con diodo')
         ->call('ask')
+        ->assertSet('pendingQuestion', 'grabar madera de pino con diodo')
+        ->assertSee('Buscando en las experiencias de la comunidad…')
+        ->assertSee('data-assistant-pending', false)
+        ->assertDispatched('assistant-state', state: 'thinking');
+
+    // Sin generateAnswer() todavía no se consultó al modelo.
+    expect($fake->chatCalls)->toBe([]);
+
+    $component->call('generateAnswer')
+        ->assertSet('pendingQuestion', null)
+        ->assertDontSee('Buscando en las experiencias de la comunidad…')
+        ->assertDispatched('assistant-state', state: 'answered')
+        ->assertDispatched('chat-updated');
+
+    // El Testable de Livewire no tiene assertSeeInOrder: el orden se verifica sobre su HTML.
+    $html = $component->html();
+    $positions = array_map(fn (string $text): int|false => strpos($html, $text), [
+        'data-assistant-block="notice"',
+        config('ai.messages.community'),
+        'data-assistant-block="answer"',
+        'Respuesta sin cifras [E1]',
+        'data-assistant-block="disclaimer"',
+        config('ai.messages.disclaimer'),
+    ]);
+
+    expect($positions)->not->toContain(false);
+    $sorted = $positions;
+    sort($sorted);
+    expect($positions)->toBe($sorted);
+
+    $messages = $component->get('messages');
+    expect($messages)->toHaveCount(2)
+        ->and($messages[1]['role'])->toBe('assistant')
+        ->and($messages[1]['result']['status'])->toBe('community')
+        ->and($messages[1]['result']['answer'])->toBe('Respuesta sin cifras [E1]');
+
+    // Una consulta por vez: el modelo recibe un solo mensaje, aunque el panel tenga varios.
+    expect($fake->chatCalls)->toHaveCount(1)
+        ->and($fake->chatCalls[0]['messages'])->toHaveCount(1);
+});
+
+it('una segunda consulta tampoco le manda al modelo los mensajes anteriores', function () {
+    $fake = assistantWidgetFake();
+    $component = Livewire::actingAs(assistantWidgetUser())->test('assistant');
+
+    assistantWidgetConsult($component, 'grabar madera de pino con diodo');
+    assistantWidgetConsult($component, 'grabado de pino con láser de diodo');
+
+    expect($component->get('messages'))->toHaveCount(4)
+        ->and($fake->chatCalls)->toHaveCount(2)
+        ->and($fake->chatCalls[1]['messages'])->toHaveCount(1)
+        ->and($fake->chatCalls[1]['messages'][0]['role'])->toBe('user');
+});
+
+it('con la IA caída muestra el aviso de no disponible y el resto de la página funciona', function () {
+    $fake = assistantWidgetFake(AiProviderException::connection('Falso'));
+    $user = assistantWidgetUser();
+
+    $component = assistantWidgetConsult(Livewire::actingAs($user)->test('assistant'), 'grabar madera de pino con diodo')
+        ->assertOk()
+        ->assertSee(config('ai.messages.community_without_ai'))
+        ->assertSee(config('ai.messages.disclaimer'))
+        ->assertDontSee('data-assistant-block="answer"', false)
+        ->assertSee('data-degraded', false);
+
+    expect($fake->chatCalls)->toHaveCount(1)
+        ->and($component->get('messages')[1]['result']['origin'])->toBe('sources_only');
+
+    // El widget sigue aceptando consultas y la aplicación responde con normalidad.
+    $component->set('question', '¿cómo grabar corcho?')->call('ask')->assertHasNoErrors();
+
+    $this->actingAs($user)->get(route('dashboard'))
+        ->assertOk()
+        ->assertSeeLivewire('assistant');
+});
+
+it('muestra escapado un answer con HTML', function () {
+    assistantWidgetFake('<script>alert("xss")</script> Respuesta <b>sin</b> cifras [E1]');
+
+    assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo')
+        ->assertDontSee('<script>alert("xss")</script>', false)
+        ->assertDontSee('<b>sin</b>', false)
+        ->assertSee('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;', false);
+});
+
+// --- SCRUM-163: límite de consultas compartido con POST /assistant/ask --------------------------------
+
+it('tras agotar el límite por HTTP, el widget ya no consulta', function () {
+    $fake = assistantWidgetFake();
+    config(['ai.assistant.rate_limit_per_minute' => 2]);
+    $user = assistantWidgetUser();
+
+    $this->actingAs($user)->postJson(route('assistant.ask'), ['question' => 'grabar madera de pino con diodo'])->assertOk();
+    $this->actingAs($user)->postJson(route('assistant.ask'), ['question' => 'grabado de pino con láser de diodo'])->assertOk();
+
+    $component = Livewire::actingAs($user)->test('assistant')
+        ->set('question', 'grabar madera de pino con diodo')
+        ->call('ask')
+        ->assertHasErrors('question')
+        ->assertSee(config('ai.messages.rate_limited'))
+        ->assertSee('Podés volver a consultar en', false)
+        ->assertSet('pendingQuestion', null)
+        ->assertSet('messages', [])
+        ->assertSet('question', 'grabar madera de pino con diodo');
+
+    $component->call('generateAnswer');
+
+    expect($fake->chatCalls)->toHaveCount(2);
+});
+
+it('tras agotar el límite en el widget, POST /assistant/ask responde 429', function () {
+    $fake = assistantWidgetFake();
+    config(['ai.assistant.rate_limit_per_minute' => 2]);
+    $user = assistantWidgetUser();
+    $component = Livewire::actingAs($user)->test('assistant');
+
+    assistantWidgetConsult($component, 'grabar madera de pino con diodo');
+    assistantWidgetConsult($component, 'grabado de pino con láser de diodo');
+
+    $this->actingAs($user)->postJson(route('assistant.ask'), ['question' => 'grabar madera de pino con diodo'])
+        ->assertTooManyRequests()
+        ->assertJsonPath('message', config('ai.messages.rate_limited'));
+
+    expect($fake->chatCalls)->toHaveCount(2);
+});
+
+it('el límite es por usuario también en el widget', function () {
+    assistantWidgetFake();
+    config(['ai.assistant.rate_limit_per_minute' => 1]);
+
+    assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+
+    Livewire::actingAs(assistantWidgetUser())->test('assistant')
+        ->set('question', 'grabar madera de pino con diodo')
+        ->call('ask')
+        ->assertHasNoErrors();
+});
+
+it('una consulta inválida en el widget no consume el límite', function () {
+    assistantWidgetFake();
+    config(['ai.assistant.rate_limit_per_minute' => 1]);
+
+    Livewire::actingAs(assistantWidgetUser())->test('assistant')
+        ->set('question', '   ')
+        ->call('ask')
+        ->assertHasErrors(['question' => 'required'])
+        ->set('question', 'grabar madera de pino con diodo')
+        ->call('ask')
+        ->assertHasNoErrors();
+});
+
+// --- SCRUM-163: sesión y Limpiar ----------------------------------------------------------------------
+
+it('no acepta otra consulta ni Limpiar mientras hay una pendiente', function () {
+    $fake = assistantWidgetFake();
+
+    $component = Livewire::actingAs(assistantWidgetUser())->test('assistant')
+        ->set('question', 'grabar madera de pino con diodo')
+        ->call('ask')
+        ->set('question', 'cortar acrílico con CO2')
+        ->call('ask')
+        ->call('clearChat')
+        ->assertSet('pendingQuestion', 'grabar madera de pino con diodo');
+
+    expect($component->get('messages'))->toHaveCount(1)
+        ->and($component->html())->toContain('disabled');
+
+    $component->call('generateAnswer');
+    expect($fake->chatCalls)->toHaveCount(1);
+});
+
+it('generateAnswer sin una consulta pendiente no hace nada', function () {
+    $fake = assistantWidgetFake();
+
+    Livewire::actingAs(assistantWidgetUser())->test('assistant')
+        ->call('generateAnswer')
+        ->assertSet('messages', []);
+
+    expect($fake->chatCalls)->toBe([]);
+});
+
+it('conserva los mensajes en la sesión al volver a montar el widget', function () {
+    assistantWidgetFake();
+    $user = assistantWidgetUser();
+
+    assistantWidgetConsult(Livewire::actingAs($user)->test('assistant'), 'grabar madera de pino con diodo');
+
+    Livewire::actingAs($user)->test('assistant')
+        ->assertSee('grabar madera de pino con diodo')
+        ->assertSee('Respuesta sin cifras [E1]')
+        ->assertSet('pendingQuestion', null);
+});
+
+it('guarda en la sesión solo los últimos 20 mensajes', function () {
+    assistantWidgetFake();
+    config(['ai.assistant.rate_limit_per_minute' => 100]);
+    $user = assistantWidgetUser();
+    $component = Livewire::actingAs($user)->test('assistant');
+
+    foreach (range(1, 11) as $number) {
+        assistantWidgetConsult($component, 'grabar madera de pino con diodo '.$number);
+    }
+
+    $stored = session('assistant.messages.'.$user->id);
+    expect($stored)->toHaveCount(20)
+        ->and($stored[0]['content'])->toBe('grabar madera de pino con diodo 2');
+});
+
+it('Limpiar vacía la lista de mensajes y la sesión', function () {
+    assistantWidgetFake();
+    $user = assistantWidgetUser();
+
+    assistantWidgetConsult(Livewire::actingAs($user)->test('assistant'), 'grabar madera de pino con diodo')
         ->call('clearChat')
         ->assertSet('messages', [])
-        ->assertSet('question', '');
+        ->assertSet('question', '')
+        ->assertDontSee('Respuesta sin cifras [E1]');
+
+    expect(session()->has('assistant.messages.'.$user->id))->toBeFalse();
+
+    Livewire::actingAs($user)->test('assistant')->assertSet('messages', []);
 });
