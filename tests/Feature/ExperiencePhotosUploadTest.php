@@ -141,6 +141,11 @@ it('muestra el error del backend bajo la foto rechazada y no guarda nada', funct
 })->with([
     'pdf' => [fn () => UploadedFile::fake()->create('documento.pdf', 10, 'application/pdf')],
     'más de 5 MB' => [fn () => UploadedFile::fake()->image('grande.jpg')->size(6000)],
+    // SCRUM-186: imagen de un formato que no está en config('photos.allowed_extensions').
+    'gif' => [fn () => UploadedFile::fake()->image('animada.gif')],
+    // SCRUM-186: extensión .jpg con tipo PDF. Fuera de los tests Livewire detecta el tipo por el contenido;
+    // en los tests usa el tipo que declara el archivo falso, por eso se declara application/pdf.
+    'jpg que es pdf' => [fn () => UploadedFile::fake()->create('foto.jpg', 10, 'application/pdf')],
 ]);
 
 // 5. Éxito parcial: la válida se guarda y sale de la selección; la rechazada queda sola, con el error en su nuevo índice.
