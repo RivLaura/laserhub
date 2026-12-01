@@ -162,28 +162,5 @@
         </section>
     </div>
 
-    <!-- Asistente IA: solo para usuarios verificados y sin simular una acción real -->
-    @if ($verified)
-        <div class="fixed bottom-6 right-6">
-            <span title="{{ __('Asistente IA: próximamente') }}" class="inline-flex">
-                <button
-                    type="button"
-                    disabled
-                    aria-disabled="true"
-                    aria-label="{{ __('Asistente IA: próximamente') }}"
-                    class="flex size-[72px] items-center justify-center rounded-full bg-[linear-gradient(135deg,#3156A3_0%,#8050C7_100%)] text-white shadow-lg"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="size-8" aria-hidden="true">
-                        <rect x="5" y="8" width="14" height="10" rx="2" />
-                        <path d="M12 8V5" />
-                        <circle cx="12" cy="4" r="1" fill="currentColor" stroke="none" />
-                        <circle cx="9" cy="12" r="1" fill="currentColor" stroke="none" />
-                        <circle cx="15" cy="12" r="1" fill="currentColor" stroke="none" />
-                        <path d="M9 15h6" />
-                        <path d="M3 12v3M21 12v3" />
-                    </svg>
-                </button>
-            </span>
-        </div>
-    @endif
+    {{-- SCRUM-162: el botón "Asistente IA: próximamente" se reemplazó por el widget del asistente, que monta el layout (layouts/app/sidebar). --}}
 </x-layouts::app>
