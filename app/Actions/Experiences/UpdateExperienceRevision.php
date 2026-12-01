@@ -45,6 +45,7 @@ class UpdateExperienceRevision
 
             $currentRevision = $experience->revisions()
                 ->whereKey($revisionId)
+                ->lockForUpdate()
                 ->firstOrFail();
 
             $currentRevision->setRelation('experience', $experience);

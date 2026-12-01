@@ -471,6 +471,41 @@ test('an unsaved revision cannot be used to update a persisted row', function ()
     expect($revision->fresh()->getAttributes())->toBe($before);
 });
 
+test('an inconsistent revision identity is rejected without changing either record', function (string $identity) {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $revision = createRevisionForActionAuthorizationTest($owner);
+    $otherExperience = $owner->experiences()->create(['status' => Experience::STATUS_PENDING]);
+    $otherRevision = $otherExperience->revisions()->save($revision->replicate());
+
+    $records = [$revision, $otherRevision, $revision->experience, $otherExperience];
+    $snapshot = fn (): array => array_map(fn ($record) => $record->fresh()->getAttributes(), $records);
+    $before = $snapshot();
+    $input = $revision->fresh();
+
+    if ($identity === 'id') {
+        $input->id = $otherRevision->id;
+    } else {
+        $input->experience_id = $otherExperience->id;
+    }
+
+    if ($identity === 'original pair') {
+        $input->syncOriginal();
+    }
+
+    expect($input->exists)->toBeTrue()
+        ->and($input->getRawOriginal('id'))->toBe($revision->id)
+        ->and($input->getRawOriginal('experience_id'))
+        ->toBe($identity === 'original pair' ? $otherExperience->id : $revision->experience_id)
+        ->and($input->isDirty(['id', 'experience_id']))->toBe($identity !== 'original pair');
+
+    expect(fn () => app(UpdateExperienceRevision::class)->execute($owner, $input, ['title' => 'Cambio no permitido']))
+        ->toThrow(function (ModelNotFoundException $exception): void {
+            expect($exception->getModel())->toBe(ExperienceRevision::class);
+        });
+    expect($snapshot())->toBe($before);
+})->with(['id', 'experience_id', 'original pair']);
+
 test('a deleted revision is not replaced by a surviving revision', function () {
     $owner = User::factory()->create();
     $owner->assignRole('usuario');

@@ -376,10 +376,11 @@ test('rejected experience allows a correction and preserves moderation history',
         'submitted_at' => now(),
     ]);
 
-    $fixture['revision']->moderations()->create([
+    $moderation = $fixture['revision']->moderations()->create([
         'moderator_id' => $moderator->id,
         'decision' => Experience::STATUS_REJECTED,
         'reason' => 'Corregir parámetros técnicos.',
+        'observation' => 'Revisar la potencia utilizada.',
         'reviewed_at' => now(),
     ]);
 
@@ -398,8 +399,17 @@ test('rejected experience allows a correction and preserves moderation history',
         ->toBeFalse()
         ->and($rejected['can_create_correction'])
         ->toBeTrue()
-        ->and($rejected['revision']['moderations'][0]['reason'])
-        ->toBe('Corregir parámetros técnicos.');
+        ->and($rejected['revision']['id'])
+        ->toBe($fixture['revision']->id)
+        ->and($rejected['revision']['moderations'])
+        ->toHaveCount(1);
+
+    expect($rejected['revision']['moderations'][0])->toMatchArray([
+        'id' => $moderation->id,
+        'decision' => Experience::STATUS_REJECTED,
+        'reason' => 'Corregir parámetros técnicos.',
+        'observation' => 'Revisar la potencia utilizada.',
+    ]);
 
     $correction = app(
         CreateRejectedExperienceCorrection::class
@@ -433,8 +443,14 @@ test('rejected experience allows a correction and preserves moderation history',
         ->toBeFalse()
         ->and($historical['can_edit'])
         ->toBeFalse()
-        ->and($historical['revision']['moderations'][0]['reason'])
-        ->toBe('Corregir parámetros técnicos.');
+        ->and($current['revision']['moderations'])
+        ->toBeEmpty()
+        ->and($historical['revision']['id'])
+        ->toBe($fixture['revision']->id)
+        ->and($historical['revision']['moderations'])
+        ->toEqual($rejected['revision']['moderations']);
+
+    expect($moderation->fresh()->experience_revision_id)->toBe($fixture['revision']->id);
 });
 
 test('detail resolves laser technology selected without a machine', function () {
