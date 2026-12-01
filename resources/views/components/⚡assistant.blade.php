@@ -1,7 +1,10 @@
 <?php
 
 use App\Models\User;
+use App\Services\Ai\ChatbotService;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -11,22 +14,44 @@ use Livewire\Component;
  * el correo verificado, administradores incluidos: boot() lo exige en cada pedido, así que montar el componente
  * a mano no alcanza para usarlo. El layout además lo monta solo para verificados.
  *
- * Una consulta por vez: la lista de mensajes es solo visual y no se le manda al modelo como historial (RFC05
- * quedó fuera del MVP). En esta tarea ask() solo muestra la pregunta; la respuesta la conecta SCRUM-163.
+ * SCRUM-163 — Conexión con ChatbotService, en dos pasos como TifTEST: ask() muestra la pregunta enseguida y
+ * deja $pendingQuestion; el navegador llama solo a generateAnswer(), que consulta al servicio y agrega la
+ * respuesta completa (el arreglo del contrato, docs/assistant-http-contract.md). El límite de consultas es el
+ * mismo de POST /assistant/ask (limitador 'assistant'), con las mismas claves: cuentan juntas.
+ *
+ * Una consulta por vez: al servicio solo le llega la pregunta, nunca $messages (RFC05 quedó fuera del MVP).
+ * Los mensajes se guardan en la sesión del usuario (los últimos 20) para no perderlos al recargar; con
+ * wire:navigate no hace falta, porque el layout monta el widget dentro de @persist('assistant').
  *
  * Uso (layouts/app/sidebar): @persist('assistant') <livewire:assistant /> @endpersist
+ *
+ * @phpstan-import-type ChatbotResponse from ChatbotService
  */
 new class extends Component
 {
+    /** Mensajes que se guardan en la sesión. */
+    private const MAX_STORED_MESSAGES = 20;
+
+    /** Nombre del limitador de POST /assistant/ask (AppServiceProvider::configureAssistantRateLimit). */
+    private const RATE_LIMITER = 'assistant';
+
     public string $question = '';
 
     /**
-     * Mensajes del panel, en orden. Locked: los agrega solo el servidor.
+     * Mensajes del panel, en orden: la pregunta del usuario o la respuesta completa del servicio.
+     * Locked: los agrega solo el servidor.
      *
-     * @var list<array{role: 'user', content: string}>
+     * @var list<array{role: 'user', content: string}|array{role: 'assistant', result: ChatbotResponse}>
      */
     #[Locked]
     public array $messages = [];
+
+    /**
+     * Pregunta que espera respuesta. Locked: si el cliente pudiera fijarla, llamaría a generateAnswer()
+     * sin pasar por ask(), es decir, sin validación ni límite de consultas.
+     */
+    #[Locked]
+    public ?string $pendingQuestion = null;
 
     public function boot(): void
     {
@@ -35,8 +60,19 @@ new class extends Component
         abort_unless($user instanceof User && $user->hasVerifiedEmail(), 403);
     }
 
+    public function mount(): void
+    {
+        $stored = session($this->sessionKey());
+        $this->messages = is_array($stored) ? array_values($stored) : [];
+    }
+
+    /** Primer paso: valida, aplica el límite y muestra la pregunta; la respuesta la pide el navegador. */
     public function ask(): void
     {
+        if ($this->pendingQuestion !== null) {
+            return;
+        }
+
         $this->question = trim($this->question);
 
         $this->validate(
@@ -45,21 +81,62 @@ new class extends Component
             ['question' => 'consulta'],
         );
 
-        $question = $this->question;
-        $this->messages[] = ['role' => 'user', 'content' => $question];
-        $this->question = '';
+        $retryAfter = $this->hitRateLimit();
 
-        // SCRUM-163: punto de conexión con el backend. Acá va ChatbotService::ask($question): se avisa
-        // al widget con $this->dispatch('assistant-state', state: 'thinking'), se agrega la respuesta a
-        // $messages (con role 'assistant') y se cierra con state 'answered'. Solo se le pasa $question,
-        // nunca $messages: una consulta por vez, sin historial para el modelo.
+        if ($retryAfter !== null) {
+            $this->addError('question', sprintf(
+                '%s Podés volver a consultar en %d %s.',
+                config('ai.messages.rate_limited'),
+                $retryAfter,
+                $retryAfter === 1 ? 'segundo' : 'segundos',
+            ));
+
+            return;
+        }
+
+        $this->pendingQuestion = $this->question;
+        $this->messages[] = ['role' => 'user', 'content' => $this->pendingQuestion];
+        $this->question = '';
+        $this->remember();
 
         $this->dispatch('chat-updated');
+        $this->dispatch('assistant-state', state: 'thinking');
+        $this->js('$wire.generateAnswer()');
     }
 
-    /** Vacía el panel (botón "Limpiar" de la cabecera). */
+    /**
+     * Segundo paso: consulta al servicio, que nunca lanza (una falla de la IA llega como status unavailable o
+     * degraded). Sin set_time_limit: con artisan serve, max_execution_time (30 s) cuenta tiempo de CPU en Linux,
+     * no la espera de red, así que una respuesta lenta de Ollama con CPU no lo agota; el endpoint HTTP tampoco lo
+     * cambia. El tope real de la espera son los timeouts de cada proveedor (config/ai.php).
+     */
+    public function generateAnswer(ChatbotService $chatbot): void
+    {
+        if ($this->pendingQuestion === null) {
+            return;
+        }
+
+        $question = $this->pendingQuestion;
+
+        try {
+            $this->messages[] = ['role' => 'assistant', 'result' => $chatbot->ask($question)];
+        } finally {
+            // Aunque algo fallara fuera del servicio, el envío no queda deshabilitado para siempre.
+            $this->pendingQuestion = null;
+            $this->remember();
+            $this->dispatch('chat-updated');
+            $this->dispatch('assistant-state', state: 'answered');
+        }
+    }
+
+    /** Vacía el panel y la sesión (botón "Limpiar" de la cabecera). */
     public function clearChat(): void
     {
+        if ($this->pendingQuestion !== null) {
+            return;
+        }
+
+        session()->forget($this->sessionKey());
         $this->resetValidation();
         $this->reset('question', 'messages');
     }
@@ -67,6 +144,62 @@ new class extends Component
     public function maxQuestionLength(): int
     {
         return (int) config('ai.assistant.max_question_length');
+    }
+
+    /**
+     * Aplica los Limit del limitador 'assistant' con las mismas claves que ThrottleRequests le da a un limitador
+     * con nombre (md5 del nombre + la clave del Limit), así las consultas por el widget y por POST /assistant/ask
+     * suman en el mismo contador. Devuelve los segundos que faltan si algún tope está agotado (y no cuenta el
+     * intento), o null si se puede consultar (y lo cuenta en todos los topes).
+     *
+     * A diferencia del endpoint, que cuenta también los pedidos inválidos (422), acá se cuenta después de
+     * validar: una consulta vacía del widget no llega al servidor como consulta.
+     */
+    private function hitRateLimit(): ?int
+    {
+        $limiter = RateLimiter::limiter(self::RATE_LIMITER);
+
+        if ($limiter === null) {
+            return null;
+        }
+
+        // Como ThrottleRequests: el limitador puede devolver un Limit o una lista. Otro resultado (Unlimited o
+        // una respuesta) no limita.
+        $result = $limiter(request());
+        $limits = array_filter(
+            is_array($result) ? $result : [$result],
+            fn (mixed $limit): bool => $limit instanceof Limit,
+        );
+
+        $retryAfter = null;
+
+        foreach ($limits as $limit) {
+            $key = md5(self::RATE_LIMITER.$limit->key);
+
+            if (RateLimiter::tooManyAttempts($key, $limit->maxAttempts)) {
+                $retryAfter = max($retryAfter ?? 0, max(1, RateLimiter::availableIn($key)));
+            }
+        }
+
+        if ($retryAfter !== null) {
+            return $retryAfter;
+        }
+
+        foreach ($limits as $limit) {
+            RateLimiter::hit(md5(self::RATE_LIMITER.$limit->key), $limit->decaySeconds);
+        }
+
+        return null;
+    }
+
+    private function remember(): void
+    {
+        session()->put($this->sessionKey(), array_slice($this->messages, -self::MAX_STORED_MESSAGES));
+    }
+
+    private function sessionKey(): string
+    {
+        return 'assistant.messages.'.Auth::id();
     }
 };
 ?>
@@ -132,7 +265,7 @@ new class extends Component
                 <h2 class="font-semibold text-[#172554] dark:text-zinc-100">Asistente Láser</h2>
                 <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">Prioriza experiencias de la comunidad</p>
             </div>
-            <button type="button" wire:click="clearChat" class="text-sm font-medium text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200">Limpiar</button>
+            <button type="button" wire:click="clearChat" @disabled($pendingQuestion !== null) class="text-sm font-medium text-zinc-500 hover:text-zinc-700 disabled:opacity-50 dark:text-zinc-400 dark:hover:text-zinc-200">Limpiar</button>
             <button type="button" x-on:click="close()" aria-label="Cerrar el asistente" class="p-1 text-2xl leading-none text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200">&times;</button>
         </div>
 
@@ -146,10 +279,52 @@ new class extends Component
             </div>
 
             @foreach ($messages as $index => $message)
-                <div class="chat-enter flex justify-end" wire:key="assistant-message-{{ $index }}" data-assistant-message="{{ $message['role'] }}">
-                    <div class="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-[#3156a3] px-4 py-3 text-white">{{ $message['content'] }}</div>
-                </div>
+                @if ($message['role'] === 'user')
+                    <div class="chat-enter flex justify-end" wire:key="assistant-message-{{ $index }}" data-assistant-message="user">
+                        <div class="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-[#3156a3] px-4 py-3 text-white">{{ $message['content'] }}</div>
+                    </div>
+                @else
+                    {{--
+                        SCRUM-163: respuesta en el orden del contrato (notice → answer → disclaimer). Cada bloque lleva
+                        data-assistant-block para crecer sin reordenar: los estilos por estado de la banda (SCRUM-167),
+                        el orientation_label antes del answer (SCRUM-171) y sources_label / sources antes del
+                        disclaimer (SCRUM-197). Todo se escapa con {{ }}: el answer es texto plano del modelo.
+                    --}}
+                    @php($result = $message['result'])
+                    <div class="chat-enter flex justify-start" wire:key="assistant-message-{{ $index }}" data-assistant-message="assistant">
+                        <article class="w-full overflow-hidden rounded-2xl rounded-bl-md bg-zinc-100 text-[#172554] dark:bg-zinc-800 dark:text-zinc-100"
+                            data-status="{{ $result['status'] }}" data-origin="{{ $result['origin'] }}" @if ($result['degraded']) data-degraded @endif
+                            aria-label="Respuesta del asistente">
+                            {{-- Banda de estado: notice, siempre visible. --}}
+                            <div class="border-b border-zinc-200 bg-zinc-50 px-4 py-3 text-sm dark:border-zinc-700 dark:bg-zinc-900/60" data-assistant-block="notice">
+                                <p>{{ $result['notice'] }}</p>
+                            </div>
+
+                            {{-- SCRUM-171: orientation_label va acá, antes del answer. --}}
+
+                            @if ($result['answer'] !== null)
+                                <div class="whitespace-pre-wrap break-words p-4" data-assistant-block="answer">{{ $result['answer'] }}</div>
+                            @endif
+
+                            @if ($result['unverified_warning'] !== null)
+                                <p class="mx-4 mb-4 mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200" data-assistant-block="unverified-warning">{{ $result['unverified_warning'] }}</p>
+                            @endif
+
+                            {{-- SCRUM-197: sources_label y sources van acá, antes del disclaimer. --}}
+
+                            {{-- Advertencia permanente: siempre visible, nunca en un tooltip. --}}
+                            <p class="border-t border-zinc-200 px-4 py-3 text-xs text-zinc-600 dark:border-zinc-700 dark:text-zinc-400" data-assistant-block="disclaimer">⚠️ {{ $result['disclaimer'] }}</p>
+                        </article>
+                    </div>
+                @endif
             @endforeach
+
+            @if ($pendingQuestion !== null)
+                <div class="chat-enter flex items-center justify-start gap-2" role="status" data-assistant-pending>
+                    @include('partials.assistant-avatar', ['class' => 'size-8 shrink-0', 'id' => 'loading'])
+                    <div class="animate-pulse rounded-2xl rounded-bl-md bg-zinc-100 px-4 py-3 text-sm text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">Buscando en las experiencias de la comunidad…</div>
+                </div>
+            @endif
         </div>
 
         {{-- Consulta --}}
@@ -163,10 +338,12 @@ new class extends Component
                     maxlength="{{ $this->maxQuestionLength() }}"
                     placeholder="Escribí tu consulta…"
                     class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-[#172554] placeholder:text-zinc-400 focus:border-[#3156a3] focus:outline-none focus:ring-2 focus:ring-[#3156a3] dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-[#8050c7] dark:focus:ring-[#8050c7]"
-                    autocomplete="off">
+                    autocomplete="off"
+                    @disabled($pendingQuestion !== null)>
                 <button type="submit"
                     wire:loading.attr="disabled"
                     wire:target="ask"
+                    @disabled($pendingQuestion !== null)
                     class="rounded-lg bg-[#3156a3] px-4 py-2 font-semibold text-white transition-colors hover:bg-[#2a4a8c] disabled:cursor-not-allowed disabled:opacity-50">
                     Enviar
                 </button>
