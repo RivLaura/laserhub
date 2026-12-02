@@ -142,9 +142,12 @@ new #[Title('Publicar experiencia')] class extends Component
      * Coma decimal (acuerdo con Laura del 27/11): "3,5" → "3.5" solo si hay una única coma y ningún punto.
      * Cualquier otro caso ("1.234,5", "1,2,3", texto sin coma) se envía tal cual y lo valida el backend.
      * No es una regla de negocio: solo adapta el separador decimal local.
+     * Antes quita los espacios de los bordes: Livewire no aplica TrimStrings y la regla decimal los rechaza.
      */
     private function normalizeDecimal(string $value): string
     {
+        $value = trim($value);
+
         if (substr_count($value, ',') === 1 && ! str_contains($value, '.')) {
             return str_replace(',', '.', $value);
         }

@@ -444,6 +444,25 @@ it('no modifica el espesor que ya usa punto o es entero', function (string $inpu
     'entero' => ['3', 3.0],
 ]);
 
+// Livewire no recorta los espacios (no aplica TrimStrings): la pantalla los quita antes de enviar el espesor.
+it('quita los espacios de los bordes del espesor antes de guardarlo', function (string $input) {
+    scrum87FilledForm(scrum78Catalogs())
+        ->set('material_thickness', $input)
+        ->call('save')
+        ->assertHasNoErrors(['material_thickness'])
+        ->assertHasNoErrors()
+        ->assertNotDispatched('experience-form-invalid');
+
+    $revision = Experience::query()->sole()->revisions()->sole();
+
+    expect((float) $revision->material_thickness)->toBe(3.5);
+})->with([
+    'espacio adelante' => [' 3.5'],
+    'espacio atrás' => ['3.5 '],
+    'coma con espacios' => [' 3,5 '],
+    'tabulación adelante' => ["\t3.5"],
+]);
+
 it('envía tal cual el espesor con formato ambiguo y conserva lo escrito', function (string $input) {
     $component = scrum87FilledForm(scrum78Catalogs())
         ->set('material_thickness', $input)
