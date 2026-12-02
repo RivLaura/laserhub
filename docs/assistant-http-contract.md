@@ -289,6 +289,19 @@ Ejemplos con datos ficticios:
 
 **Qué hacer en el frontend:** consultarlo al abrir el chat. Con `degraded` o `unavailable`, mostrar el `notice` como aviso, **sin bloquear** la consulta: el asistente igual devuelve experiencias. No hace falta consultarlo antes de cada pregunta.
 
+## Bienvenida y sugerencias
+
+SCRUM-195. Por ahora **no hay ruta HTTP**: el widget (`resources/views/components/⚡assistant.blade.php`) llama directo a `ChatbotService::welcome()` y `suggestions()`. Si después se expone, estos son los campos:
+
+| Campo | Tipo | Origen | Qué es |
+|---|---|---|---|
+| `welcome` | cadena | `config('ai.assistant.welcome')` | Primer mensaje del asistente: qué hace, que prioriza las experiencias aprobadas y que responde una consulta por vez. |
+| `suggestions` | lista de cadenas | `config('ai.assistant.suggestions')` | Preguntas sugeridas (hoy 4), sin entradas vacías. La lista puede venir vacía. |
+
+- La bienvenida se muestra siempre como primer mensaje; las sugerencias, solo mientras no haya consultas (vuelven al limpiar el chat).
+- Tocar una sugerencia equivale a escribirla: pasa por la misma validación y consume el mismo [límite de consultas](#límite-de-consultas).
+- Cada sugerencia tiene respaldo de la comunidad (`status: community`) en los datos de prueba (`AiExperienceSeeder`) y en la demo local (`SampleDataSeeder`); `tests/Feature/Ai/AssistantWidgetTest.php` lo comprueba.
+
 ## Errores
 
 | Estado | Cuándo ocurre |

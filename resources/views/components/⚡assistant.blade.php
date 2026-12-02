@@ -23,6 +23,10 @@ use Livewire\Component;
  * Los mensajes se guardan en la sesión del usuario (los últimos 20) para no perderlos al recargar; con
  * wire:navigate no hace falta, porque el layout monta el widget dentro de @persist('assistant').
  *
+ * SCRUM-195 — Bienvenida (ChatbotService::welcome()) como primer mensaje del asistente, siempre visible, y las
+ * preguntas sugeridas (ChatbotService::suggestions()) como chips mientras no haya consultas, como en TifTEST.
+ * Tocar una pasa por ask(): misma validación y mismo límite que una consulta escrita. Con Limpiar vuelven.
+ *
  * Uso (layouts/app/sidebar): @persist('assistant') <livewire:assistant /> @endpersist
  *
  * @phpstan-import-type ChatbotResponse from ChatbotService
@@ -127,6 +131,39 @@ new class extends Component
             $this->dispatch('chat-updated');
             $this->dispatch('assistant-state', state: 'answered');
         }
+    }
+
+    /**
+     * SCRUM-195: consulta la sugerencia $index como si el usuario la hubiera escrito. El índice viene del
+     * cliente, así que el texto sale siempre del servicio: el cliente no puede mandar otra cosa por acá.
+     */
+    public function useSuggestion(int $index): void
+    {
+        if ($this->pendingQuestion !== null || $this->messages !== []) {
+            return;
+        }
+
+        $suggestion = $this->suggestions()[$index] ?? null;
+
+        if ($suggestion === null) {
+            return;
+        }
+
+        $this->question = $suggestion;
+        $this->ask();
+    }
+
+    public function welcome(): string
+    {
+        return app(ChatbotService::class)->welcome();
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function suggestions(): array
+    {
+        return app(ChatbotService::class)->suggestions();
     }
 
     /** Vacía el panel y la sesión (botón "Limpiar" de la cabecera). */
@@ -272,10 +309,9 @@ new class extends Component
         {{-- Mensajes. Lleva al inicio del último: el aviso de respaldo de la respuesta (SCRUM-163) tiene que verse antes que el texto. --}}
         <div class="relative flex-1 space-y-4 overflow-y-auto p-4" id="assistant-messages"
             x-on:chat-updated.window="setTimeout(() => $el.scrollTop = $el.lastElementChild.offsetTop - 12, 50)">
-            <div class="chat-enter flex justify-start">
-                <div class="max-w-[90%] rounded-2xl rounded-bl-md bg-zinc-100 px-4 py-3 text-[#172554] dark:bg-zinc-800 dark:text-zinc-100">
-                    ¡Hola! Soy el asistente de Comunidad Láser. Contame qué material, máquina o trabajo querés consultar y te respondo a partir de las experiencias aprobadas de la comunidad.
-                </div>
+            {{-- SCRUM-195: bienvenida como primer mensaje del asistente. --}}
+            <div class="chat-enter flex justify-start" data-assistant-message="welcome">
+                <div class="max-w-[90%] rounded-2xl rounded-bl-md bg-zinc-100 px-4 py-3 text-[#172554] dark:bg-zinc-800 dark:text-zinc-100">{{ $this->welcome() }}</div>
             </div>
 
             @foreach ($messages as $index => $message)
@@ -349,6 +385,19 @@ new class extends Component
                 </button>
             </form>
             @error('question') <p id="assistant-question-error" class="mt-2 text-sm text-red-600 dark:text-red-400" role="alert">{{ $message }}</p> @enderror
+
+            {{-- SCRUM-195: sugerencias solo mientras no haya consultas; en un panel chico le quitarían lugar a la conversación. --}}
+            @if ($messages === [] && $pendingQuestion === null && ($suggestions = $this->suggestions()) !== [])
+                <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Preguntas sugeridas" data-assistant-suggestions>
+                    @foreach ($suggestions as $index => $suggestion)
+                        <button type="button"
+                            wire:click="useSuggestion({{ $index }})"
+                            wire:loading.attr="disabled"
+                            wire:key="assistant-suggestion-{{ $index }}"
+                            class="rounded-full bg-zinc-100 px-3 py-1 text-left text-xs text-zinc-700 transition-colors hover:bg-[#3156a3]/10 hover:text-[#3156a3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050c7] disabled:opacity-50 dark:bg-zinc-700 dark:text-zinc-200 dark:hover:bg-[#8050c7]/25 dark:hover:text-[#c4b5fd]">{{ $suggestion }}</button>
+                    @endforeach
+                </div>
+            @endif
         </div>
     </div>
 

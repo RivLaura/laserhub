@@ -8,13 +8,18 @@
  * SCRUM-163 — Conexión con ChatbotService: ask() muestra la pregunta y generateAnswer() trae la respuesta (en el
  * navegador la dispara $this->js; en Livewire::test se llama a mano). Ninguna prueba llama a un proveedor real:
  * las que consultan usan FakeAiProvider con el armado de AssistantEndpointTest (assistantWidgetFake()).
+ *
+ * SCRUM-195 — Bienvenida y preguntas sugeridas (config('ai.assistant'), vía ChatbotService).
  */
 
 use App\Models\User;
 use App\Services\Ai\AiManager;
+use App\Services\Ai\ChatbotService;
 use App\Services\Ai\Exceptions\AiProviderException;
 use Database\Seeders\AiExperienceSeeder;
 use Database\Seeders\RolePermissionSeeder;
+use Database\Seeders\SampleDataSeeder;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
@@ -32,11 +37,16 @@ function assistantWidgetUser(bool $verified = true): User
     return ($verified ? $factory : $factory->unverified())->create();
 }
 
-/** Armado de AssistantEndpointTest: seeder, fotos falsas y un único proveedor falso, sin alternativo ni pausa. */
-function assistantWidgetFake(string|Throwable $chatResponse = 'Respuesta sin cifras [E1]'): FakeAiProvider
+/**
+ * Armado de AssistantEndpointTest: seeder, fotos falsas y un único proveedor falso, sin alternativo ni pausa.
+ * $seeder permite usar la demo local (SampleDataSeeder) en lugar de los datos de prueba: no se combinan.
+ *
+ * @param  class-string<Seeder>  $seeder
+ */
+function assistantWidgetFake(string|Throwable $chatResponse = 'Respuesta sin cifras [E1]', string $seeder = AiExperienceSeeder::class): FakeAiProvider
 {
     Storage::fake('experience_photos');
-    test()->seed(AiExperienceSeeder::class);
+    test()->seed($seeder);
     config(['ai.fallback_provider' => null, 'ai.provider_cooldown_seconds' => 0]);
 
     $fake = new FakeAiProvider(name: 'falso', chatResponse: $chatResponse);
@@ -420,3 +430,135 @@ it('Limpiar vacía la lista de mensajes y la sesión', function () {
 
     Livewire::actingAs($user)->test('assistant')->assertSet('messages', []);
 });
+
+// SCRUM-195 — Bienvenida y preguntas sugeridas.
+
+it('al montar muestra la bienvenida y las cuatro sugerencias', function () {
+    $suggestions = app(ChatbotService::class)->suggestions();
+
+    expect($suggestions)->toHaveCount(4)
+        ->and(app(ChatbotService::class)->welcome())->toBe(config('ai.assistant.welcome'))->not->toBe('');
+
+    $html = Livewire::actingAs(assistantWidgetUser())->test('assistant')
+        ->assertSee(config('ai.assistant.welcome'))
+        ->assertSee('Preguntas sugeridas')
+        ->assertSeeHtml('data-assistant-suggestions')
+        ->assertSeeHtml('wire:click="useSuggestion(3)"')
+        ->html();
+
+    foreach ($suggestions as $suggestion) {
+        expect($html)->toContain(e($suggestion));
+    }
+});
+
+it('tocar una sugerencia la consulta como si se hubiera escrito y las sugerencias desaparecen', function () {
+    $fake = assistantWidgetFake();
+    $suggestion = app(ChatbotService::class)->suggestions()[1];
+
+    $component = Livewire::actingAs(assistantWidgetUser())->test('assistant')
+        ->call('useSuggestion', 1)
+        ->assertHasNoErrors()
+        ->assertSet('pendingQuestion', $suggestion)
+        ->assertSet('question', '')
+        ->assertSet('messages', [['role' => 'user', 'content' => $suggestion]])
+        ->assertDontSeeHtml('data-assistant-suggestions')
+        ->assertSee(config('ai.assistant.welcome'))
+        ->call('generateAnswer')
+        ->assertDontSeeHtml('data-assistant-suggestions');
+
+    expect($component->get('messages')[1]['result']['question'])->toBe($suggestion)
+        ->and($fake->chatCalls)->toHaveCount(1);
+});
+
+it('una sugerencia consume el mismo límite que una consulta escrita', function () {
+    $fake = assistantWidgetFake();
+    config(['ai.assistant.rate_limit_per_minute' => 1]);
+    $user = assistantWidgetUser();
+
+    $this->actingAs($user)->postJson(route('assistant.ask'), ['question' => 'grabar madera de pino con diodo'])->assertOk();
+
+    Livewire::actingAs($user)->test('assistant')
+        ->call('useSuggestion', 0)
+        ->assertHasErrors('question')
+        ->assertSee(config('ai.messages.rate_limited'))
+        ->assertSet('pendingQuestion', null)
+        ->assertSet('messages', [])
+        ->assertSeeHtml('data-assistant-suggestions');
+
+    expect($fake->chatCalls)->toHaveCount(1);
+});
+
+it('una sugerencia pasa por la misma validación que una consulta escrita', function () {
+    config(['ai.assistant.suggestions' => [str_repeat('a', 11)], 'ai.assistant.max_question_length' => 10]);
+
+    Livewire::actingAs(assistantWidgetUser())->test('assistant')
+        ->call('useSuggestion', 0)
+        ->assertHasErrors(['question' => 'max'])
+        ->assertSet('pendingQuestion', null)
+        ->assertSet('messages', []);
+});
+
+it('ignora una sugerencia inexistente o tocada después de consultar', function () {
+    $fake = assistantWidgetFake();
+
+    $component = Livewire::actingAs(assistantWidgetUser())->test('assistant')
+        ->call('useSuggestion', 99)
+        ->assertSet('messages', [])
+        ->assertSet('pendingQuestion', null);
+
+    assistantWidgetConsult($component, 'grabar madera de pino con diodo')
+        ->call('useSuggestion', 0)
+        ->assertSet('pendingQuestion', null)
+        ->assertCount('messages', 2);
+
+    expect($fake->chatCalls)->toHaveCount(1);
+});
+
+it('después de Limpiar vuelven a aparecer las sugerencias', function () {
+    assistantWidgetFake();
+
+    Livewire::actingAs(assistantWidgetUser())->test('assistant')
+        ->call('useSuggestion', 2)
+        ->call('generateAnswer')
+        ->assertDontSeeHtml('data-assistant-suggestions')
+        ->call('clearChat')
+        ->assertSeeHtml('data-assistant-suggestions')
+        ->assertSee(config('ai.assistant.welcome'));
+});
+
+it('el servicio descarta sugerencias vacías o que no son texto', function () {
+    config(['ai.assistant.suggestions' => ['  grabar pino con diodo  ', '', '   ', 42, null, 'marcar acero con fibra']]);
+
+    expect(app(ChatbotService::class)->suggestions())->toBe(['grabar pino con diodo', 'marcar acero con fibra']);
+
+    config(['ai.assistant.suggestions' => null, 'ai.assistant.welcome' => null]);
+
+    expect(app(ChatbotService::class)->suggestions())->toBe([])
+        ->and(app(ChatbotService::class)->welcome())->toBe('');
+});
+
+// Las sugerencias tienen que tener respaldo de la comunidad en los dos conjuntos de datos: si cambia
+// cualquiera de los dos (o las sugerencias), estos tests avisan. Los seeders no se combinan: se rechazan.
+it('cada sugerencia devuelve status community', function (string $seeder) {
+    assistantWidgetFake(seeder: $seeder);
+    $user = assistantWidgetUser();
+
+    foreach (app(ChatbotService::class)->suggestions() as $index => $suggestion) {
+        $component = Livewire::actingAs($user)->test('assistant')
+            ->call('useSuggestion', $index)
+            ->assertHasNoErrors()
+            ->call('generateAnswer');
+
+        $result = $component->get('messages')[1]['result'];
+
+        expect($result['question'])->toBe($suggestion)
+            ->and($result['status'])->toBe('community', "Sin respaldo de la comunidad con {$seeder}: {$suggestion}")
+            ->and($result['backed_by_community'])->toBeTrue()
+            ->and($result['sources'])->not->toBeEmpty();
+
+        $component->call('clearChat');
+    }
+})->with([
+    'datos de prueba (AiExperienceSeeder)' => AiExperienceSeeder::class,
+    'demo local (SampleDataSeeder)' => SampleDataSeeder::class,
+]);
