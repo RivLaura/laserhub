@@ -63,6 +63,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('my-experiences.edit');
     // --- Fin SCRUM-87 ---
 
+    // --- SCRUM-216 (frontend): pantalla Livewire "Mis experiencias" (listado propio). ---
+    // Bloque aislado. La autorización no va en la ruta: ListOwnExperiences exige correo verificado y
+    // experiences.update-own (403 si falta). El detalle propio (my-experiences.show) se suma en otro commit.
+    Route::livewire('mis-experiencias', 'pages::my-experiences.index')
+        ->name('my-experiences.index');
+    // --- Fin SCRUM-216 ---
+
     // --- SCRUM-138: gestión visual de categorías ---
     Route::view('/administracion', 'pages.administration.index')
         ->can('accessAdministration')
