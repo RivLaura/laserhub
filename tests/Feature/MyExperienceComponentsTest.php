@@ -266,3 +266,69 @@ it('muestra Sin especificar en vez de vacío para los opcionales nulos', functio
         ->and(scrum216Values($xpath, '//*[@data-group="software"]//dd'))->each->toBe($observations)
         ->and(scrum216Values($xpath, '//*[@data-group="equipment"]//dd'))->each->toBe($observations);
 });
+
+// --- Parámetros técnicos y Hatch (commit 3) ---
+
+function scrum216ParametersHtml(array $parameters, array $configurations): string
+{
+    return Blade::render(
+        '<x-my-experiences.revision-parameters :technical-parameters="$parameters" :hatch-configurations="$configurations" />',
+        ['parameters' => $parameters, 'configurations' => $configurations],
+    );
+}
+
+it('muestra los parámetros y las configuraciones Hatch en el orden recibido, con su unidad', function () {
+    $xpath = scrum216Xpath(scrum216ParametersHtml(
+        [
+            ['id' => 2, 'name' => 'P-b', 'value' => '60', 'unit' => '%', 'value_type' => 'number', 'observation' => null, 'display_order' => 1],
+            ['id' => 1, 'name' => 'P-a', 'value' => 'texto-216', 'unit' => null, 'value_type' => 'text', 'observation' => 'Obs-216', 'display_order' => 2],
+        ],
+        [
+            ['id' => 9, 'name' => 'H-1', 'observation' => null, 'display_order' => 1, 'parameters' => [
+                ['id' => 5, 'name' => 'V-1', 'value' => '100', 'unit' => 'mm/s', 'value_type' => 'number', 'display_order' => 1],
+            ]],
+        ],
+    ));
+
+    expect(scrum216Values($xpath, '//*[@data-technical-parameter-id]/@data-technical-parameter-id'))->toBe(['2', '1'])
+        ->and(scrum216Values($xpath, '//*[@data-technical-parameter-id]/dd[@data-value]'))->toBe(['60 %', 'texto-216'])
+        ->and(scrum216Values($xpath, '//*[@data-technical-parameter-id="1"]/dd[not(@data-value)]'))->toBe(['Obs-216'])
+        ->and(scrum216Values($xpath, '//*[@data-hatch-configuration-id="9"]//*[@data-hatch-parameter-id]/dd'))->toBe(['100 mm/s'])
+        ->and($xpath->query('//*[@data-parameters-empty] | //*[@data-hatch-empty]')->length)->toBe(0);
+});
+
+it('muestra los booleanos como texto distinto de 1 y 0', function () {
+    $xpath = scrum216Xpath(scrum216ParametersHtml([
+        ['id' => 1, 'name' => 'Aire', 'value' => '1', 'unit' => null, 'value_type' => 'boolean', 'observation' => null, 'display_order' => 1],
+        ['id' => 2, 'name' => 'Rotativo', 'value' => '0', 'unit' => null, 'value_type' => 'boolean', 'observation' => null, 'display_order' => 2],
+    ], []));
+
+    [$yes, $no] = scrum216Values($xpath, '//*[@data-technical-parameter-id]/dd[@data-value]');
+
+    expect($yes)->not->toBeIn(['1', '0', ''])
+        ->and($no)->not->toBeIn(['1', '0', ''])
+        ->and($yes)->not->toBe($no);
+});
+
+it('marca los estados vacíos de parámetros, de Hatch y de una configuración sin parámetros', function () {
+    $empty = scrum216Xpath(scrum216ParametersHtml([], []));
+    $noParameters = scrum216Xpath(scrum216ParametersHtml([], [
+        ['id' => 3, 'name' => 'H-vacía', 'observation' => null, 'display_order' => 1, 'parameters' => []],
+    ]));
+
+    expect($empty->query('//*[@data-parameters-empty]')->length)->toBe(1)
+        ->and($empty->query('//*[@data-hatch-empty]')->length)->toBe(1)
+        ->and($noParameters->query('//*[@data-hatch-configuration-id="3"]//*[@data-hatch-parameters-empty]')->length)->toBe(1);
+});
+
+it('escapa los nombres, valores y observaciones de parámetros y Hatch', function () {
+    $html = scrum216ParametersHtml(
+        [['id' => 1, 'name' => '<script>a()</script>', 'value' => '<b>v</b>', 'unit' => null, 'value_type' => 'text', 'observation' => '<i>o</i>', 'display_order' => 1]],
+        [['id' => 2, 'name' => '<script>h()</script>', 'observation' => '<u>x</u>', 'display_order' => 1, 'parameters' => []]],
+    );
+    $xpath = scrum216Xpath($html);
+
+    expect($xpath->query('//script | //b | //i | //u')->length)->toBe(0)
+        ->and($html)->toContain('&lt;script&gt;a()&lt;/script&gt;')
+        ->and($html)->toContain('&lt;script&gt;h()&lt;/script&gt;');
+});

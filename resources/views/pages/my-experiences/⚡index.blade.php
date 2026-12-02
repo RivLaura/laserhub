@@ -185,17 +185,29 @@ new #[Title('Mis experiencias')] class extends Component
                                 </div>
                             </div>
 
-                            @if ($experience['can_edit'])
+                            <div class="flex shrink-0 flex-col gap-3 sm:flex-row">
                                 <flux:button
-                                    :href="route('my-experiences.edit', ['experience' => $experience['id']])"
+                                    :href="route('my-experiences.show', ['experience' => $experience['id']])"
                                     wire:navigate
-                                    icon="pencil-square"
-                                    data-action="edit"
-                                    class="min-h-11 w-full shrink-0 sm:w-auto"
+                                    icon="eye"
+                                    data-action="view"
+                                    class="min-h-11 w-full sm:w-auto"
                                 >
-                                    {{ __('Editar') }}<span class="sr-only">: {{ $title }}</span>
+                                    {{ __('Ver') }}<span class="sr-only">: {{ $title }}</span>
                                 </flux:button>
-                            @endif
+
+                                @if ($experience['can_edit'])
+                                    <flux:button
+                                        :href="route('my-experiences.edit', ['experience' => $experience['id']])"
+                                        wire:navigate
+                                        icon="pencil-square"
+                                        data-action="edit"
+                                        class="min-h-11 w-full sm:w-auto"
+                                    >
+                                        {{ __('Editar') }}<span class="sr-only">: {{ $title }}</span>
+                                    </flux:button>
+                                @endif
+                            </div>
                         </article>
                     </li>
                 @endforeach

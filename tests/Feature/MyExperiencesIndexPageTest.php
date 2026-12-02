@@ -241,6 +241,23 @@ it('ofrece Editar solo cuando can_edit es verdadero (borrador sí, enviada no)',
         ->and(substr_count($html, 'data-action="edit"'))->toBe(1);
 });
 
+it('ofrece Ver en cada tarjeta, apuntando al detalle propio de cada una', function () {
+    $owner = scrum216ListAuthor();
+    [$draft] = scrum216ListExperience($owner, Experience::STATUS_PENDING, 'Borrador SCRUM-216');
+    [$sent] = scrum216ListExperience($owner, Experience::STATUS_PENDING, 'Enviada SCRUM-216', submitted: true);
+    [$approved] = scrum216ListExperience($owner, Experience::STATUS_APPROVED, 'Aprobada SCRUM-216', submitted: true);
+
+    $html = Livewire::actingAs($owner)->test('pages::my-experiences.index')->html();
+
+    expect(substr_count($html, 'data-action="view"'))->toBe(3);
+
+    foreach ([$draft, $sent, $approved] as $experience) {
+        expect($html)->toMatch(
+            '/data-experience-id="'.$experience->id.'".*?href="'.preg_quote(route('my-experiences.show', ['experience' => $experience->id]), '/').'"[^>]*data-action="view"/s'
+        );
+    }
+});
+
 it('marca el borrador como draft y la enviada como in_review', function () {
     $owner = scrum216ListAuthor();
     [$draft] = scrum216ListExperience($owner, Experience::STATUS_PENDING, 'Borrador SCRUM-216');
