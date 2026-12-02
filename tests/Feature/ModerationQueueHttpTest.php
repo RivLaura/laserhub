@@ -1,11 +1,16 @@
 
 <?php
 
+use App\Actions\Moderations\GetModerationRevisionDetail;
 use App\Models\Category;
 use App\Models\Experience;
+use App\Models\LaserTechnology;
+use App\Models\Machine;
 use App\Models\Material;
+use App\Models\Software;
 use App\Models\User;
 use App\Models\WorkType;
+use Carbon\CarbonInterface;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -267,60 +272,121 @@ test('administrator can view complete moderation revision detail', function () {
     [$owner, $experience, $revision] =
         createScrum212QueueRevision('Grabado láser en MDF');
 
-    $parameter = $revision->technicalParameters()->create([
-        'name' => 'Potencia',
-        'value' => '60',
-        'unit' => '%',
-        'value_type' => 'number',
-        'display_order' => 1,
+    $directTechnology = LaserTechnology::create(['name' => 'Diodo']);
+    $machineTechnology = LaserTechnology::create(['name' => 'CO2']);
+    $machine = Machine::create([
+        'name' => 'Equipo de prueba',
+        'brand' => null,
+        'nominal_power' => '40 W',
+        'laser_technology_id' => $machineTechnology->id,
+    ]);
+    $software = Software::create(['name' => 'Editor', 'version' => '1.0']);
+    $revision->update([
+        'observations' => 'Observación técnica',
+        'material_thickness' => '3.5',
+        'material_thickness_unit' => 'mm',
+        'laser_technology_id' => $directTechnology->id,
+        'machine_id' => $machine->id,
+        'software_id' => $software->id,
+        'submitted_at' => '2026-11-23 12:00:00',
     ]);
 
-    $hatch = $revision->hatchConfigurations()->create([
-        'name' => 'Hatch principal',
-        'display_order' => 1,
-    ]);
+    $technical = [];
+    $configurations = [];
+    $photos = [];
+    $photo = $revision->photos()->sole();
+    $photo->update(['file_size' => 12500, 'display_order' => 2]);
 
-    $hatch->hatchParameters()->create([
-        'name' => 'Velocidad',
-        'value' => '100',
-        'unit' => 'mm/s',
-        'value_type' => 'number',
-        'display_order' => 1,
-    ]);
+    foreach ([2, 1, 1] as $index => $order) {
+        $parameter = [
+            'name' => "Potencia {$index}",
+            'value' => '60',
+            'unit' => '%',
+            'value_type' => 'number',
+        ];
+        $technicalData = $parameter + ['observation' => null, 'display_order' => $order];
+        $technicalId = $revision->technicalParameters()->create($technicalData)->id;
+        $technical[$index] = ['id' => $technicalId] + $technicalData;
 
-    $photo = $revision->photos()->firstOrFail();
+        $hatchData = ['name' => "Hatch {$index}", 'observation' => null, 'display_order' => $order];
+        $hatch = $revision->hatchConfigurations()->create($hatchData);
+        $parameters = [];
+        foreach ([2, 1, 1] as $hatchOrder) {
+            $data = $parameter + ['display_order' => $hatchOrder];
+            $parameters[] = ['id' => $hatch->hatchParameters()->create($data)->id] + $data;
+        }
+        $configurations[$index] = ['id' => $hatch->id] + $hatchData
+            + ['parameters' => [$parameters[1], $parameters[2], $parameters[0]]];
 
-    $administrator = User::factory()->create();
-    $administrator->assignRole('administrador');
+        $photoData = [
+            'file_name' => $index === 0 ? 'resultado.jpg' : "resultado-{$index}.jpg",
+            'mime_type' => 'image/jpeg',
+            'file_size' => 12500,
+            'alt_text' => $index === 0 ? 'Resultado del trabajo' : null,
+            'display_order' => $order,
+        ];
+        $photoId = $index === 0
+            ? $photo->id
+            : $revision->photos()->create($photoData + ['path' => "private/{$index}.jpg"])->id;
+        $photos[$index] = ['id' => $photoId] + $photoData
+            + ['url' => url("/experience-photos/{$photoId}")];
+    }
 
-    $url = route('moderation.revisions.show', [
-        'experience' => $experience->id,
-        'revision' => $revision->id,
-    ]);
+    $expected = [
+        'experience' => [
+            'id' => $experience->id,
+            'status' => 'pending',
+            'author' => ['id' => $owner->id, 'name' => $owner->name],
+        ],
+        'revision' => [
+            'id' => $revision->id,
+            'version_number' => 1,
+            'title' => 'Grabado láser en MDF',
+            'description' => 'Descripción completa',
+            'result' => 'Resultado satisfactorio',
+            'observations' => 'Observación técnica',
+            'design_characteristics' => null,
+            'material_id' => $revision->material_id,
+            'material_color' => null,
+            'material_variant' => null,
+            'material_thickness' => '3.500',
+            'material_thickness_unit' => 'mm',
+            'work_type_id' => $revision->work_type_id,
+            'laser_technology_id' => $directTechnology->id,
+            'machine_id' => $machine->id,
+            'software_id' => $software->id,
+            'submitted_at' => '2026-11-23T12:00:00.000000Z',
+            'material' => ['id' => $revision->material_id, 'name' => 'MDF moderación HTTP'],
+            'work_type' => ['id' => $revision->work_type_id, 'name' => 'Grabado moderación HTTP'],
+            'laser_technology' => ['id' => $machineTechnology->id, 'name' => 'CO2'],
+            'machine' => [
+                'id' => $machine->id,
+                'name' => 'Equipo de prueba',
+                'brand' => null,
+                'nominal_power' => '40 W',
+                'laser_technology_id' => $machineTechnology->id,
+            ],
+            'software' => ['id' => $software->id, 'name' => 'Editor', 'version' => '1.0'],
+            'technical_parameters' => [$technical[1], $technical[2], $technical[0]],
+            'hatch_configurations' => [$configurations[1], $configurations[2], $configurations[0]],
+            'photos' => [$photos[1], $photos[2], $photos[0]],
+        ],
+    ];
 
-    $this->actingAs($administrator)
-        ->getJson($url)
-        ->assertOk()
-        ->assertJsonPath('experience.id', $experience->id)
-        ->assertJsonPath('experience.author.id', $owner->id)
-        ->assertJsonPath('revision.id', $revision->id)
-        ->assertJsonPath('revision.title', 'Grabado láser en MDF')
-        ->assertJsonPath('revision.material.name', 'MDF moderación HTTP')
-        ->assertJsonPath('revision.work_type.name', 'Grabado moderación HTTP')
-        ->assertJsonPath('revision.technical_parameters.0.id', $parameter->id)
-        ->assertJsonPath('revision.technical_parameters.0.name', 'Potencia')
-        ->assertJsonPath('revision.hatch_configurations.0.id', $hatch->id)
-        ->assertJsonPath(
-            'revision.hatch_configurations.0.parameters.0.name',
-            'Velocidad'
-        )
-        ->assertJsonPath('revision.photos.0.id', $photo->id)
-        ->assertJsonPath(
-            'revision.photos.0.url',
-            route('experience-photos.show', $photo)
-        )
-        ->assertJsonMissingPath('revision.photos.0.path')
-        ->assertJsonMissingPath('revision.moderations');
+    $administrator = User::factory()->create()->assignRole('administrador');
+    $detail = app(GetModerationRevisionDetail::class)->execute($administrator, $experience->id, $revision->id);
+
+    expect($detail['revision']['submitted_at'])->toBeInstanceOf(CarbonInterface::class);
+    expect(json_decode(json_encode($detail, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR))->toBe($expected);
+
+    $response = $this->actingAs($administrator)
+        ->getJson(route('moderation.revisions.show', [
+            'experience' => $experience->id,
+            'revision' => $revision->id,
+        ]))
+        ->assertOk();
+
+    expect($response->json())->toBe($expected);
 });
 
 test('only verified administrators can view moderation detail', function () {

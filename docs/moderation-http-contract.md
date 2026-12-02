@@ -22,7 +22,7 @@ Todas las operaciones requieren:
 - Sesión autenticada.
 - Correo electrónico verificado.
 - Rol `administrador`.
-- Permiso `experiences.moderate`.
+- Permisos efectivos `admin.access` y `experiences.moderate`.
 
 Las operaciones reutilizan las Actions y Policies del backend.
 
@@ -116,7 +116,7 @@ inspeccione una revisión pendiente.
 
 La revisión debe pertenecer a la experiencia indicada y cumplir
 las condiciones de estado, envío, vigencia y validez exigidas
-por el controlador.
+por la Action de consulta.
 
 La respuesta contiene dos objetos principales.
 
@@ -218,6 +218,73 @@ autorización mediante `GET /experience-photos/{photo}`.
 
 Una revisión que ya no está pendiente de moderación no puede
 consultarse mediante este endpoint.
+
+### Consulta directa desde Livewire (SCRUM-240)
+
+`App\Actions\Moderations\GetModerationRevisionDetail` expone:
+
+```php
+public function execute(User $moderator, int $experienceId, int $revisionId): array
+```
+
+`$moderator` es el usuario autenticado de la sesión (`App\Models\User`).
+`$experienceId` y `$revisionId` identifican exactamente la experiencia y su
+revisión. El resultado PHP contiene `experience` y `revision`, con las mismas
+claves que el JSON del detalle:
+
+- `experience` incluye `id`, `status` y `author` con `id` y `name`.
+- `revision` incluye `id`, `version_number`, `title`, `description`, `result`,
+  `observations`, `design_characteristics`, `material_id`, `material_color`,
+  `material_variant`, `material_thickness`, `material_thickness_unit`,
+  `work_type_id`, `laser_technology_id`, `machine_id`, `software_id` y
+  `submitted_at`.
+- `material`, `work_type` y `laser_technology` son objetos con `id` y `name`,
+  o `null`. `machine` agrega `brand`, `nominal_power` y `laser_technology_id`.
+  `software` agrega `version`. Tanto `machine` como `software` admiten `null`.
+- `technical_parameters`, `hatch_configurations` y `photos` mantienen las claves
+  del ejemplo. Estas listas y los `parameters` de cada Hatch se ordenan por
+  `display_order` y luego por `id`, ambos ascendentes. Una lista vacía se
+  representa como `[]`.
+
+Los identificadores, números de versión, tamaños en bytes y órdenes son
+enteros. Las referencias opcionales a tecnología, máquina y software, los
+órdenes opcionales y los textos opcionales conservan `null`. El espesor se
+entrega como cadena decimal de tres posiciones o `null`, y el valor de cada
+parámetro es textual. `submitted_at` es un objeto de fecha en PHP que se
+serializa como cadena ISO 8601 en UTC en HTTP. Si hay `machine_id`, el objeto
+`laser_technology` se obtiene de la máquina. El escalar
+`revision.laser_technology_id` conserva el valor almacenado en la revisión.
+
+La Action aplica `ExperiencePolicy::viewModerationQueue` antes de buscar los
+identificadores. Un usuario sin verificar, sin rol `administrador` o sin
+cualquiera de los dos permisos efectivos recibe `AuthorizationException`
+(403 en HTTP). La autenticación y la respuesta a invitados corresponden al
+middleware HTTP o al punto de entrada de Livewire.
+
+La experiencia debe existir, estar en `pending` y contar como visible bajo
+borrado lógico. La revisión debe pertenecer a esa experiencia, estar enviada,
+carecer de moderaciones previas y satisfacer los filtros SQL `TRIM` de título,
+descripción y resultado. Se exige al menos una foto con MIME admitido y tamaño
+positivo dentro del máximo configurado. Si la revisión satisface el filtro,
+se proyectan todas sus fotos. La consulta trabaja con metadatos.
+
+Una búsqueda fallida de la experiencia o de la revisión con esos filtros
+produce `ModelNotFoundException`. Una revisión encontrada cuyo número de
+versión ya no es el máximo produce `HttpException` 404. Ambos mecanismos
+devuelven 404 en HTTP.
+
+Para consumir el detalle en el servidor desde Livewire:
+
+1. Proteger ambas propiedades de identificador con
+   `#[Locked]` (`Livewire\Attributes\Locked`) e inicializarlas en el servidor.
+2. Obtener el usuario autenticado de la sesión e invocar
+   `$action->execute($moderator, $this->experienceId, $this->revisionId)`
+   con la Action resuelta por el contenedor. La llamada es directa.
+3. Mostrar las imágenes con `revision.photos[*].url`. Cada URL conserva su
+   autorización y el archivo puede dejar de estar disponible tras la consulta.
+4. Usar las operaciones autorizadas de aprobación o rechazo para tomar una
+   decisión. Esas operaciones vuelven a validar la elegibilidad con sus reglas
+   definitivas.
 
 ## 5. Aprobación de una revisión
 
