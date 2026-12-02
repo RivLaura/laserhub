@@ -133,7 +133,7 @@ class ResubmitApprovedExperience
         ExperienceRevision $source,
         ExperienceRevision $target
     ): void {
-        foreach ($source->technicalParameters()->get() as $parameter) {
+        foreach ($source->technicalParameters()->lockForUpdate()->get() as $parameter) {
             $copiedParameter = $target->technicalParameters()->create([
                 'name' => $parameter->name,
                 'value' => $parameter->value,
@@ -155,7 +155,8 @@ class ResubmitApprovedExperience
     ): void {
         foreach (
             $source->hatchConfigurations()
-                ->with('hatchParameters')
+                ->lockForUpdate()
+                ->with(['hatchParameters' => fn ($parameters) => $parameters->lockForUpdate()])
                 ->get() as $configuration
         ) {
             $newConfiguration = $target

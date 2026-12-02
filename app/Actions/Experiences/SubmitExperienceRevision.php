@@ -88,7 +88,7 @@ class SubmitExperienceRevision
                 ]);
             }
 
-            if (! $this->photoValidator->hasValidPhoto($currentRevision)) {
+            if (! $this->photoValidator->hasValidPhoto($currentRevision, lockForUpdate: true)) {
                 throw ValidationException::withMessages([
                     'photos' => __('experiences.submission_required_photo'),
                 ]);
