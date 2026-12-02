@@ -6,8 +6,12 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Responses\RegisterResponse;
 use App\Http\Responses\VerificationNotificationSentResponse;
+use App\Models\User;
+use App\Notifications\AuthMailMessage;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -34,6 +38,13 @@ class FortifyServiceProvider extends ServiceProvider
         $this->configureActions();
         $this->configureViews();
         $this->configureRateLimiting();
+
+        VerifyEmail::toMailUsing(fn (User $user, string $url): MailMessage => AuthMailMessage::make(
+            'verification',
+            $user->name,
+            $url,
+            config('auth.verification.expire', 60),
+        ));
     }
 
     /**
