@@ -100,23 +100,58 @@ test('verified users can access verified routes', function () {
 });
 
 test('verification email can be resent', function () {
-    $user = User::factory()->unverified()->create();
+    config([
+        'mail.default' => 'array',
+        'app.url' => 'http://localhost',
+        'auth.verification.expire' => 23,
+    ]);
+    $this->freezeTime();
+    $user = User::factory()->unverified()->create(['name' => 'Mica <Luz>']);
 
-    Notification::fake();
+    $this->actingAs($user)->post(route('verification.send'))
+        ->assertSessionHas('status', 'verification-link-sent');
 
-    $response = $this->actingAs($user)->post(route('verification.send'));
+    $message = Mail::mailer('array')->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
+    $html = $message->getHtmlBody();
+    $text = $message->getTextBody();
+    expect($message->getAttachments())->toHaveCount(1);
+    $logo = $message->getAttachments()[0];
+    $mime = $message->getBody();
 
-    Notification::assertSentTo($user, VerifyEmail::class, function (VerifyEmail $notification) use ($user) {
-        $message = $notification->toMail($user);
+    expect($mime->getMediaSubtype())->toBe('related')
+        ->and($mime->getParts()[0]->getMediaSubtype())->toBe('alternative')
+        ->and($logo->getDisposition())->toBe('inline')
+        ->and($logo->getContentType())->toBe('image/png')
+        ->and($logo->getBody())->toBe(file_get_contents(public_path('images/comunidad-laser-simbolo.png')))
+        ->and($html)->toContain('src="cid:'.$logo->getContentId().'"');
 
-        expect($message->subject)->toBe('Verificá tu correo electrónico')
-            ->and($message->actionText)->toBe('Verificar correo electrónico')
-            ->and((string) $message->render())->toContain('Hacé clic en el botón para verificar tu correo electrónico.', 'Saludos,', '¡Hola!');
+    $actionUrl = URL::temporarySignedRoute('verification.verify', now()->addMinutes(23), [
+        'id' => $user->id,
+        'hash' => sha1($user->email),
+    ]);
 
-        return true;
-    });
+    expect($message->getSubject())->toBe('Comunidad Láser | Verificá tu correo electrónico')
+        ->and($html)->toContain('¡Hola, Mica &lt;Luz&gt;!', '#3156A3', '#8050C7')
+        ->not->toContain('data:image/', '¡Hola, Mica <Luz>!')
+        ->and(substr_count($html, 'href="'.e($actionUrl).'"'))->toBe(2)
+        ->and($text)->toContain('¡Hola, Mica <Luz>!', $actionUrl);
 
-    $response->assertSessionHas('status', 'verification-link-sent');
+    foreach ([$html, $text] as $body) {
+        expect($body)->toContain(
+            'Verificá tu correo electrónico',
+            'Un paso más para participar en nuestra comunidad.',
+            'Tu seguridad es importante',
+            'Experiencias que se comparten. Conocimiento que evoluciona.',
+            'Verificar mi correo',
+            'una validez de 23 minutos.',
+            'Si no solicitaste la creación de esta cuenta, podés ignorar el mensaje.',
+            'Equipo de Comunidad Láser.',
+            'Este mensaje fue generado automáticamente por Comunidad Láser.',
+        );
+    }
+
+    $this->get($actionUrl)->assertRedirect();
+    expect($user->refresh()->hasVerifiedEmail())->toBeTrue();
 });
 
 test('verification email is not resent to verified users', function () {
@@ -245,7 +280,12 @@ test('unverified users can resend the verification email from Livewire', functio
         ->call('resendVerificationNotification')
         ->assertSee('Te enviamos un nuevo enlace de verificación a tu correo electrónico.');
 
-    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+    $notification = Notification::sent($user, VerifyEmail::class)->sole();
+    $message = $notification->toMail($user);
+
+    expect($message->subject)->toBe('Comunidad Láser | Verificá tu correo electrónico')
+        ->and((string) $message->render())->toContain('Verificá tu correo electrónico')
+        ->and($message->actionText)->toBe('Verificar mi correo');
 });
 
 test('verified users cannot resend a verification email from Livewire', function () {

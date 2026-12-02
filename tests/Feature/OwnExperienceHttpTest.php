@@ -200,6 +200,15 @@ test('guest and unverified users cannot access own experiences', function () {
         ->assertForbidden();
 });
 
+test('verified user without listing permission receives the localized forbidden response', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->getJson(route('experiences.own.index'))
+        ->assertForbidden()
+        ->assertJsonPath('message', __('experiences.own_list_forbidden'));
+});
+
 test('invalid list filters and revision identifiers are rejected', function () {
     $owner = User::factory()->create();
     $owner->assignRole('usuario');

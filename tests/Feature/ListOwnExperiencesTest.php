@@ -9,6 +9,7 @@ use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
@@ -46,9 +47,9 @@ function createOwnExperienceListFixture(
     return [$experience, $revision];
 }
 
-test('lists only experiences belonging to the owner', function () {
+test('lists only experiences belonging to the owner', function (string $role) {
     $owner = User::factory()->create();
-    $owner->assignRole('usuario');
+    $owner->assignRole($role);
 
     $other = User::factory()->create();
     $other->assignRole('usuario');
@@ -95,7 +96,7 @@ test('lists only experiences belonging to the owner', function () {
             $approved->id,
             $rejected->id,
         ]);
-});
+})->with(['usuario', 'administrador']);
 
 test('returns the current revision and editing permissions', function () {
     $owner = User::factory()->create();
@@ -230,16 +231,31 @@ test('rejects unauthorized users and invalid filters', function () {
     $unverified->assignRole('usuario');
 
     $withoutPermissions = User::factory()->create();
+    $unverifiedWithoutPermissions = User::factory()->unverified()->create();
+
+    $administratorRole = Role::findByName('administrador', 'web');
+    $administratorRole->revokePermissionTo('experiences.update-own');
+    $administratorWithoutPermission = User::factory()->create();
+    $administratorWithoutPermission->assignRole($administratorRole);
 
     $action = app(ListOwnExperiences::class);
+    $forbidden = new AuthorizationException(__('experiences.own_list_forbidden'));
 
     expect(
         fn () => $action->execute($unverified)
-    )->toThrow(AuthorizationException::class);
+    )->toThrow($forbidden);
 
     expect(
         fn () => $action->execute($withoutPermissions)
-    )->toThrow(AuthorizationException::class);
+    )->toThrow($forbidden);
+
+    expect(
+        fn () => $action->execute($unverifiedWithoutPermissions)
+    )->toThrow($forbidden);
+
+    expect(
+        fn () => $action->execute($administratorWithoutPermission, ['status' => 'invalid'])
+    )->toThrow($forbidden);
 
     expect(
         fn () => $action->execute($verified, [
