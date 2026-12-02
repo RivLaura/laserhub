@@ -19,6 +19,9 @@ use Throwable;
  * health() (SCRUM-201) informa la disponibilidad de los proveedores de la cadena, para
  * que el frontend avise antes de consultar. También nunca lanza.
  *
+ * welcome() y suggestions() (SCRUM-195) dan la bienvenida y las preguntas sugeridas del widget, desde
+ * config('ai.assistant').
+ *
  * @phpstan-import-type RagResponse from RagService
  * @phpstan-import-type Source from RagService
  *
@@ -74,6 +77,42 @@ class ChatbotService
         ]);
 
         return $result;
+    }
+
+    /**
+     * Mensaje de bienvenida del widget (SCRUM-195), de config('ai.assistant.welcome').
+     */
+    public function welcome(): string
+    {
+        $welcome = config('ai.assistant.welcome');
+
+        return is_string($welcome) ? trim($welcome) : '';
+    }
+
+    /**
+     * Preguntas sugeridas del widget (SCRUM-195), de config('ai.assistant.suggestions'). Descarta las que no
+     * son texto o quedan vacías. El largo no se controla acá: el widget las envía como si el usuario las
+     * hubiera escrito, con la misma validación.
+     *
+     * @return list<string>
+     */
+    public function suggestions(): array
+    {
+        $suggestions = config('ai.assistant.suggestions');
+
+        if (! is_array($suggestions)) {
+            return [];
+        }
+
+        $valid = [];
+
+        foreach ($suggestions as $suggestion) {
+            if (is_string($suggestion) && ($suggestion = trim($suggestion)) !== '') {
+                $valid[] = $suggestion;
+            }
+        }
+
+        return $valid;
     }
 
     /**

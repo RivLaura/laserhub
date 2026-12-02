@@ -220,6 +220,12 @@ return [
     | evita abusos. El limitador 'assistant' (AppServiceProvider) aplica los
     | dos topes a la vez; al pasarse responde 429 con messages.rate_limited.
     |
+    | Bienvenida y sugerencias (SCRUM-195): las muestra el widget al abrirse,
+    | mientras no haya consultas (ChatbotService::welcome() y suggestions()).
+    | Cada sugerencia tiene que dar status community con los dos conjuntos de
+    | datos, AiExperienceSeeder y SampleDataSeeder: un test lo comprueba, así
+    | que al cambiarlas hay que usar materiales publicables en los dos.
+    |
     */
 
     'assistant' => [
@@ -228,6 +234,17 @@ return [
         // Consultas por minuto y por día de cada usuario (mínimo efectivo: 1).
         'rate_limit_per_minute' => (int) env('AI_RATE_LIMIT_PER_MINUTE', 10),
         'rate_limit_per_day' => (int) env('AI_RATE_LIMIT_PER_DAY', 200),
+
+        'welcome' => '¡Hola! Soy el asistente de Comunidad Láser. Te ayudo a encontrar parámetros para grabar, marcar o cortar '
+            .'con láser. Priorizo las experiencias aprobadas de la comunidad y te aviso cuando no alcanzan para respaldar una respuesta. '
+            .'Respondo una consulta por vez, así que contame en una sola pregunta el material, el tipo de láser y qué querés hacer.',
+
+        'suggestions' => [
+            '¿Qué parámetros usaron para grabar madera de pino con láser de diodo?',
+            '¿Cómo cortar acrílico con láser CO2?',
+            '¿Cómo marcar acero inoxidable con láser de fibra?',
+            '¿Qué configuración usaron para grabar cuero con láser CO2?',
+        ],
     ],
 
     /*
