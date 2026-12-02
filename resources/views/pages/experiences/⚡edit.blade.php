@@ -43,6 +43,10 @@ new #[Title('Editar experiencia')] class extends Component
     #[Locked]
     public string $experienceTitle = '';
 
+    /** SCRUM-216: estado de la experiencia según GetOwnExperienceDetail; el envío se monta solo en pending. */
+    #[Locked]
+    public string $experienceStatus = '';
+
     /**
      * Filas tal como las edita el usuario. `uid` solo sirve para wire:key y no se envía.
      *
@@ -70,6 +74,7 @@ new #[Title('Editar experiencia')] class extends Component
         $this->revisionId = (int) $detail['revision']['id'];
         $this->experienceTitle = (string) $detail['revision']['title'];
         $this->canEdit = (bool) $detail['can_edit'];
+        $this->experienceStatus = (string) $detail['experience']['status'];
 
         $this->parameters = array_values(array_map(
             fn (array $parameter): array => $this->rowFromBackend($parameter, withObservation: true),
@@ -369,6 +374,16 @@ new #[Title('Editar experiencia')] class extends Component
             {{ __('Volver al inicio') }}
         </a>
 
+        {{-- SCRUM-216: enlace al detalle propio. --}}
+        <a
+            href="{{ route('my-experiences.show', ['experience' => $experienceId]) }}"
+            wire:navigate
+            data-back-to-experience
+            class="ms-4 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#3156A3] hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd] dark:hover:text-[#c4b5fd]"
+        >
+            {{ __('Volver a la experiencia') }}
+        </a>
+
         <h1 class="mt-2 text-3xl font-bold leading-tight tracking-tight text-[#172554] sm:text-4xl dark:text-zinc-100">
             {{ __('Editar experiencia') }}
         </h1>
@@ -508,9 +523,10 @@ new #[Title('Editar experiencia')] class extends Component
     </x-experience-form.section>
 
     <x-experience-form.section
+        id="fotografias"
         :title="__('Fotografías')"
         :description="__('Subí fotografías del resultado final. Cada foto se guarda en la revisión al subirla.')"
-        class="mt-6"
+        class="mt-6 scroll-mt-6"
     >
         {{-- Componente anidado (SCRUM-90 y SCRUM-93): lista con ListRevisionPhotos y guarda con StorePhoto,
              ReplacePhoto, DeleteExperiencePhoto, UpdateExperiencePhotoMetadata y ReorderExperiencePhotos,
@@ -522,4 +538,15 @@ new #[Title('Editar experiencia')] class extends Component
             :key="'experience-photos-'.$revisionId"
         />
     </x-experience-form.section>
+
+    {{-- SCRUM-216: envío a moderación, solo con can_edit y estado pending (el reenvío de rechazadas es de SCRUM-217). --}}
+    @if ($canEdit && $experienceStatus === \App\Models\Experience::STATUS_PENDING)
+        <x-experience-form.section :title="__('Enviar a revisión')" class="mt-6">
+            <livewire:experience-form.submission
+                :experience-id="$experienceId"
+                :revision-id="$revisionId"
+                :key="'revision-submission-'.$revisionId"
+            />
+        </x-experience-form.section>
+    @endif
 </div>

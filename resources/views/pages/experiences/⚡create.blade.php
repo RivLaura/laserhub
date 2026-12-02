@@ -142,9 +142,12 @@ new #[Title('Publicar experiencia')] class extends Component
      * Coma decimal (acuerdo con Laura del 27/11): "3,5" → "3.5" solo si hay una única coma y ningún punto.
      * Cualquier otro caso ("1.234,5", "1,2,3", texto sin coma) se envía tal cual y lo valida el backend.
      * No es una regla de negocio: solo adapta el separador decimal local.
+     * Antes quita los espacios de los bordes: Livewire no aplica TrimStrings y la regla decimal los rechaza.
      */
     private function normalizeDecimal(string $value): string
     {
+        $value = trim($value);
+
         if (substr_count($value, ',') === 1 && ! str_contains($value, '.')) {
             return str_replace(',', '.', $value);
         }
@@ -178,12 +181,12 @@ new #[Title('Publicar experiencia')] class extends Component
         </h1>
 
         <p class="mt-3 max-w-2xl text-base leading-relaxed text-[#334155] dark:text-zinc-300">
-            {{ __('Documentá un nuevo trabajo de grabado láser. Por ahora se guarda como borrador; vas a poder completarlo y enviarlo a revisión más adelante.') }}
+            {{ __('Documentá un nuevo trabajo de grabado láser. Primero se guarda como borrador; después lo completás y lo enviás a revisión desde la edición.') }}
         </p>
     </div>
 
     @if ($savedExperienceId)
-        <div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-5 text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100">
+        <div role="status" data-saved-notice class="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-5 text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100">
             <p class="text-lg font-semibold">
                 {{ __('Experiencia guardada como borrador') }}
             </p>
@@ -193,13 +196,14 @@ new #[Title('Publicar experiencia')] class extends Component
             </p>
 
             <p class="mt-2 text-sm leading-relaxed">
-                {{ __('Ya podés agregarle los parámetros técnicos, las configuraciones Hatch y las fotografías. El envío a revisión estará disponible próximamente.') }}
+                {{ __('Se guardó como borrador. Las fotografías se cargan y el envío a revisión se hace desde la edición de la experiencia, donde también podés agregar los parámetros técnicos y las configuraciones Hatch.') }}
             </p>
 
             <div class="mt-4 flex flex-col gap-3 sm:flex-row">
                 <flux:button
                     :href="route('my-experiences.edit', $savedExperienceId)"
                     wire:navigate
+                    data-saved-edit-link
                     variant="primary"
                     class="min-h-11"
                 >
@@ -331,18 +335,8 @@ new #[Title('Publicar experiencia')] class extends Component
                 </p>
             </x-experience-form.section>
 
-            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                <span title="{{ __('Próximamente') }}" class="inline-flex">
-                    <flux:button
-                        type="button"
-                        disabled
-                        aria-disabled="true"
-                        class="min-h-11 w-full sm:w-auto"
-                    >
-                        {{ __('Enviar a revisión (próximamente)') }}
-                    </flux:button>
-                </span>
-
+            {{-- SCRUM-216: el envío a revisión se hace desde la edición (las fotos se cargan después de guardar). --}}
+            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end" data-create-actions>
                 <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto">
                     {{ __('Guardar borrador') }}
                 </flux:button>

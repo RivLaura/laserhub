@@ -16,6 +16,13 @@
                 request()->routeIs('administration.*') => 'location',
                 default => null,
             };
+            // SCRUM-244: mismo criterio que "Experiencias": page en el listado, location en el detalle y la edición.
+            // my-experiences.create no cuenta: es "Publicar experiencia".
+            $myExperiencesCurrent = match (true) {
+                request()->routeIs('my-experiences.index') => 'page',
+                request()->routeIs('my-experiences.show', 'my-experiences.edit') => 'location',
+                default => null,
+            };
         @endphp
 
         <!-- Encabezado de escritorio -->
@@ -41,13 +48,26 @@
                         {{ __('Experiencias') }}
                     </a>
 
-                    <span
-                        aria-disabled="true"
-                        title="{{ $verified ? __('Próximamente') : __('Requiere verificación') }}"
-                        class="flex h-[72px] items-center text-sm font-medium text-[#475569] dark:text-zinc-300"
-                    >
-                        {{ __('Mis experiencias') }}
-                    </span>
+                    {{-- SCRUM-244: el acceso lo decide la habilidad viewOwnList (SCRUM-242). --}}
+                    @can('viewOwnList', \App\Models\Experience::class)
+                        <a
+                            href="{{ route('my-experiences.index') }}"
+                            wire:navigate
+                            @if ($myExperiencesCurrent !== null) aria-current="{{ $myExperiencesCurrent }}" @endif
+                            class="flex h-[72px] items-center border-b-2 px-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] {{ $myExperiencesCurrent !== null ? 'border-[#8050C7] text-[#8050C7] dark:border-[#c4b5fd] dark:text-[#c4b5fd]' : 'border-transparent text-[#334155] hover:text-[#8050C7] dark:text-zinc-300 dark:hover:text-[#c4b5fd]' }}"
+                        >
+                            {{ __('Mis experiencias') }}
+                        </a>
+                    @else
+                        <span
+                            aria-disabled="true"
+                            title="{{ $verified ? __('Próximamente') : __('Requiere verificación') }}"
+                            class="flex h-[72px] items-center text-sm font-medium text-[#475569] dark:text-zinc-300"
+                        >
+                            {{ __('Mis experiencias') }}
+                        </span>
+                    @endcan
+                    {{-- Fin SCRUM-244 --}}
 
                     {{-- SCRUM-78: el acceso lo decide la política del backend. --}}
                     @can('create', \App\Models\Experience::class)
@@ -124,9 +144,22 @@
                             {{ __('Experiencias') }}
                         </flux:menu.item>
 
-                        <flux:menu.item disabled>
-                            {{ __('Mis experiencias') }}
-                        </flux:menu.item>
+                        {{-- SCRUM-244: el acceso lo decide la habilidad viewOwnList (SCRUM-242). --}}
+                        @can('viewOwnList', \App\Models\Experience::class)
+                            <flux:menu.item
+                                :href="route('my-experiences.index')"
+                                :aria-current="$myExperiencesCurrent"
+                                class="aria-[current=page]:font-semibold aria-[current=location]:font-semibold"
+                                wire:navigate
+                            >
+                                {{ __('Mis experiencias') }}
+                            </flux:menu.item>
+                        @else
+                            <flux:menu.item disabled>
+                                {{ __('Mis experiencias') }}
+                            </flux:menu.item>
+                        @endcan
+                        {{-- Fin SCRUM-244 --}}
 
                         @can('create', \App\Models\Experience::class)
                             <flux:menu.item :href="route('my-experiences.create')" wire:navigate>
