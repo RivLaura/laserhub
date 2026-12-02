@@ -36,10 +36,7 @@ class ListOwnExperiences
         User $user,
         array $filters = []
     ): LengthAwarePaginator {
-        if (
-            ! $user->hasVerifiedEmail()
-            || ! $user->can('experiences.update-own')
-        ) {
+        if (Gate::forUser($user)->denies('viewOwnList', Experience::class)) {
             throw new AuthorizationException(
                 __('experiences.own_list_forbidden')
             );
