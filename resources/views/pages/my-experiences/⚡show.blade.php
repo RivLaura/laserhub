@@ -90,6 +90,19 @@ new class extends Component
         </div>
     </div>
 
+    @if (session('my-experience-notice') === 'submitted')
+        <div
+            role="status"
+            tabindex="-1"
+            data-notice="submitted"
+            x-data
+            x-init="$nextTick(() => $el.focus())"
+            class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100"
+        >
+            {{ __('La experiencia se envió a revisión. Te avisamos cuando tenga una decisión de moderación.') }}
+        </div>
+    @endif
+
     @if (! $isLatest)
         <div role="note" data-historical class="mb-6 rounded-xl border border-slate-200 bg-slate-50 px-5 py-4 text-sm leading-relaxed text-[#334155] dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-300">
             <p>{{ __('Estás viendo una versión anterior. Es de solo lectura.') }}</p>
@@ -105,16 +118,27 @@ new class extends Component
     @endif
 
     @if ($canEdit)
-        <div class="mb-6 flex flex-col gap-3 sm:flex-row" data-actions>
-            <flux:button
-                :href="route('my-experiences.edit', ['experience' => $experience])"
-                wire:navigate
-                icon="pencil-square"
-                data-action="edit"
-                class="min-h-11 w-full sm:w-auto"
-            >
-                {{ __('Editar') }}<span class="sr-only">: {{ $shown['title'] }}</span>
-            </flux:button>
+        <div class="mb-6 grid gap-4" data-actions>
+            <div class="flex flex-col gap-3 sm:flex-row">
+                <flux:button
+                    :href="route('my-experiences.edit', ['experience' => $experience])"
+                    wire:navigate
+                    icon="pencil-square"
+                    data-action="edit"
+                    class="min-h-11 w-full sm:w-auto"
+                >
+                    {{ __('Editar') }}<span class="sr-only">: {{ $shown['title'] }}</span>
+                </flux:button>
+            </div>
+
+            {{-- Envío solo para pending: el reenvío de una rechazada corregida es de SCRUM-217 (ver ⚡submission). --}}
+            @if ($detail['experience']['status'] === \App\Models\Experience::STATUS_PENDING)
+                <livewire:experience-form.submission
+                    :experience-id="$experience"
+                    :revision-id="$shown['id']"
+                    :key="'revision-submission-'.$shown['id']"
+                />
+            @endif
         </div>
     @endif
 
