@@ -8,26 +8,35 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class SubmitExperienceRevision
 {
+    use PersistsLockedExperienceRevision;
+
     public function __construct(
-        private readonly RevisionPhotoValidator $photoValidator
+        private readonly RevisionPhotoValidator $photoValidator,
+        private readonly LockExperienceRevision $writer
     ) {}
 
     public function execute(
         User $user,
         ExperienceRevision $revision
     ): ExperienceRevision {
-        return DB::transaction(function () use ($user, $revision): ExperienceRevision {
+        [$experienceId, $revisionId] = $this->writer->identity($revision);
+
+        return DB::transaction(function () use ($user, $experienceId, $revisionId): ExperienceRevision {
             $experience = Experience::query()
-                ->whereKey($revision->experience_id)
+                ->whereKey($experienceId)
                 ->lockForUpdate()
                 ->firstOrFail();
 
             $currentRevision = $experience->revisions()
-                ->whereKey($revision->id)
+                ->whereKey($revisionId)
+                ->lockForUpdate()
                 ->firstOrFail();
+
+            $currentRevision->setRelation('experience', $experience);
 
             Gate::forUser($user)->authorize('manageOwn', $experience);
 
@@ -48,6 +57,7 @@ class SubmitExperienceRevision
 
             $latestRevisionId = $experience->revisions()
                 ->orderByDesc('version_number')
+                ->lockForUpdate()
                 ->value('id');
 
             if ($latestRevisionId !== $currentRevision->id) {
@@ -56,13 +66,13 @@ class SubmitExperienceRevision
                 ]);
             }
 
-            if ($currentRevision->moderations()->exists()) {
+            if ($currentRevision->moderations()->lockForUpdate()->first(['id']) !== null) {
                 throw ValidationException::withMessages([
                     'revision' => __('experiences.submission_already_moderated'),
                 ]);
             }
 
-            Gate::forUser($user)->authorize('update', $currentRevision);
+            Gate::forUser($user)->authorize('update', [$currentRevision, true]);
 
             foreach (['title', 'description', 'result'] as $field) {
                 if (trim((string) $currentRevision->getAttribute($field)) === '') {
@@ -78,22 +88,21 @@ class SubmitExperienceRevision
                 ]);
             }
 
-            if (! $this->photoValidator->hasValidPhoto($currentRevision)) {
+            if (! $this->photoValidator->hasValidPhoto($currentRevision, lockForUpdate: true)) {
                 throw ValidationException::withMessages([
                     'photos' => __('experiences.submission_required_photo'),
                 ]);
             }
 
-            $currentRevision->submitted_at = now();
-            $currentRevision->save();
+            $submitted = $this->persistLockedRevision($currentRevision, ['submitted_at' => now()]);
 
             if ($experience->status === Experience::STATUS_REJECTED) {
-                $experience->update([
-                    'status' => Experience::STATUS_PENDING,
-                ]);
+                if (! $experience->update(['status' => Experience::STATUS_PENDING])) {
+                    throw new RuntimeException('Experience status update was cancelled.');
+                }
             }
 
-            return $currentRevision->refresh();
+            return $submitted;
         });
     }
 }

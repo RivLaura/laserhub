@@ -51,7 +51,8 @@ class ExperienceRevisionPolicy
      */
     public function update(
         User $user,
-        ExperienceRevision $revision
+        ExperienceRevision $revision,
+        bool $forUpdate = false
     ): bool {
         $experience = $revision->experience;
 
@@ -59,10 +60,13 @@ class ExperienceRevisionPolicy
             return false;
         }
 
-        return $user->can('update', $experience)
-            && $this->isLatestRevision($experience, $revision)
+        return (! $forUpdate || $revision->getConnection()->transactionLevel() > 0)
+            && $user->can('update', $experience)
+            && $this->isLatestRevision($experience, $revision, $forUpdate)
             && $revision->submitted_at === null
-            && ! $revision->moderations()->exists();
+            && ($forUpdate
+                ? $revision->moderations()->lockForUpdate()->first(['id']) === null
+                : ! $revision->moderations()->exists());
     }
 
     /**
@@ -70,11 +74,13 @@ class ExperienceRevisionPolicy
      */
     private function isLatestRevision(
         Experience $experience,
-        ExperienceRevision $revision
+        ExperienceRevision $revision,
+        bool $forUpdate = false
     ): bool {
         $latestRevisionId = $experience
             ->revisions()
             ->orderByDesc('version_number')
+            ->when($forUpdate, fn ($query) => $query->lockForUpdate())
             ->value('id');
 
         return $latestRevisionId !== null

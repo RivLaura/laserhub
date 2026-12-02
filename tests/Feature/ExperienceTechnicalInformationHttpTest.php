@@ -339,3 +339,21 @@ test('technical update ignores identity and descriptive fields', function () {
         ->and($experience->fresh()->user_id)
         ->toBe($owner->id);
 });
+
+test('technical put clears omitted shared content and keeps descriptive fields', function () {
+    [$owner, $experience, $revision, $material, $workType, $technology] = createScrum211TechnicalHttpFixture();
+    $revision->update(['observations' => 'Observación previa', 'design_characteristics' => 'Diseño previo']);
+
+    $this->actingAs($owner)->putJson(route('experiences.own.revisions.technical.update', [
+        'experience' => $experience->id,
+        'revision' => $revision->id,
+    ]), [
+        'material_id' => $material->id,
+        'work_type_id' => $workType->id,
+        'laser_technology_id' => $technology->id,
+    ])->assertOk()
+        ->assertJsonPath('revision.observations', null)
+        ->assertJsonPath('revision.design_characteristics', null);
+
+    expect($revision->fresh()->title)->toBe('Experiencia técnica');
+});

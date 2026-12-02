@@ -605,3 +605,19 @@ test('owner without delete permission cannot remove an experience', function () 
         'deleted_at' => null,
     ]);
 });
+
+test('descriptive patch authorizes before validating content', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    [$experience, $revision] = createScrum211OwnExperience($owner, 'Título original');
+    $revision->update(['submitted_at' => now()]);
+    $url = route('experiences.own.revisions.update', [
+        'experience' => $experience->id,
+        'revision' => $revision->id,
+    ]);
+
+    $this->actingAs($owner)->patchJson($url, ['title' => null])->assertForbidden();
+    $this->actingAs(User::factory()->create())->patchJson($url, ['title' => null])->assertNotFound();
+
+    expect($revision->fresh()->title)->toBe('Título original');
+});

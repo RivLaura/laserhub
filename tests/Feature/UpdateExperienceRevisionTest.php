@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
@@ -425,7 +426,6 @@ test('partial updates preserve recent persisted content and related records', fu
 
     $updated = app(UpdateExperienceRevision::class)->execute($owner, $revision, [
         'title' => 'Título parcial',
-        'result' => null,
         'observations' => null,
     ]);
 
@@ -568,3 +568,29 @@ test('a failure after the revision update rolls back the persisted content', fun
     expect($revision->fresh()->getAttributes())->toBe($before)
         ->and($experience->fresh()->getAttributes())->toBe($experienceBefore);
 });
+
+test('direct descriptive updates reject invalid supplied content', function (string $field, mixed $value) {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $revision = createRevisionForActionAuthorizationTest($owner);
+    $before = $revision->fresh()->getAttributes();
+
+    try {
+        app(UpdateExperienceRevision::class)->execute($owner, $revision, [$field => $value]);
+        $this->fail('Expected descriptive validation errors.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toHaveKey($field);
+    }
+
+    expect($revision->fresh()->getAttributes())->toBe($before);
+})->with([
+    ['title', null],
+    ['title', str_repeat('a', 256)],
+    ['description', '   '],
+    ['description', "\u{2003}"],
+    ['result', 123],
+    ['result', null],
+    ['result', ''],
+    ['observations', []],
+    ['design_characteristics', false],
+]);

@@ -6,10 +6,12 @@ use App\Models\ExperienceRevision;
 use App\Models\LaserTechnology;
 use App\Models\Machine;
 use App\Models\Material;
+use App\Models\TechnicalParameter;
 use App\Models\User;
 use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 
@@ -517,4 +519,91 @@ test('approved resubmission rejects invalid material thickness', function () {
         ->toBe('3.000')
         ->and($experience->fresh()->status)
         ->toBe(Experience::STATUS_APPROVED);
+});
+
+test('version requests validate supplied values before comparing', function (string $field, mixed $value) {
+    [$user, $experience, $revision] = createApprovedRevisionForResubmitTest();
+    $value = $field === 'material_id' ? $revision->material_id.$value : $value;
+
+    try {
+        app(ResubmitApprovedExperience::class)->execute($user, $revision, [$field => $value]);
+        $this->fail('Expected version validation errors.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toHaveKey($field);
+    }
+
+    expect($experience->fresh()->status)->toBe(Experience::STATUS_APPROVED)
+        ->and($experience->revisions()->count())->toBe(1);
+})->with([
+    ['material_id', 'invalid'],
+    ['material_thickness', '3invalid'],
+    ['software_id', ''],
+    ['title', null],
+    ['description', "\u{2003}"],
+    ['result', new stdClass],
+]);
+
+test('an unchanged version request validates explicit catalogs but leaves omitted history intact', function () {
+    [$user, $experience, $revision] = createApprovedRevisionForResubmitTest();
+    $revision->material()->update(['active' => false]);
+    $revision->update(['material_thickness_unit' => null]);
+    $action = app(ResubmitApprovedExperience::class);
+
+    expect($action->execute($user, $revision, ['title' => $revision->title])->id)->toBe($revision->id)
+        ->and(fn () => $action->execute($user, $revision, ['material_id' => (string) $revision->material_id]))
+        ->toThrow(ValidationException::class)
+        ->and($experience->revisions()->count())->toBe(1);
+});
+
+test('explicit compatible technology with an unchanged machine retains the existing version trigger', function () {
+    [$user, $experience, $revision] = createApprovedRevisionForResubmitTest();
+    $technology = LaserTechnology::create(['name' => 'CO2', 'active' => true]);
+    $machine = Machine::create(['name' => 'Máquina CO2', 'laser_technology_id' => $technology->id, 'active' => true]);
+    $revision->update(['machine_id' => $machine->id]);
+
+    $next = app(ResubmitApprovedExperience::class)->execute($user, $revision, [
+        'machine_id' => (string) $machine->id,
+        'laser_technology_id' => (string) $technology->id,
+    ]);
+
+    expect($next->version_number)->toBe(2)
+        ->and($next->laser_technology_id)->toBeNull()
+        ->and($next->machine_id)->toBe($machine->id)
+        ->and($experience->fresh()->status)->toBe(Experience::STATUS_PENDING);
+});
+
+test('version creation rejects inconsistent model identity', function () {
+    [$user, $experience, $revision] = createApprovedRevisionForResubmitTest();
+    $revision->experience_id++;
+
+    expect(fn () => app(ResubmitApprovedExperience::class)->execute($user, $revision, ['title' => 'Nuevo título']))
+        ->toThrow(ModelNotFoundException::class)
+        ->and($experience->fresh()->status)->toBe(Experience::STATUS_APPROVED)
+        ->and($experience->revisions()->count())->toBe(1);
+});
+
+test('cancelling the copy rolls back the new version and preserves its source', function () {
+    [$user, $experience, $revision] = createApprovedRevisionForResubmitTest();
+    $parameter = $revision->technicalParameters()->create([
+        'name' => 'Potencia',
+        'value' => '30',
+        'value_type' => 'number',
+        'display_order' => 1,
+    ]);
+
+    $dispatcher = TechnicalParameter::getEventDispatcher();
+    TechnicalParameter::setEventDispatcher(clone $dispatcher);
+
+    try {
+        TechnicalParameter::creating(fn (): bool => false);
+
+        expect(fn () => app(ResubmitApprovedExperience::class)->execute($user, $revision, ['title' => 'Nuevo título']))
+            ->toThrow(RuntimeException::class, 'Technical parameter copy was cancelled.');
+    } finally {
+        TechnicalParameter::setEventDispatcher($dispatcher);
+    }
+
+    expect($experience->fresh()->status)->toBe(Experience::STATUS_APPROVED)
+        ->and($experience->revisions()->count())->toBe(1)
+        ->and($revision->technicalParameters()->sole()->id)->toBe($parameter->id);
 });
