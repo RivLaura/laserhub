@@ -139,6 +139,7 @@ new class extends Component
 
             <p class="text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
                 {{ __('Una vez enviada, no vas a poder editar esta versión hasta que se modere.') }}
+                {{ __('Se envía lo que ya está guardado; guardá antes tus cambios pendientes.') }}
             </p>
 
             {{-- "Cancelar" va primero en el DOM: es el que recibe el foco al abrir (como en el borrado de fotos). --}}

@@ -61,11 +61,11 @@ it('niega el acceso al verificado sin permiso de creación', function () {
         ->assertForbidden();
 });
 
-it('muestra el formulario con catálogos activos y las secciones próximamente', function () {
+it('muestra el formulario con catálogos activos y sin el envío a revisión', function () {
     scrum78Catalogs();
     Material::create(['name' => 'Material inactivo SCRUM-78', 'active' => false]);
 
-    $this->actingAs(scrum78Author())
+    $html = $this->actingAs(scrum78Author())
         ->get(route('my-experiences.create'))
         ->assertOk()
         ->assertSee('Publicar experiencia')
@@ -74,8 +74,29 @@ it('muestra el formulario con catálogos activos y las secciones próximamente',
         ->assertSee('CO2 formulario SCRUM-78')
         ->assertDontSee('Material inactivo SCRUM-78')
         ->assertSee('Guardar borrador')
-        ->assertSee('Enviar a revisión (próximamente)')
-        ->assertSee('Próximamente');
+        ->getContent();
+
+    // SCRUM-216: el envío se hace desde la edición. Las acciones del alta son solo "Guardar borrador" (submit),
+    // sin botones deshabilitados ni bloques "Próximamente" (data-task) en el formulario.
+    preg_match('/<div[^>]*data-create-actions[^>]*>(.*?)<\/form>/s', $html, $actions);
+
+    expect($actions)->toHaveCount(2)
+        ->and(substr_count($actions[1], '<button'))->toBe(1)
+        ->and($actions[1])->toContain('type="submit"')
+        ->and($actions[1])->not->toMatch('/\s(aria-)?disabled(=|\s|>)/')
+        ->and($html)->not->toContain('data-task=');
+});
+
+it('después de guardar muestra el aviso de borrador con el enlace a la edición', function () {
+    $component = scrum87FilledForm(scrum78Catalogs())
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $experience = Experience::query()->sole();
+
+    expect($component->html())->toMatch('/<div role="status" data-saved-notice/')
+        ->and($component->html())->toMatch('/href="'.preg_quote(route('my-experiences.edit', $experience->id), '/').'"[^>]*data-saved-edit-link/')
+        ->and($component->html())->not->toContain('data-create-actions');
 });
 
 it('guarda la experiencia como borrador sin enviarla a moderación', function () {

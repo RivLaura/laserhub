@@ -183,7 +183,7 @@ new #[Title('Publicar experiencia')] class extends Component
     </div>
 
     @if ($savedExperienceId)
-        <div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-5 text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100">
+        <div role="status" data-saved-notice class="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-5 text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100">
             <p class="text-lg font-semibold">
                 {{ __('Experiencia guardada como borrador') }}
             </p>
@@ -193,13 +193,14 @@ new #[Title('Publicar experiencia')] class extends Component
             </p>
 
             <p class="mt-2 text-sm leading-relaxed">
-                {{ __('Ya podés agregarle los parámetros técnicos, las configuraciones Hatch y las fotografías. El envío a revisión estará disponible próximamente.') }}
+                {{ __('Se guardó como borrador. Las fotografías se cargan y el envío a revisión se hace desde la edición de la experiencia, donde también podés agregar los parámetros técnicos y las configuraciones Hatch.') }}
             </p>
 
             <div class="mt-4 flex flex-col gap-3 sm:flex-row">
                 <flux:button
                     :href="route('my-experiences.edit', $savedExperienceId)"
                     wire:navigate
+                    data-saved-edit-link
                     variant="primary"
                     class="min-h-11"
                 >
@@ -331,18 +332,8 @@ new #[Title('Publicar experiencia')] class extends Component
                 </p>
             </x-experience-form.section>
 
-            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                <span title="{{ __('Próximamente') }}" class="inline-flex">
-                    <flux:button
-                        type="button"
-                        disabled
-                        aria-disabled="true"
-                        class="min-h-11 w-full sm:w-auto"
-                    >
-                        {{ __('Enviar a revisión (próximamente)') }}
-                    </flux:button>
-                </span>
-
+            {{-- SCRUM-216: el envío a revisión se hace desde la edición (las fotos se cargan después de guardar). --}}
+            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end" data-create-actions>
                 <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto">
                     {{ __('Guardar borrador') }}
                 </flux:button>
