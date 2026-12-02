@@ -178,7 +178,7 @@ new #[Title('Publicar experiencia')] class extends Component
         </h1>
 
         <p class="mt-3 max-w-2xl text-base leading-relaxed text-[#334155] dark:text-zinc-300">
-            {{ __('Documentá un nuevo trabajo de grabado láser. Por ahora se guarda como borrador; vas a poder completarlo y enviarlo a revisión más adelante.') }}
+            {{ __('Documentá un nuevo trabajo de grabado láser. Primero se guarda como borrador; después lo completás y lo enviás a revisión desde la edición.') }}
         </p>
     </div>
 
