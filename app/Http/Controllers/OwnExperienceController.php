@@ -13,9 +13,12 @@ use App\Actions\Experiences\SubmitExperienceRevision;
 use App\Actions\Experiences\UpdateExperienceRevision;
 use App\Models\Experience;
 use App\Models\User;
+use App\Validators\ExperienceContentValidator;
+use App\Validators\ExperienceTechnicalDataValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 
@@ -120,48 +123,7 @@ class OwnExperienceController extends Controller
         // Comprobar permisos antes de validar o modificar.
         Gate::forUser($user)->authorize('update', $ownRevision);
 
-        /** @var array{
-         *     title?: string,
-         *     description?: string,
-         *     result?: string,
-         *     observations?: string|null,
-         *     design_characteristics?: string|null
-         * } $validated
-         */
-        $validated = $request->validate([
-            'title' => [
-                'sometimes',
-                'required',
-                'string',
-                'max:255',
-            ],
-            'description' => [
-                'sometimes',
-                'required',
-                'string',
-            ],
-            'result' => [
-                'sometimes',
-                'required',
-                'string',
-            ],
-            'observations' => [
-                'sometimes',
-                'nullable',
-                'string',
-            ],
-            'design_characteristics' => [
-                'sometimes',
-                'nullable',
-                'string',
-            ],
-        ]);
-
-        $updatedRevision = $action->execute(
-            $user,
-            $ownRevision,
-            $validated
-        );
+        $updatedRevision = $action->execute($user, $ownRevision, $request->all());
 
         return response()->json([
             'experience' => [
@@ -284,6 +246,8 @@ class OwnExperienceController extends Controller
     public function storeApprovedVersion(
         Request $request,
         ResubmitApprovedExperience $action,
+        ExperienceContentValidator $contentValidator,
+        ExperienceTechnicalDataValidator $technicalValidator,
         int $experience,
         int $revision
     ): JsonResponse {
@@ -302,84 +266,12 @@ class OwnExperienceController extends Controller
 
         // Aceptar únicamente los campos que esta operación
         // puede modificar.
+        $contentRules = $contentValidator->partialRules();
+        $sharedFields = array_keys($contentValidator->sharedRules());
         $validated = $request->validate([
-            'title' => [
-                'sometimes',
-                'required',
-                'string',
-                'max:255',
-            ],
-            'description' => [
-                'sometimes',
-                'required',
-                'string',
-            ],
-            'result' => [
-                'sometimes',
-                'required',
-                'string',
-            ],
-            'material_id' => [
-                'sometimes',
-                'required',
-                'integer',
-            ],
-            'material_color' => [
-                'sometimes',
-                'nullable',
-                'string',
-                'max:255',
-            ],
-            'material_variant' => [
-                'sometimes',
-                'nullable',
-                'string',
-                'max:255',
-            ],
-            'material_thickness' => [
-                'sometimes',
-                'nullable',
-                'numeric',
-                'min:0',
-                'max:9999999.999',
-                'decimal:0,3',
-            ],
-            'material_thickness_unit' => [
-                'sometimes',
-                'nullable',
-                'string',
-                'max:30',
-            ],
-            'work_type_id' => [
-                'sometimes',
-                'required',
-                'integer',
-            ],
-            'laser_technology_id' => [
-                'sometimes',
-                'nullable',
-                'integer',
-            ],
-            'machine_id' => [
-                'sometimes',
-                'nullable',
-                'integer',
-            ],
-            'software_id' => [
-                'sometimes',
-                'nullable',
-                'integer',
-            ],
-            'observations' => [
-                'sometimes',
-                'nullable',
-                'string',
-            ],
-            'design_characteristics' => [
-                'sometimes',
-                'nullable',
-                'string',
-            ],
+            ...Arr::except($contentRules, $sharedFields),
+            ...$technicalValidator->versionFormRules(),
+            ...Arr::only($contentRules, $sharedFields),
         ]);
 
         // La Action detecta cambios y preserva el historial.

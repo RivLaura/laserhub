@@ -2,17 +2,18 @@
 
 namespace App\Actions\Experiences;
 
-use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\User;
 use App\Validators\ExperienceTechnicalDataValidator;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 
 class UpdateTechnicalInformation
 {
+    use PersistsLockedExperienceRevision;
+
     public function __construct(
-        private readonly ExperienceTechnicalDataValidator $technicalValidator
+        private readonly ExperienceTechnicalDataValidator $technicalValidator,
+        private readonly LockExperienceRevision $writer
     ) {}
 
     /**
@@ -23,29 +24,15 @@ class UpdateTechnicalInformation
         ExperienceRevision $revision,
         array $data
     ): ExperienceRevision {
-        return DB::transaction(function () use (
-            $user,
-            $revision,
-            $data
-        ): ExperienceRevision {
-            $experience = Experience::query()
-                ->whereKey($revision->experience_id)
-                ->lockForUpdate()
-                ->firstOrFail();
+        [$experienceId, $revisionId] = $this->writer->identity($revision);
 
-            $currentRevision = $experience->revisions()
-                ->whereKey($revision->id)
-                ->firstOrFail();
-
-            Gate::forUser($user)->authorize(
-                'update',
-                $currentRevision
-            );
+        return DB::transaction(function () use ($user, $experienceId, $revisionId, $data): ExperienceRevision {
+            $currentRevision = $this->writer->editable($user, $experienceId, $revisionId);
 
             $validated = $this->technicalValidator
                 ->validate($data);
 
-            $currentRevision->update([
+            return $this->persistLockedRevision($currentRevision, [
                 'material_id' => $validated['material_id'],
                 'material_color' => $validated['material_color'] ?? null,
                 'material_variant' => $validated['material_variant'] ?? null,
@@ -58,8 +45,6 @@ class UpdateTechnicalInformation
                 'observations' => $validated['observations'] ?? null,
                 'design_characteristics' => $validated['design_characteristics'] ?? null,
             ]);
-
-            return $currentRevision->refresh();
         });
     }
 }

@@ -4,6 +4,7 @@ namespace App\Actions\Experiences;
 
 use App\Models\Experience;
 use App\Models\User;
+use App\Validators\ExperienceContentValidator;
 use App\Validators\ExperienceTechnicalDataValidator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -11,7 +12,8 @@ use Illuminate\Support\Facades\Gate;
 class CreateExperience
 {
     public function __construct(
-        private readonly ExperienceTechnicalDataValidator $technicalValidator
+        private readonly ExperienceTechnicalDataValidator $technicalValidator,
+        private readonly ExperienceContentValidator $contentValidator
     ) {}
 
     /**
@@ -24,11 +26,7 @@ class CreateExperience
             Experience::class
         );
 
-        $validated = $this->technicalValidator->validateForCreation($data, [
-            'title' => ['required', 'string', 'max:255'],
-            'description' => ['required', 'string'],
-            'result' => ['required', 'string'],
-        ]);
+        $validated = $this->technicalValidator->validateForCreation($data, $this->contentValidator->creationRules());
 
         return DB::transaction(function () use (
             $user,

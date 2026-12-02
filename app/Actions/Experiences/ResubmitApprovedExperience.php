@@ -10,12 +10,14 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class ResubmitApprovedExperience
 {
     public function __construct(
         private readonly DetectTechnicalChanges $detectTechnicalChanges,
-        private readonly ExperienceTechnicalDataValidator $technicalValidator
+        private readonly ExperienceTechnicalDataValidator $technicalValidator,
+        private readonly LockExperienceRevision $writer
     ) {}
 
     /**
@@ -29,13 +31,11 @@ class ResubmitApprovedExperience
         ExperienceRevision $revision,
         array $data
     ): ExperienceRevision {
-        return DB::transaction(function () use (
-            $user,
-            $revision,
-            $data
-        ): ExperienceRevision {
+        [$experienceId, $revisionId] = $this->writer->identity($revision);
+
+        return DB::transaction(function () use ($user, $experienceId, $revisionId, $data): ExperienceRevision {
             $experience = Experience::query()
-                ->whereKey($revision->experience_id)
+                ->whereKey($experienceId)
                 ->lockForUpdate()
                 ->firstOrFail();
 
@@ -52,33 +52,41 @@ class ResubmitApprovedExperience
 
             $latestRevision = $experience->revisions()
                 ->orderByDesc('version_number')
+                ->lockForUpdate()
                 ->first();
 
             if (
                 $latestRevision === null
-                || $latestRevision->id !== $revision->id
+                || $latestRevision->id !== $revisionId
             ) {
                 throw ValidationException::withMessages([
                     'revision' => __('experiences.version_requires_current_revision'),
                 ]);
             }
 
-            if (! $this->hasRelevantChanges($latestRevision, $data)) {
+            $changes = $this->technicalValidator
+                ->validateVersionChanges($latestRevision, $data);
+
+            if (! $this->hasRelevantChanges($latestRevision, $changes)) {
                 return $latestRevision;
             }
 
             $nextVersion = $latestRevision->version_number + 1;
 
             $validatedTechnicalData = $this->technicalValidator
-                ->validateForNewRevision($latestRevision, $data);
+                ->validateForNewRevision($latestRevision, $changes);
 
             $newRevision = $experience->revisions()->create([
                 'version_number' => $nextVersion,
                 ...$validatedTechnicalData,
-                'title' => $data['title'] ?? $latestRevision->title,
-                'description' => $data['description'] ?? $latestRevision->description,
-                'result' => $data['result'] ?? $latestRevision->result,
+                'title' => $changes['title'] ?? $latestRevision->title,
+                'description' => $changes['description'] ?? $latestRevision->description,
+                'result' => $changes['result'] ?? $latestRevision->result,
             ]);
+
+            if (! $newRevision->exists) {
+                throw new RuntimeException('Experience revision creation was cancelled.');
+            }
 
             $this->copyTechnicalParameters(
                 $latestRevision,
@@ -90,11 +98,11 @@ class ResubmitApprovedExperience
                 $newRevision
             );
 
-            $experience->update([
-                'status' => Experience::STATUS_PENDING,
-            ]);
+            if (! $experience->update(['status' => Experience::STATUS_PENDING])) {
+                throw new RuntimeException('Experience status update was cancelled.');
+            }
 
-            return $newRevision->refresh();
+            return $newRevision->refreshForUpdate();
         });
     }
 
@@ -126,7 +134,7 @@ class ResubmitApprovedExperience
         ExperienceRevision $target
     ): void {
         foreach ($source->technicalParameters()->get() as $parameter) {
-            $target->technicalParameters()->create([
+            $copiedParameter = $target->technicalParameters()->create([
                 'name' => $parameter->name,
                 'value' => $parameter->value,
                 'unit' => $parameter->unit,
@@ -134,6 +142,10 @@ class ResubmitApprovedExperience
                 'observation' => $parameter->observation,
                 'display_order' => $parameter->display_order,
             ]);
+
+            if (! $copiedParameter->exists) {
+                throw new RuntimeException('Technical parameter copy was cancelled.');
+            }
         }
     }
 
@@ -154,14 +166,22 @@ class ResubmitApprovedExperience
                     'display_order' => $configuration->display_order,
                 ]);
 
+            if (! $newConfiguration->exists) {
+                throw new RuntimeException('Hatch configuration copy was cancelled.');
+            }
+
             foreach ($configuration->hatchParameters as $parameter) {
-                $newConfiguration->hatchParameters()->create([
+                $copiedParameter = $newConfiguration->hatchParameters()->create([
                     'name' => $parameter->name,
                     'value' => $parameter->value,
                     'unit' => $parameter->unit,
                     'value_type' => $parameter->value_type,
                     'display_order' => $parameter->display_order,
                 ]);
+
+                if (! $copiedParameter->exists) {
+                    throw new RuntimeException('Hatch parameter copy was cancelled.');
+                }
             }
         }
     }

@@ -330,3 +330,23 @@ test('version creation ignores unauthorized identity and state fields', function
         'submitted_at' => null,
     ]);
 });
+
+test('version requests keep ownership and shape error precedence', function () {
+    [$owner, $experience, $revision] = createScrum211ApprovedVersionFixture();
+    $url = route('experiences.own.revisions.versions.store', [
+        'experience' => $experience->id,
+        'revision' => $revision->id,
+    ]);
+    $foreign = User::factory()->create();
+    $foreign->assignRole('usuario');
+    $owner->removeRole('usuario');
+
+    $this->actingAs($foreign)->postJson($url, ['title' => null])->assertNotFound();
+    $this->actingAs($owner)->postJson($url, ['title' => null])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('title');
+    $this->actingAs($owner)->postJson($url, ['title' => 'Nuevo título'])->assertForbidden();
+
+    expect($experience->fresh()->status)->toBe(Experience::STATUS_APPROVED)
+        ->and($experience->revisions()->count())->toBe(1);
+});

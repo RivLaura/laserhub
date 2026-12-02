@@ -127,6 +127,59 @@ Reemplaza el conjunto de información técnica. Enviar los campos obligatorios `
 
 **Importante:** esta operación es un reemplazo completo: algunos campos opcionales omitidos se guardan como `null`. El frontend debe incluir los valores existentes que quiera preservar. Respuesta `200` con `experience` y `revision` técnica actualizada.
 
+### Guardado conjunto desde Livewire (SCRUM-245)
+
+La edición descriptiva y técnica de SCRUM-245 usa `App\Actions\Experiences\UpdateExperienceRevisionContent` directamente. El contrato de los endpoints PATCH y PUT descritos arriba sigue aplicando a sus consumidores HTTP.
+
+```php
+public function execute(
+    User $user,
+    int $experienceId,
+    int $revisionId,
+    array $data
+): ExperienceRevision
+```
+
+| Campos del payload plano | Reglas |
+|---|---|
+| `title`, `description`, `result` | Obligatorios, de tipo string y con contenido. El título admite hasta 255 caracteres. |
+| `material_id`, `work_type_id` | Obligatorios. Deben referirse a catálogos activos, incluso si el ID coincide con el histórico. |
+| `machine_id`, `laser_technology_id` | Se requiere una tecnología cuando los valores efectivos no incluyen máquina. Si se seleccionan ambas, deben ser compatibles. Para pasar de máquina a tecnología directa, enviar `machine_id: null` junto a la nueva tecnología. Para seleccionar una máquina, se puede omitir la tecnología o enviarla como `null`. |
+| `material_thickness_unit` | Se requiere cuando el espesor efectivo tiene valor. |
+| `material_color`, `material_variant`, `material_thickness`, `software_id`, `observations`, `design_characteristics` | Opcionales y nullable. Los límites y reglas técnicas son los del contrato de experiencias. |
+
+Omitir un campo opcional conserva su valor vigente. Enviar `null` lo elimina si el conjunto sigue siendo válido. Los grupos históricos omitidos pueden conservar catálogos opcionales inactivos, equipo ausente o espesor sin unidad cuando aplica la excepción de herencia. Una selección explícita de catálogo inactivo devuelve un error por campo. Si el material o el tipo de trabajo histórico está inactivo, se debe seleccionar uno activo para completar el guardado conjunto.
+
+`observations` y `design_characteristics` se envían como claves únicas y se guardan junto con el resto del contenido. La Action usa exclusivamente los atributos permitidos y toma los identificadores exactos de sus argumentos. El resultado es la revisión persistida.
+
+La Action devuelve los errores descriptivos y técnicos en una sola `ValidationException`, indexados por nombre de campo. `AuthorizationException` cubre falta de permiso o una revisión propia que ya no es editable. `ModelNotFoundException` cubre una experiencia inexistente, eliminada o ajena, y una revisión que no pertenece a la experiencia solicitada. Una excepción de persistencia revierte la operación.
+
+Ejemplo para un guardado con tecnología directa. Proteger ambos identificadores con `#[Locked]` y obtener `$user` de la sesión. Enviar `null` para limpiar un selector opcional y representar el espesor en el formato decimal admitido por el backend. Las actualizaciones de Livewire entregan los valores del componente sin la normalización de los endpoints HTTP.
+
+```php
+#[Locked]
+public int $experienceId;
+
+#[Locked]
+public int $revisionId;
+
+// Dentro del método Livewire, con la Action inyectada como $saveContent.
+$revision = $saveContent->execute($user, $this->experienceId, $this->revisionId, [
+    'title' => $this->title,
+    'description' => $this->description,
+    'result' => $this->result,
+    'material_id' => $this->materialId,
+    'work_type_id' => $this->workTypeId,
+    'machine_id' => null,
+    'laser_technology_id' => $this->laserTechnologyId,
+    'observations' => $this->observations,
+]);
+```
+
+Para una experiencia aprobada, resolver la revisión propia exacta y pasar solo los cambios a `ResubmitApprovedExperience::execute($user, $approvedRevision, $changes)`. Comparar el ID devuelto con el de la revisión original. El mismo ID indica que sigue aprobada. Un ID nuevo identifica la versión editable, sin envío, y la experiencia queda temporalmente fuera de la comunidad. El historial conserva las fotos y decisiones anteriores.
+
+Para SCRUM-217, generar primero la revisión de corrección con `CreateRejectedExperienceCorrection` y usar su ID en la misma Action de guardado conjunto. Cargar las fotografías de la revisión nueva y enviarla a moderación son pasos separados, tanto al versionar como al corregir. Parámetros dinámicos y Hatch mantienen sus operaciones propias.
+
 ### PUT `/my-experiences/{experience}/revisions/{revision}/technical-parameters`
 
 Sustituye todos los parámetros técnicos variables de esa revisión. El cuerpo debe incluir `parameters`, un arreglo ordenado; `[]` elimina todos los parámetros de la revisión editable.
