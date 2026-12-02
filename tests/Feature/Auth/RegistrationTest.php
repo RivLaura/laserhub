@@ -42,7 +42,12 @@ test('new users can register', function () {
 
     $user = User::where('email', 'test@example.com')->firstOrFail();
 
-    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+    $notification = Notification::sent($user, VerifyEmail::class)->sole();
+    $message = $notification->toMail($user);
+
+    expect($message->subject)->toBe('Comunidad Láser | Verificá tu correo electrónico')
+        ->and((string) $message->render())->toContain('Verificá tu correo electrónico', '¡Hola, John!')
+        ->and($message->actionText)->toBe('Verificar mi correo');
 
     expect($user->hasRole('usuario'))->toBeTrue()
         ->and($user->hasRole('administrador'))->toBeFalse()

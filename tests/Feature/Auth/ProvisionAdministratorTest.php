@@ -1,8 +1,8 @@
 <?php
 
 use App\Models\User;
+use App\Notifications\ResetPasswordNotification;
 use Database\Seeders\RolePermissionSeeder;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\ChannelManager;
 use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Support\Facades\Artisan;
@@ -38,7 +38,7 @@ test('provisions an unverified administrator who can reset their password and ve
     expect(Artisan::call('admin:provision', ['email' => ' ADMIN@EXAMPLE.TEST ']))->toBe(0);
     $output = trim(Artisan::output());
     $user = User::where('email', $email)->sole();
-    $reset = Notification::sent($user, ResetPassword::class)->sole();
+    $reset = Notification::sent($user, ResetPasswordNotification::class)->sole();
     $storedToken = DB::table('password_reset_tokens')->where('email', $email)->value('token');
 
     expect($output)->toBe('Cuenta administradora creada. Se solicitó el envío del correo para configurar su contraseña.');
@@ -47,6 +47,9 @@ test('provisions an unverified administrator who can reset their password and ve
     expect(Hash::needsRehash($user->getRawOriginal('password')))->toBeFalse();
     expect(Hash::check($reset->token, $storedToken))->toBeTrue();
     Notification::assertCount(1);
+    $message = $reset->toMail($user);
+    expect((string) $message->render())->toContain('para establecer o restablecer la contraseña');
+    $this->get($message->actionUrl)->assertOk();
 
     $this->app->instance('env', 'testing');
     $password = 'A different password for the fixture 7!';
@@ -240,5 +243,5 @@ test('keeps a consistent account on mail failure and allows recovery through For
     Notification::fake();
     $this->travel(config('auth.passwords.users.throttle') + 1)->seconds();
     $this->post(route('password.request'), ['email' => $email])->assertSessionHas('status');
-    Notification::assertSentToTimes($user, ResetPassword::class, 1);
+    Notification::assertSentToTimes($user, ResetPasswordNotification::class, 1);
 });
