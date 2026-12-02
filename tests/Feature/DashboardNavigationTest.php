@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\Experience;
+use App\Models\Material;
 use App\Models\User;
+use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -236,3 +239,84 @@ it('ofrece Publicar experiencia al administrador verificado', function () {
         ->toContain('href="'.route('my-experiences.create').'"')
         ->toContain('Disponible');
 });
+
+// SCRUM-244: acceso a "Mis experiencias" según la habilidad viewOwnList (SCRUM-242).
+// El 403 de la ruta al verificado sin permiso ya está en MyExperiencesIndexPageTest ('responde 403 al verificado sin experiences.update-own').
+
+/** @return list<string> Los dos encabezados del layout: escritorio y móvil. */
+function scrum244Headers(string $html): array
+{
+    preg_match_all('~<header\b[^>]*>.*?</header>~is', $html, $headers);
+
+    return array_slice($headers[0], 0, 2);
+}
+
+it('ofrece Mis experiencias en el dashboard y en los dos menús al verificado con permiso', function () {
+    $this->seed(RolePermissionSeeder::class);
+    $user = User::factory()->create()->assignRole('usuario');
+
+    $html = $this->actingAs($user)->get(route('dashboard'))->assertOk()->getContent();
+    $href = 'href="'.route('my-experiences.index').'"';
+
+    expect(substr_count($html, $href))->toBe(3)
+        ->and($html)->toMatch('~data-dashboard-card="my-experiences"[^>]*>.*?'.preg_quote($href, '~').'~s');
+
+    $headers = scrum244Headers($html);
+    expect($headers)->toHaveCount(2);
+
+    foreach ($headers as $header) {
+        expect(substr_count($header, $href))->toBe(1);
+    }
+});
+
+it('no ofrece el enlace a Mis experiencias sin la habilidad viewOwnList', function (string $profile) {
+    $this->seed(RolePermissionSeeder::class);
+    $user = match ($profile) {
+        'no verificado con rol' => User::factory()->unverified()->create()->assignRole('usuario'),
+        'verificado sin permiso' => User::factory()->create(),
+    };
+
+    $html = $this->actingAs($user)->get(route('dashboard'))->assertOk()->getContent();
+
+    expect($html)->not->toContain('href="'.route('my-experiences.index').'"')
+        ->and($html)->not->toContain('data-dashboard-card="my-experiences"')
+        ->and($html)->toMatch('~<span\s+aria-disabled="true"[^>]*>\s*'.preg_quote(__('Mis experiencias'), '~').'\s*</span>~');
+})->with(['no verificado con rol', 'verificado sin permiso']);
+
+it('marca Mis experiencias como activo en el listado, el detalle y la edición, pero no en Publicar', function (string $page, ?string $current) {
+    $this->seed(RolePermissionSeeder::class);
+    $user = User::factory()->create()->assignRole('usuario');
+    $experience = Experience::create(['user_id' => $user->id, 'status' => Experience::STATUS_PENDING]);
+    $experience->revisions()->create([
+        'version_number' => 1,
+        'material_id' => Material::firstOrCreate(['name' => 'MDF SCRUM-244'], ['active' => true])->id,
+        'work_type_id' => WorkType::firstOrCreate(['name' => 'Grabado SCRUM-244'], ['active' => true])->id,
+        'title' => 'Experiencia SCRUM-244',
+        'description' => 'Descripción',
+        'result' => 'Resultado',
+    ]);
+
+    $url = match ($page) {
+        'create' => route('my-experiences.create'),
+        'index' => route('my-experiences.index'),
+        default => route('my-experiences.'.$page, ['experience' => $experience->id]),
+    };
+
+    $html = $this->actingAs($user)->get($url)->assertOk()->getContent();
+    $href = preg_quote(route('my-experiences.index'), '~');
+
+    foreach (scrum244Headers($html) as $header) {
+        expect(preg_match_all('~<a\b[^>]*\bhref="'.$href.'"[^>]*>~i', $header, $links))->toBe(1);
+
+        if ($current === null) {
+            expect($links[0][0])->not->toContain('aria-current=');
+        } else {
+            expect($links[0][0])->toContain('aria-current="'.$current.'"');
+        }
+    }
+})->with([
+    'listado' => ['index', 'page'],
+    'detalle' => ['show', 'location'],
+    'edición' => ['edit', 'location'],
+    'publicar' => ['create', null],
+]);

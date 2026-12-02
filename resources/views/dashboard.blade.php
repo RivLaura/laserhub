@@ -75,6 +75,36 @@
             </article>
 
             <!-- Mis experiencias -->
+            {{-- SCRUM-244: con la habilidad viewOwnList (SCRUM-242) la tarjeta enlaza al listado propio; si no, queda como estaba. --}}
+            @can('viewOwnList', \App\Models\Experience::class)
+            <article class="relative flex min-w-0 items-start gap-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-700 dark:bg-zinc-800 transition hover:border-[#8050C7] hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#8050C7]" data-dashboard-card="my-experiences">
+                <div class="flex size-14 shrink-0 items-center justify-center rounded-xl bg-[#F0E9FA] lg:size-16 dark:bg-[#8050C7]/20">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-8 text-[#8050C7] lg:size-9 dark:text-[#c4b5fd]" aria-hidden="true">
+                        <path d="M12 3 3 7.5 12 12l9-4.5L12 3Z" />
+                        <path d="m3 12 9 4.5 9-4.5" />
+                        <path d="m3 16.5 9 4.5 9-4.5" />
+                    </svg>
+                </div>
+
+                <div class="min-w-0 flex-1">
+                    <h2 class="text-lg font-bold leading-snug text-[#172554] dark:text-zinc-100">
+                        <a href="{{ route('my-experiences.index') }}" wire:navigate class="after:absolute after:inset-0 focus-visible:outline-none">
+                            Mis experiencias
+                        </a>
+                    </h2>
+
+                    <p class="mt-1 min-h-12 text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
+                        Gestioná y revisá tus publicaciones.
+                    </p>
+
+                    <span class="mt-2 inline-block text-[11px] font-semibold uppercase tracking-wide text-[#8050C7] dark:text-[#c4b5fd]">
+                        Disponible
+                    </span>
+                </div>
+
+                <flux:icon.arrow-right class="size-6 shrink-0 self-center text-[#172554] dark:text-zinc-100" aria-hidden="true" />
+            </article>
+            @else
             <article class="flex min-w-0 items-start gap-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-700 dark:bg-zinc-800">
                 <div class="flex size-14 shrink-0 items-center justify-center rounded-xl bg-[#F0E9FA] lg:size-16 dark:bg-[#8050C7]/20">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-8 text-[#8050C7] lg:size-9 dark:text-[#c4b5fd]" aria-hidden="true">
@@ -100,6 +130,8 @@
 
                 <flux:icon.arrow-right class="size-6 shrink-0 self-center text-[#172554] dark:text-zinc-100" aria-hidden="true" />
             </article>
+            @endcan
+            {{-- Fin SCRUM-244 --}}
 
             <!-- Publicar experiencia -->
             <article class="relative flex min-w-0 items-start gap-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-700 dark:bg-zinc-800 {{ $canCreateExperience ? 'transition hover:border-[#8050C7] hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#8050C7]' : '' }}">

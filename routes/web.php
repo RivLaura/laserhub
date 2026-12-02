@@ -64,10 +64,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // --- Fin SCRUM-87 ---
 
     // --- SCRUM-216 (frontend): pantalla Livewire "Mis experiencias" (listado propio). ---
-    // Bloque aislado. La autorización no va en la ruta: ListOwnExperiences exige correo verificado y
-    // experiences.update-own (403 si falta). El detalle propio usa GetOwnExperienceDetail (404 si es ajena,
+    // Bloque aislado. El listado se autoriza con viewOwnList (correo verificado y experiences.update-own; 403 si
+    // falta), en la ruta y otra vez en ListOwnExperiences. El detalle propio usa GetOwnExperienceDetail (404 si es ajena,
     // borrada o la revisión es de otra experiencia). whereNumber evita chocar con mis-experiencias/nueva.
+    // SCRUM-244: la misma habilidad que usa ListOwnExperiences (SCRUM-242) decide el acceso y los enlaces.
     Route::livewire('mis-experiencias', 'pages::my-experiences.index')
+        ->can('viewOwnList', Experience::class)
         ->name('my-experiences.index');
     Route::livewire('mis-experiencias/{experience}', 'pages::my-experiences.show')
         ->whereNumber('experience')
