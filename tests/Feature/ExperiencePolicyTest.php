@@ -3,8 +3,10 @@
 
 use App\Models\Experience;
 use App\Models\User;
+use App\Policies\ExperiencePolicy;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Support\Facades\Gate;
+use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
@@ -19,6 +21,33 @@ function createExperienceForPolicy(
         'status' => $status,
     ]);
 }
+
+test('own experience listing requires verified email and effective permission', function (
+    bool $verified,
+    string $role,
+    bool $hasPermission,
+    bool $allowed,
+) {
+    $factory = User::factory();
+    $user = ($verified ? $factory : $factory->unverified())->create();
+    $assignedRole = Role::findByName($role, 'web');
+
+    if (! $hasPermission) {
+        $assignedRole->revokePermissionTo('experiences.update-own');
+    }
+
+    $user->assignRole($assignedRole);
+
+    expect(app(ExperiencePolicy::class)->viewOwnList($user))->toBe($allowed)
+        ->and(Gate::forUser($user)->allows('viewOwnList', Experience::class))->toBe($allowed);
+})->with([
+    'verified user with permission' => [true, 'usuario', true, true],
+    'unverified user with permission' => [false, 'usuario', true, false],
+    'verified user without permission' => [true, 'usuario', false, false],
+    'unverified user without permission' => [false, 'usuario', false, false],
+    'verified administrator with permission' => [true, 'administrador', true, true],
+    'verified administrator without permission' => [true, 'administrador', false, false],
+]);
 
 test('only verified users with permission can create experiences', function () {
     $verified = User::factory()->create();

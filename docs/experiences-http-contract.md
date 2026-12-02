@@ -48,6 +48,18 @@ Devuelve catálogos activos, ordenados, para completar el formulario. Claves pri
 
 ### GET `/my-experiences`
 
+La habilidad `viewOwnList` de `ExperiencePolicy` exige correo verificado y el permiso efectivo `experiences.update-own`, incluso para administradores. Con una solicitud JSON, `verified` devuelve `403` si el correo no está verificado. Si el correo está verificado y falta el permiso, `ListOwnExperiences` devuelve `403` con el mensaje localizado `experiences.own_list_forbidden` antes de validar los filtros.
+
+Para la integración visual de **SCRUM-244**, usar esta habilidad para mostrar el acceso desde Blade:
+
+```blade
+@can('viewOwnList', \App\Models\Experience::class)
+    {{-- Acceso a Mis experiencias --}}
+@endcan
+```
+
+Desde Livewire se puede invocar `Gate::authorize('viewOwnList', Experience::class)`. La futura ruta visual puede usar `->can('viewOwnList', Experience::class)` junto con los middleware `auth` y `verified`. Mantener la autorización dentro de las Actions y conservar los controles por recurso en detalle, edición, eliminación y envío.
+
 Respuesta paginada de Laravel. Filtros de consulta opcionales:
 
 | Parámetro | Valores |

@@ -16,6 +16,12 @@ class ExperiencePolicy
         return true;
     }
 
+    public function viewOwnList(User $user): bool
+    {
+        return $user->hasVerifiedEmail()
+            && $user->can('experiences.update-own');
+    }
+
     /**
      * Consultar una experiencia concreta.
      */
