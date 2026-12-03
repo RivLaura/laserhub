@@ -296,7 +296,10 @@ it('muestra escapado un answer con HTML', function () {
     assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo')
         ->assertDontSee('<script>alert("xss")</script>', false)
         ->assertDontSee('<b>sin</b>', false)
-        ->assertSee('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;', false);
+        // SCRUM-171: el answer pasa por Markdown con html_input escape, que escapa < y > (las comillas dentro del
+        // texto quedan tal cual, sin riesgo: no abren ninguna etiqueta).
+        ->assertSee('&lt;script&gt;alert("xss")&lt;/script&gt;', false)
+        ->assertSee('&lt;b&gt;sin&lt;/b&gt;', false);
 });
 
 // --- SCRUM-163: límite de consultas compartido con POST /assistant/ask --------------------------------
@@ -724,4 +727,219 @@ it('con health degraded muestra el aviso como estado, no como alerta', function 
 
     expect($component->html())->toMatch('/role="status"\s+data-assistant-health="degraded"/')
         ->and(assistantWidgetQuestionInput($component))->not->toContain('disabled');
+});
+
+// SCRUM-171 — Diferencia visual por origin, en el bloque del answer y su rótulo.
+
+/** Resultado de la última respuesta del componente. */
+function assistantWidgetLastResult(Testable $component): array
+{
+    $messages = $component->get('messages');
+
+    return $messages[array_key_last($messages)]['result'];
+}
+
+it('community_context: respaldada, con el orientation_label y el ícono de comunidad arriba del answer', function () {
+    assistantWidgetFake();
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+    $result = assistantWidgetLastResult($component);
+
+    expect($result['origin'])->toBe('community_context')
+        ->and($result['orientation_label'])->toBe(config('ai.messages.labels.community_answer'));
+
+    $component->assertSeeHtml('data-origin="community_context"')
+        ->assertSeeHtml('data-answer-origin="community_context"')
+        ->assertSeeHtml('data-assistant-icon="community"')
+        ->assertDontSeeHtml('data-assistant-icon="ai"')
+        ->assertSeeHtml('data-assistant-block="sources"');
+
+    assistantWidgetSeeInOrder($component, [
+        $result['notice'], $result['orientation_label'], 'Respuesta sin cifras [E1]', $result['sources_label'], $result['disclaimer'],
+    ]);
+});
+
+it('ai_orientation: rótulo destacado con el ícono de IA y sin fuentes', function () {
+    assistantWidgetFake('Orientación general de prueba');
+    config(['ai.orientation.enabled' => true, 'ai.orientation.providers' => ['falso']]);
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar corcho');
+    $result = assistantWidgetLastResult($component);
+
+    expect($result['origin'])->toBe('ai_orientation')
+        ->and($result['orientation_label'])->toBe(config('ai.messages.labels.orientation_answer'));
+
+    $component->assertSeeHtml('data-origin="ai_orientation"')
+        ->assertSeeHtml('data-answer-origin="ai_orientation"')
+        ->assertSeeHtml('data-assistant-icon="ai"')
+        ->assertDontSeeHtml('data-assistant-icon="community"')
+        ->assertSeeHtml('border-dashed')
+        ->assertDontSeeHtml('data-assistant-block="sources"');
+
+    assistantWidgetSeeInOrder($component, [
+        'Sin evidencia suficiente', $result['notice'], $result['orientation_label'], 'Orientación general de prueba', $result['disclaimer'],
+    ]);
+});
+
+it('ai_orientation nunca muestra fuentes, aunque vinieran', function () {
+    assistantWidgetFake('Orientación general de prueba');
+    config(['ai.orientation.enabled' => true, 'ai.orientation.providers' => ['falso']]);
+    $user = assistantWidgetUser();
+
+    $community = assistantWidgetLastResult(assistantWidgetConsult(Livewire::actingAs($user)->test('assistant'), 'grabar madera de pino con diodo'));
+    $orientation = assistantWidgetLastResult(assistantWidgetConsult(Livewire::actingAs($user)->test('assistant')->call('clearChat'), 'grabar corcho'));
+
+    expect($orientation['origin'])->toBe('ai_orientation')
+        ->and($community['sources'])->not->toBeEmpty();
+
+    // Respuesta fuera de contrato, armada a mano en la sesión: ai_orientation con fuentes.
+    session()->put('assistant.messages.'.$user->id, [
+        ['role' => 'user', 'content' => 'grabar corcho'],
+        ['role' => 'assistant', 'result' => [...$orientation, 'sources' => $community['sources'], 'sources_label' => $community['sources_label']]],
+    ]);
+
+    Livewire::actingAs($user)->test('assistant')
+        ->assertSeeHtml('data-origin="ai_orientation"')
+        ->assertDontSeeHtml('data-assistant-block="sources"')
+        ->assertDontSee($community['sources'][0]['title']);
+});
+
+it('sources_only: sin answer ni rótulo, solo el notice y las fuentes', function () {
+    assistantWidgetFake(AiProviderException::connection('Falso'));
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+    $result = assistantWidgetLastResult($component);
+
+    expect($result['origin'])->toBe('sources_only')
+        ->and($result['answer'])->toBeNull()
+        ->and($result['orientation_label'])->toBeNull()
+        ->and($result['sources'])->not->toBeEmpty();
+
+    $component->assertSeeHtml('data-origin="sources_only"')
+        ->assertDontSeeHtml('data-assistant-block="answer"')
+        ->assertDontSeeHtml('data-assistant-block="orientation-label"')
+        ->assertSeeHtml('data-assistant-block="sources"');
+
+    assistantWidgetSeeInOrder($component, [$result['notice'], $result['sources_label'], '['.$result['sources'][0]['ref'].'] '.$result['sources'][0]['title'], $result['disclaimer']]);
+});
+
+it('none: solo el notice, sin answer, rótulo ni fuentes', function () {
+    $fake = assistantWidgetFake();
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar corcho');
+    $result = assistantWidgetLastResult($component);
+
+    expect($result['origin'])->toBe('none')
+        ->and($fake->chatCalls)->toBeEmpty();
+
+    $component->assertSeeHtml('data-origin="none"')
+        ->assertSee($result['notice'])
+        ->assertDontSeeHtml('data-assistant-block="answer"')
+        ->assertDontSeeHtml('data-assistant-block="orientation-label"')
+        ->assertDontSeeHtml('data-assistant-block="sources"');
+});
+
+it('si el orientation_label viene null no muestra nada en su lugar', function () {
+    assistantWidgetFake();
+    $user = assistantWidgetUser();
+
+    $result = assistantWidgetLastResult(assistantWidgetConsult(Livewire::actingAs($user)->test('assistant'), 'grabar madera de pino con diodo'));
+    session()->put('assistant.messages.'.$user->id, [
+        ['role' => 'user', 'content' => 'grabar madera de pino con diodo'],
+        ['role' => 'assistant', 'result' => [...$result, 'orientation_label' => null]],
+    ]);
+
+    Livewire::actingAs($user)->test('assistant')
+        ->assertSee('Respuesta sin cifras [E1]')
+        ->assertDontSeeHtml('data-assistant-block="orientation-label"')
+        ->assertDontSee((string) config('ai.messages.labels.community_answer'));
+});
+
+it('formatea las listas del answer y sigue escapando el HTML', function () {
+    assistantWidgetFake("Pasos sin cifras [E1]:\n\n- limpiar la madera\n- probar en descarte\n\n<b>sin HTML</b>");
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+
+    expect(assistantWidgetLastResult($component)['origin'])->toBe('community_context');
+
+    $component->assertSeeHtml('<li>limpiar la madera</li>')
+        ->assertSeeHtml('&lt;b&gt;sin HTML&lt;/b&gt;')
+        ->assertDontSeeHtml('<b>sin HTML</b>');
+});
+
+/** HTML del texto del answer de la primera respuesta (sin el rótulo ni los contenedores; adentro no hay div). */
+function assistantWidgetAnswerHtml(Testable $component): string
+{
+    preg_match('/data-assistant-answer-text>(.*?)<\/div>/s', $component->html(), $matches);
+
+    return $matches[1] ?? '';
+}
+
+it('un enlace Markdown del answer queda como su texto, sin <a ni href', function () {
+    assistantWidgetFake('Mirá la guía [acá](https://evil.example/guia) y <https://evil.example/auto> [E1]');
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+    $answer = assistantWidgetAnswerHtml($component);
+
+    expect($answer)->toContain('Mirá la guía acá y')
+        ->not->toContain('<a ')
+        ->not->toContain('href');
+    $component->assertDontSeeHtml('href="https://evil.example');
+});
+
+it('una imagen Markdown del answer no genera <img', function () {
+    assistantWidgetFake('Antes ![x](https://evil.example/t.png) después [E1]');
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+    $answer = assistantWidgetAnswerHtml($component);
+
+    expect($answer)->toContain('Antes')->toContain('después [E1]')
+        ->not->toContain('<img')
+        ->not->toContain('evil.example');
+    $component->assertDontSeeHtml('<img');
+});
+
+it('conserva los saltos de línea simples del answer', function () {
+    assistantWidgetFake("Primera línea sin cifras [E1]\nSegunda línea sin cifras");
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+
+    expect(assistantWidgetAnswerHtml($component))->toMatch('/Primera línea sin cifras \[E1\]<br>\s*Segunda línea sin cifras/');
+});
+
+it('el answer solo conserva las etiquetas permitidas', function () {
+    assistantWidgetFake("# Título sin cifras [E1]\n\n**negrita** y *cursiva* y `código` y ~~tachado~~\n\n> cita\n\n```\nbloque\n```\n\n1. uno\n2. dos");
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+    $answer = assistantWidgetAnswerHtml($component);
+
+    expect($answer)->toContain('<strong>negrita</strong>')
+        ->toContain('<em>cursiva</em>')
+        ->toContain('<code>código</code>')
+        ->toContain('<pre><code>bloque')
+        ->toContain('<ol>')
+        ->toContain('Título sin cifras')
+        ->toContain('tachado')
+        ->toContain('cita')
+        ->not->toMatch('/<(?!\/?(?:p|ul|ol|li|strong|em|code|pre|br)\b)[a-z]/i');
+});
+
+it('muestra el proveedor solo en gris junto al tiempo de respuesta, después del disclaimer', function () {
+    assistantWidgetFake();
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+    $result = assistantWidgetLastResult($component);
+
+    expect($result['provider'])->toBe('falso');
+
+    assistantWidgetSeeInOrder($component, [$result['disclaimer'], 'Generado con falso · '.$result['response_time_ms'].' ms']);
+    expect($component->html())->toMatch('/class="[^"]*text-zinc-400[^"]*" data-assistant-block="meta">Generado con falso/');
+});
+
+it('la banda de out_of_scope tiene borde izquierdo y un gris más marcado', function () {
+    assistantWidgetFake();
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'receta de torta de chocolate');
+
+    expect($component->html())->toMatch('/class="[^"]*border-l-4 border-l-zinc-500 bg-zinc-200 [^"]*"\s+role="status"\s+data-assistant-block="notice"/');
 });

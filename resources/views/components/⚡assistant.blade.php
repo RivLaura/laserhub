@@ -5,6 +5,7 @@ use App\Services\Ai\ChatbotService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -43,6 +44,9 @@ new class extends Component
 
     /** Nombre del limitador de POST /assistant/ask (AppServiceProvider::configureAssistantRateLimit). */
     private const RATE_LIMITER = 'assistant';
+
+    /** SCRUM-171: únicas etiquetas que puede tener el answer ya convertido de Markdown (ver answerHtml()). */
+    private const ANSWER_TAGS = ['p', 'ul', 'ol', 'li', 'strong', 'em', 'code', 'pre', 'br'];
 
     public string $question = '';
 
@@ -273,6 +277,23 @@ new class extends Component
         return 'assistant.messages.'.Auth::id();
     }
 
+    /**
+     * SCRUM-171: HTML del answer. Markdown con el HTML del modelo escapado (html_input escape) y los saltos de línea
+     * simples como <br>, y después solo las etiquetas de ANSWER_TAGS: CommonMark no les pone atributos peligrosos
+     * (a lo sumo class en code o start en ol). Así un enlace Markdown queda como su texto y una imagen desaparece:
+     * el answer viene del modelo y nunca debe traer enlaces ni cargar nada de afuera.
+     */
+    protected function answerHtml(string $answer): string
+    {
+        $html = Str::markdown($answer, [
+            'html_input' => 'escape',
+            'allow_unsafe_links' => false,
+            'renderer' => ['soft_break' => "<br>\n"],
+        ]);
+
+        return strip_tags($html, self::ANSWER_TAGS);
+    }
+
     private function healthKey(): string
     {
         return 'assistant.health.'.Auth::id();
@@ -386,12 +407,17 @@ new class extends Component
                     {{--
                         SCRUM-163: respuesta en el orden del contrato (notice → answer → disclaimer). Cada bloque lleva
                         data-assistant-block para crecer sin reordenar: el orientation_label antes del answer (SCRUM-171)
-                        y sources_label / sources antes del disclaimer (SCRUM-197). Todo se escapa con {{ }}: el answer
-                        es texto plano del modelo.
+                        y sources_label / sources antes del disclaimer (SCRUM-197). Todo se escapa con {{ }}, salvo el
+                        answer, que desde la SCRUM-171 pasa por Markdown con el HTML escapado.
 
                         SCRUM-167: la banda de estado es lo primero de la tarjeta, con el color y el título de su status
                         (como el match $style de TifTEST) y el notice del backend debajo. Así la falta de evidencia
                         (insufficient, ámbar) se informa antes del answer y de cualquier orientación, y se entiende sola.
+
+                        SCRUM-171: la diferencia por origin va en el bloque del answer (borde, ícono y orientation_label),
+                        nunca en la banda. community_context: respaldada (borde sólido, ícono de comunidad); ai_orientation:
+                        orientación general (borde ámbar punteado, ícono de IA) y nunca fuentes; sources_only y none no
+                        traen answer. El rótulo sale solo si viene (hay orientation_label si y solo si hay answer).
                     --}}
                     @php
                         $result = $message['result'];
@@ -400,7 +426,8 @@ new class extends Component
                             'community' => ['border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200', 'Respaldada por la comunidad', 'status', false],
                             'partial' => ['border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800/60 dark:bg-blue-950/40 dark:text-blue-200', 'Respaldo parcial', 'status', false],
                             'insufficient' => ['border-amber-300 border-l-4 border-l-amber-500 bg-amber-50 text-amber-900 dark:border-amber-700/60 dark:border-l-amber-400 dark:bg-amber-950/50 dark:text-amber-100', 'Sin evidencia suficiente', 'status', true],
-                            'out_of_scope' => ['border-zinc-200 bg-zinc-200/60 text-zinc-800 dark:border-zinc-700 dark:bg-zinc-700/60 dark:text-zinc-100', 'Fuera de tema', 'status', false],
+                            // SCRUM-171: en modo claro, borde izquierdo y gris más marcado para separarla del fondo de la tarjeta.
+                            'out_of_scope' => ['border-zinc-300 border-l-4 border-l-zinc-500 bg-zinc-200 text-zinc-800 dark:border-zinc-700 dark:border-l-zinc-400 dark:bg-zinc-700/60 dark:text-zinc-100', 'Fuera de tema', 'status', false],
                             default => ['border-red-200 bg-red-50 text-red-800 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200', 'Asistente no disponible', 'alert', true],
                         };
                     @endphp
@@ -416,10 +443,47 @@ new class extends Component
                                 <p class="mt-0.5">{{ $result['notice'] }}</p>
                             </div>
 
-                            {{-- SCRUM-171: orientation_label va acá, antes del answer. --}}
-
+                            {{--
+                                SCRUM-171: answer con su orientation_label arriba, como en TifTEST (rótulo en negrita y
+                                Markdown con listas), armado por answerHtml(): el HTML que traiga el modelo se escapa, los
+                                saltos simples se conservan y solo quedan p, ul, ol, li, strong, em, code, pre y br. Sin
+                                enlaces ni imágenes: un enlace queda como su texto y una imagen desaparece (las fuentes
+                                tienen sus propios links, SCRUM-197). Un origin desconocido con answer se muestra neutro.
+                            --}}
                             @if ($result['answer'] !== null)
-                                <div class="whitespace-pre-wrap break-words p-4" data-assistant-block="answer">{{ $result['answer'] }}</div>
+                                @php
+                                    $isOrientation = $result['origin'] === 'ai_orientation';
+                                    $isCommunity = $result['origin'] === 'community_context';
+                                @endphp
+                                <div @class([
+                                        'm-3 space-y-2 break-words rounded-xl border-2 bg-white p-3 dark:bg-zinc-900/60',
+                                        '[&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:mt-0.5',
+                                        'border-dashed border-amber-400 dark:border-amber-500/70' => $isOrientation,
+                                        'border-emerald-300 dark:border-emerald-700/70' => $isCommunity && $result['status'] !== 'partial',
+                                        'border-blue-300 dark:border-blue-700/70' => $isCommunity && $result['status'] === 'partial',
+                                        'border-zinc-200 dark:border-zinc-700' => ! $isOrientation && ! $isCommunity,
+                                    ])
+                                    data-assistant-block="answer"
+                                    data-answer-origin="{{ $result['origin'] }}">
+                                    @if ($result['orientation_label'] !== null)
+                                        <p @class([
+                                                'flex items-start gap-2 text-sm font-semibold',
+                                                'rounded-lg bg-amber-50 p-2 text-amber-900 dark:bg-amber-950/50 dark:text-amber-100' => $isOrientation,
+                                                'text-emerald-800 dark:text-emerald-200' => $isCommunity && $result['status'] !== 'partial',
+                                                'text-blue-800 dark:text-blue-200' => $isCommunity && $result['status'] === 'partial',
+                                                'text-zinc-700 dark:text-zinc-300' => ! $isOrientation && ! $isCommunity,
+                                            ])
+                                            data-assistant-block="orientation-label">
+                                            @if ($isOrientation)
+                                                <flux:icon.sparkles variant="mini" class="mt-0.5 size-4 shrink-0" aria-hidden="true" data-assistant-icon="ai" />
+                                            @elseif ($isCommunity)
+                                                <flux:icon.user-group variant="mini" class="mt-0.5 size-4 shrink-0" aria-hidden="true" data-assistant-icon="community" />
+                                            @endif
+                                            <span>{{ $result['orientation_label'] }}</span>
+                                        </p>
+                                    @endif
+                                    <div class="text-[#172554] dark:text-zinc-100" data-assistant-answer-text>{!! $this->answerHtml($result['answer']) !!}</div>
+                                </div>
                             @endif
 
                             {{-- SCRUM-167: texto de la IA descartado; aviso visible, siempre antes de las fuentes. --}}
@@ -427,10 +491,29 @@ new class extends Component
                                 <p class="mx-4 my-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200" role="status" data-assistant-block="unverified-warning"><span aria-hidden="true">⚠️ </span>{{ $result['unverified_warning'] }}</p>
                             @endif
 
-                            {{-- SCRUM-197: sources_label y sources van acá, antes del disclaimer. --}}
+                            {{--
+                                SCRUM-171: fuentes mínimas (sources_label y la lista de ref + título), para que sources_only
+                                muestre algo y ai_orientation nunca las muestre, aunque vinieran. El detalle (parámetros,
+                                relevancia, citadas / también consultadas, enlaces) es de la SCRUM-197.
+                            --}}
+                            @if ($result['origin'] !== 'ai_orientation' && $result['sources'] !== [])
+                                <div class="px-4 pb-4" data-assistant-block="sources">
+                                    @if ($result['sources_label'] !== null)
+                                        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{{ $result['sources_label'] }}</p>
+                                    @endif
+                                    <ul class="space-y-1 text-sm">
+                                        @foreach ($result['sources'] as $source)
+                                            <li class="rounded-lg border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900/60">[{{ $source['ref'] }}] {{ $source['title'] }}</li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
 
                             {{-- Advertencia permanente: siempre visible, nunca en un tooltip. --}}
                             <p class="border-t border-zinc-200 px-4 py-3 text-xs text-zinc-600 dark:border-zinc-700 dark:text-zinc-400" data-assistant-block="disclaimer">⚠️ {{ $result['disclaimer'] }}</p>
+
+                            {{-- SCRUM-171: el proveedor es informativo, nunca respaldo: en gris, junto al tiempo de respuesta. --}}
+                            <p class="px-4 pb-2 text-xs text-zinc-400 dark:text-zinc-500" data-assistant-block="meta">{{ $result['provider'] !== null ? 'Generado con '.$result['provider'].' · ' : '' }}{{ $result['response_time_ms'] }} ms</p>
                         </article>
                     </div>
                 @endif
