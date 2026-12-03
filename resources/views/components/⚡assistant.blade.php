@@ -27,6 +27,11 @@ use Livewire\Component;
  * preguntas sugeridas (ChatbotService::suggestions()) como chips mientras no haya consultas, como en TifTEST.
  * Tocar una pasa por ask(): misma validación y mismo límite que una consulta escrita. Con Limpiar vuelven.
  *
+ * SCRUM-167 — Cada respuesta abre con una banda de estado según status (título corto + el notice del backend),
+ * como en TifTEST. Con insufficient la banda es ámbar y va siempre antes del answer y de cualquier orientación.
+ * Al abrir el panel por primera vez en la sesión, checkHealth() consulta ChatbotService::health() (con su
+ * propia caché); con degraded o unavailable su notice queda arriba del panel, sin bloquear la consulta.
+ *
  * Uso (layouts/app/sidebar): @persist('assistant') <livewire:assistant /> @endpersist
  *
  * @phpstan-import-type ChatbotResponse from ChatbotService
@@ -57,6 +62,15 @@ new class extends Component
     #[Locked]
     public ?string $pendingQuestion = null;
 
+    /**
+     * SCRUM-167: disponibilidad del asistente, verificada una vez por sesión (null: todavía no se verificó).
+     * Locked: el aviso lo decide el servidor.
+     *
+     * @var array{status: string, notice: string}|null
+     */
+    #[Locked]
+    public ?array $health = null;
+
     public function boot(): void
     {
         $user = Auth::user();
@@ -68,6 +82,26 @@ new class extends Component
     {
         $stored = session($this->sessionKey());
         $this->messages = is_array($stored) ? array_values($stored) : [];
+
+        $health = session($this->healthKey());
+        $this->health = is_array($health) && is_string($health['status'] ?? null) && is_string($health['notice'] ?? null)
+            ? ['status' => $health['status'], 'notice' => $health['notice']]
+            : null;
+    }
+
+    /**
+     * SCRUM-167: el navegador la llama al abrir el panel. Solo la primera vez en la sesión consulta
+     * ChatbotService::health(), que nunca lanza y tiene su propia caché; después no hace nada.
+     */
+    public function checkHealth(ChatbotService $chatbot): void
+    {
+        if ($this->health !== null) {
+            return;
+        }
+
+        $health = $chatbot->health();
+        $this->health = ['status' => $health['status'], 'notice' => $health['notice']];
+        session()->put($this->healthKey(), $this->health);
     }
 
     /** Primer paso: valida, aplica el límite y muestra la pregunta; la respuesta la pide el navegador. */
@@ -238,6 +272,11 @@ new class extends Component
     {
         return 'assistant.messages.'.Auth::id();
     }
+
+    private function healthKey(): string
+    {
+        return 'assistant.health.'.Auth::id();
+    }
 };
 ?>
 
@@ -264,16 +303,24 @@ new class extends Component
             this.open = false;
             this.$refs.toggle.focus();
         },
+        {{-- SCRUM-167: disponibilidad, una vez por sesión (el servidor lo vuelve a controlar). --}}
+        healthChecked: @js($health !== null),
+        checkHealth() {
+            if (this.healthChecked) return;
+            this.healthChecked = true;
+            this.$wire.checkHealth();
+        },
     }"
     x-init="$watch('open', value => {
         if (! value) return;
+        checkHealth();
         showGreeting = false;
         $nextTick(() => {
             window.dispatchEvent(new CustomEvent('chat-updated'));
             $refs.question?.focus();
         });
     });
-    if (open) $nextTick(() => window.dispatchEvent(new CustomEvent('chat-updated')));
+    if (open) { checkHealth(); $nextTick(() => window.dispatchEvent(new CustomEvent('chat-updated'))); }
     setTimeout(() => greet(), 1800)"
     x-bind:data-state="state"
     x-bind:data-open="open.toString()"
@@ -306,6 +353,22 @@ new class extends Component
             <button type="button" x-on:click="close()" aria-label="Cerrar el asistente" class="p-1 text-2xl leading-none text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200">&times;</button>
         </div>
 
+        {{-- SCRUM-167: aviso de disponibilidad (notice de ChatbotService::health()). Solo informa: la consulta sigue habilitada. --}}
+        @if ($health !== null && $health['status'] !== ChatbotService::HEALTH_OK)
+            @php
+                $healthUnavailable = $health['status'] === ChatbotService::HEALTH_UNAVAILABLE;
+            @endphp
+            <div @class([
+                    'shrink-0 border-b px-4 py-2 text-sm',
+                    'border-red-200 bg-red-50 text-red-800 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200' => $healthUnavailable,
+                    'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200' => ! $healthUnavailable,
+                ])
+                role="{{ $healthUnavailable ? 'alert' : 'status' }}"
+                data-assistant-health="{{ $health['status'] }}">
+                <p><span aria-hidden="true">⚠️ </span>{{ $health['notice'] }}</p>
+            </div>
+        @endif
+
         {{-- Mensajes. Lleva al inicio del último: el aviso de respaldo de la respuesta (SCRUM-163) tiene que verse antes que el texto. --}}
         <div class="relative flex-1 space-y-4 overflow-y-auto p-4" id="assistant-messages"
             x-on:chat-updated.window="setTimeout(() => $el.scrollTop = $el.lastElementChild.offsetTop - 12, 50)">
@@ -322,18 +385,35 @@ new class extends Component
                 @else
                     {{--
                         SCRUM-163: respuesta en el orden del contrato (notice → answer → disclaimer). Cada bloque lleva
-                        data-assistant-block para crecer sin reordenar: los estilos por estado de la banda (SCRUM-167),
-                        el orientation_label antes del answer (SCRUM-171) y sources_label / sources antes del
-                        disclaimer (SCRUM-197). Todo se escapa con {{ }}: el answer es texto plano del modelo.
+                        data-assistant-block para crecer sin reordenar: el orientation_label antes del answer (SCRUM-171)
+                        y sources_label / sources antes del disclaimer (SCRUM-197). Todo se escapa con {{ }}: el answer
+                        es texto plano del modelo.
+
+                        SCRUM-167: la banda de estado es lo primero de la tarjeta, con el color y el título de su status
+                        (como el match $style de TifTEST) y el notice del backend debajo. Así la falta de evidencia
+                        (insufficient, ámbar) se informa antes del answer y de cualquier orientación, y se entiende sola.
                     --}}
-                    @php($result = $message['result'])
+                    @php
+                        $result = $message['result'];
+                        // [clases, título, role, ícono de advertencia]. Cualquier otro status se trata como unavailable.
+                        [$bandClasses, $bandTitle, $bandRole, $bandWarning] = match ($result['status']) {
+                            'community' => ['border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200', 'Respaldada por la comunidad', 'status', false],
+                            'partial' => ['border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800/60 dark:bg-blue-950/40 dark:text-blue-200', 'Respaldo parcial', 'status', false],
+                            'insufficient' => ['border-amber-300 border-l-4 border-l-amber-500 bg-amber-50 text-amber-900 dark:border-amber-700/60 dark:border-l-amber-400 dark:bg-amber-950/50 dark:text-amber-100', 'Sin evidencia suficiente', 'status', true],
+                            'out_of_scope' => ['border-zinc-200 bg-zinc-200/60 text-zinc-800 dark:border-zinc-700 dark:bg-zinc-700/60 dark:text-zinc-100', 'Fuera de tema', 'status', false],
+                            default => ['border-red-200 bg-red-50 text-red-800 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200', 'Asistente no disponible', 'alert', true],
+                        };
+                    @endphp
                     <div class="chat-enter flex justify-start" wire:key="assistant-message-{{ $index }}" data-assistant-message="assistant">
                         <article class="w-full overflow-hidden rounded-2xl rounded-bl-md bg-zinc-100 text-[#172554] dark:bg-zinc-800 dark:text-zinc-100"
                             data-status="{{ $result['status'] }}" data-origin="{{ $result['origin'] }}" @if ($result['degraded']) data-degraded @endif
                             aria-label="Respuesta del asistente">
-                            {{-- Banda de estado: notice, siempre visible. --}}
-                            <div class="border-b border-zinc-200 bg-zinc-50 px-4 py-3 text-sm dark:border-zinc-700 dark:bg-zinc-900/60" data-assistant-block="notice">
-                                <p>{{ $result['notice'] }}</p>
+                            {{-- Banda de estado: título por status + notice del backend, siempre visible y siempre primero. --}}
+                            <div class="border-b px-4 py-3 text-sm {{ $bandClasses }}"
+                                role="{{ $bandRole }}"
+                                data-assistant-block="notice">
+                                <p class="font-semibold" data-assistant-status-title>@if ($bandWarning)<span aria-hidden="true">⚠️ </span>@endif{{ $bandTitle }}</p>
+                                <p class="mt-0.5">{{ $result['notice'] }}</p>
                             </div>
 
                             {{-- SCRUM-171: orientation_label va acá, antes del answer. --}}
@@ -342,8 +422,9 @@ new class extends Component
                                 <div class="whitespace-pre-wrap break-words p-4" data-assistant-block="answer">{{ $result['answer'] }}</div>
                             @endif
 
+                            {{-- SCRUM-167: texto de la IA descartado; aviso visible, siempre antes de las fuentes. --}}
                             @if ($result['unverified_warning'] !== null)
-                                <p class="mx-4 mb-4 mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200" data-assistant-block="unverified-warning">{{ $result['unverified_warning'] }}</p>
+                                <p class="mx-4 my-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200" role="status" data-assistant-block="unverified-warning"><span aria-hidden="true">⚠️ </span>{{ $result['unverified_warning'] }}</p>
                             @endif
 
                             {{-- SCRUM-197: sources_label y sources van acá, antes del disclaimer. --}}

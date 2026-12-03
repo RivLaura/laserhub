@@ -10,20 +10,26 @@
  * las que consultan usan FakeAiProvider con el armado de AssistantEndpointTest (assistantWidgetFake()).
  *
  * SCRUM-195 — Bienvenida y preguntas sugeridas (config('ai.assistant'), vía ChatbotService).
+ *
+ * SCRUM-167 — Banda de estado de cada respuesta (título por status + notice) y aviso de disponibilidad
+ * (ChatbotService::health()) al abrir el panel.
  */
 
 use App\Models\User;
 use App\Services\Ai\AiManager;
 use App\Services\Ai\ChatbotService;
 use App\Services\Ai\Exceptions\AiProviderException;
+use App\Services\Ai\RagService;
 use Database\Seeders\AiExperienceSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\SampleDataSeeder;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Mockery\MockInterface;
 use Tests\Support\FakeAiProvider;
 
 beforeEach(function () {
@@ -562,3 +568,160 @@ it('cada sugerencia devuelve status community', function (string $seeder) {
     'datos de prueba (AiExperienceSeeder)' => AiExperienceSeeder::class,
     'demo local (SampleDataSeeder)' => SampleDataSeeder::class,
 ]);
+
+// SCRUM-167 — Banda de estado por status y aviso de disponibilidad.
+
+/**
+ * assertSeeInOrder sobre el HTML del componente. El Testable de Livewire reenvía assertSeeInOrder a la respuesta
+ * JSON del pedido (con los acentos escapados), así que se arma una respuesta con el HTML renderizado.
+ *
+ * @param  list<string>  $values
+ */
+function assistantWidgetSeeInOrder(Testable $component, array $values): void
+{
+    TestResponse::fromBaseResponse(response($component->html()))->assertSeeInOrder($values);
+}
+
+/** Etiqueta <input> de la consulta, para revisar si quedó deshabilitada. */
+function assistantWidgetQuestionInput(Testable $component): string
+{
+    preg_match('/<input[^>]*x-ref="question"[^>]*>/', $component->html(), $matches);
+
+    return $matches[0] ?? '';
+}
+
+it('muestra la banda de estado con su título y el notice del backend', function (string $question, string $status, string $title) {
+    assistantWidgetFake();
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), $question);
+    $result = $component->get('messages')[1]['result'];
+
+    expect($result['status'])->toBe($status);
+
+    $component->assertSeeHtml('data-status="'.$status.'"');
+    assistantWidgetSeeInOrder($component, [$title, $result['notice'], $result['disclaimer']]);
+})->with([
+    'community' => ['grabar madera de pino con diodo', 'community', 'Respaldada por la comunidad'],
+    'partial' => ['grabar pino con CO2', 'partial', 'Respaldo parcial'],
+    'insufficient' => ['grabar corcho', 'insufficient', 'Sin evidencia suficiente'],
+    'out_of_scope' => ['receta de torta de chocolate', 'out_of_scope', 'Fuera de tema'],
+]);
+
+it('con insufficient el aviso va antes que todo, sin answer cuando la orientación está apagada', function () {
+    $fake = assistantWidgetFake();
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar corcho');
+    $result = $component->get('messages')[1]['result'];
+
+    expect(config('ai.orientation.enabled'))->toBeFalse()
+        ->and($result['status'])->toBe('insufficient')
+        ->and($result['answer'])->toBeNull()
+        ->and($fake->chatCalls)->toBeEmpty();
+
+    $component->assertDontSeeHtml('data-assistant-block="answer"');
+    assistantWidgetSeeInOrder($component, ['grabar corcho', 'Sin evidencia suficiente', $result['notice'], $result['disclaimer']]);
+});
+
+it('con insufficient y la orientación habilitada, el aviso va antes del answer', function () {
+    assistantWidgetFake('Orientación general de prueba');
+    config(['ai.orientation.enabled' => true, 'ai.orientation.providers' => ['falso']]);
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar corcho');
+    $result = $component->get('messages')[1]['result'];
+
+    expect($result['status'])->toBe('insufficient')
+        ->and($result['origin'])->toBe('ai_orientation')
+        ->and($result['answer'])->toBe('Orientación general de prueba');
+
+    $component->assertSeeHtml('data-origin="ai_orientation"');
+    assistantWidgetSeeInOrder($component, ['Sin evidencia suficiente', $result['notice'], 'Orientación general de prueba', $result['disclaimer']]);
+});
+
+it('con unavailable muestra el encabezado como alerta', function () {
+    assistantWidgetFake();
+    $this->mock(RagService::class)->shouldReceive('query')->andThrow(new RuntimeException('falla de prueba'));
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+    $result = $component->get('messages')[1]['result'];
+
+    expect($result['status'])->toBe('unavailable');
+
+    $component->assertSeeHtml('data-status="unavailable"')
+        ->assertSeeHtml('role="alert"')
+        ->assertDontSee('falla de prueba');
+    assistantWidgetSeeInOrder($component, ['Asistente no disponible', $result['notice'], $result['disclaimer']]);
+});
+
+it('unverified_warning se ve como aviso antes del lugar de las fuentes y del disclaimer', function () {
+    // El modelo y su corrección inventan valores: se descarta el texto y quedan las fuentes.
+    assistantWidgetFake('Usá 55 % [E1].');
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+    $result = $component->get('messages')[1]['result'];
+
+    expect($result['unverified_warning'])->toBe(config('ai.messages.answer_discarded'))
+        ->and($result['sources'])->not->toBeEmpty();
+
+    $component->assertSeeHtml('data-assistant-block="unverified-warning"')
+        ->assertDontSee('Usá 55 %');
+
+    // Las fuentes las muestra la SCRUM-197, justo antes del disclaimer: el aviso tiene que quedar antes.
+    assistantWidgetSeeInOrder($component, [$result['notice'], $result['unverified_warning'], $result['disclaimer']]);
+});
+
+it('con health unavailable muestra el aviso arriba del panel y el envío sigue habilitado', function () {
+    assistantWidgetFake();
+    config(['ai.simulate_unavailable' => ['falso']]);
+
+    $component = Livewire::actingAs(assistantWidgetUser())->test('assistant')
+        ->assertDontSeeHtml('data-assistant-health')
+        ->call('checkHealth')
+        ->assertSet('health.status', 'unavailable')
+        ->assertSee(config('ai.messages.health.unavailable'))
+        ->assertSeeHtml('data-assistant-health="unavailable"');
+
+    expect(assistantWidgetQuestionInput($component))->not->toBe('')->not->toContain('disabled');
+
+    // Sin IA, la consulta igual devuelve las experiencias.
+    $component = assistantWidgetConsult($component, 'grabar madera de pino con diodo');
+
+    expect($component->get('messages')[1]['result']['origin'])->toBe('sources_only');
+});
+
+it('verifica la disponibilidad una sola vez por sesión y con ok no muestra aviso', function () {
+    $this->partialMock(ChatbotService::class, function (MockInterface $mock) {
+        $mock->shouldReceive('health')->once()->andReturn([
+            'status' => ChatbotService::HEALTH_OK, 'notice' => 'Todo en orden', 'sources_available' => true,
+            'providers' => [], 'checked_at' => now()->toIso8601String(),
+        ]);
+    });
+    $user = assistantWidgetUser();
+
+    Livewire::actingAs($user)->test('assistant')
+        ->call('checkHealth')
+        ->call('checkHealth')
+        ->assertSet('health.status', 'ok')
+        ->assertDontSeeHtml('data-assistant-health');
+
+    // Al volver a montar (otra página o recarga) ya está en la sesión: no se vuelve a consultar.
+    Livewire::actingAs($user)->test('assistant')
+        ->assertSet('health.status', 'ok')
+        ->call('checkHealth');
+});
+
+it('con health degraded muestra el aviso como estado, no como alerta', function () {
+    $this->partialMock(ChatbotService::class, function (MockInterface $mock) {
+        $mock->shouldReceive('health')->once()->andReturn([
+            'status' => ChatbotService::HEALTH_DEGRADED, 'notice' => config('ai.messages.health.degraded'), 'sources_available' => true,
+            'providers' => [], 'checked_at' => now()->toIso8601String(),
+        ]);
+    });
+
+    $component = Livewire::actingAs(assistantWidgetUser())->test('assistant')
+        ->call('checkHealth')
+        ->assertSee(config('ai.messages.health.degraded'))
+        ->assertSeeHtml('data-assistant-health="degraded"');
+
+    expect($component->html())->toMatch('/role="status"\s+data-assistant-health="degraded"/')
+        ->and(assistantWidgetQuestionInput($component))->not->toContain('disabled');
+});
