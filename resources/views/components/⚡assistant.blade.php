@@ -2,6 +2,8 @@
 
 use App\Models\User;
 use App\Services\Ai\ChatbotService;
+use App\Services\Ai\EvidenceEvaluator;
+use App\Services\Ai\RagService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -33,9 +35,15 @@ use Livewire\Component;
  * Al abrir el panel por primera vez en la sesión, checkHealth() consulta ChatbotService::health() (con su
  * propia caché); con degraded o unavailable su notice queda arriba del panel, sin bloquear la consulta.
  *
+ * SCRUM-197 — Experiencias de respaldo (sources) como en el bloque de fuentes de TifTEST, sin autor ni similitud
+ * (el contrato no los trae): título con enlace a la experiencia aprobada (community.experiences.show), datos,
+ * relevancia y parámetros. Primero las citadas y aparte las demás ("También consultadas"). Las citas [E1]… del
+ * answer enlazan a su tarjeta dentro del panel (citedAnswerHtml()).
+ *
  * Uso (layouts/app/sidebar): @persist('assistant') <livewire:assistant /> @endpersist
  *
  * @phpstan-import-type ChatbotResponse from ChatbotService
+ * @phpstan-import-type Source from RagService
  */
 new class extends Component
 {
@@ -47,6 +55,9 @@ new class extends Component
 
     /** SCRUM-171: únicas etiquetas que puede tener el answer ya convertido de Markdown (ver answerHtml()). */
     private const ANSWER_TAGS = ['p', 'ul', 'ol', 'li', 'strong', 'em', 'code', 'pre', 'br'];
+
+    /** SCRUM-197: forma del ref de una fuente que el answer puede citar ([E1], [E2]…). */
+    private const CITATION_REF = '/^E[1-9][0-9]*$/';
 
     public string $question = '';
 
@@ -294,6 +305,62 @@ new class extends Component
         return strip_tags($html, self::ANSWER_TAGS);
     }
 
+    /**
+     * SCRUM-197: id de la tarjeta de cada fuente visible, por ref. El índice del mensaje los hace únicos en el panel
+     * (varias respuestas pueden tener su [E1]). Solo refs con la forma E1, E2…: son las únicas que se citan.
+     *
+     * @param  list<Source>  $sources
+     * @return array<string, string>
+     */
+    protected function sourceAnchors(int $index, array $sources): array
+    {
+        $anchors = [];
+
+        foreach ($sources as $source) {
+            if (preg_match(self::CITATION_REF, $source['ref']) === 1) {
+                $anchors[$source['ref']] = 'assistant-source-'.$index.'-'.$source['ref'];
+            }
+        }
+
+        return $anchors;
+    }
+
+    /**
+     * SCRUM-197: answerHtml() con las citas [E1], [E2]… como enlaces a su tarjeta (#id de sourceAnchors()). Se aplica
+     * después de answerHtml(), solo en el texto entre etiquetas (nunca dentro de un atributo) y solo a las refs de
+     * $anchors, es decir, de las fuentes visibles de esa respuesta. El enlace lo arma el servidor, con el ref y el id
+     * escapados: el modelo no puede agregar otros enlaces.
+     *
+     * @param  array<string, string>  $anchors
+     */
+    protected function citedAnswerHtml(string $answer, array $anchors): string
+    {
+        $html = $this->answerHtml($answer);
+        // Con PREG_SPLIT_DELIM_CAPTURE las posiciones impares son las etiquetas; las pares, texto ya escapado.
+        $parts = $anchors === [] ? false : preg_split('/(<[^>]*>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+        if ($parts === false) {
+            return $html;
+        }
+
+        foreach ($parts as $position => $part) {
+            if ($position % 2 === 0) {
+                $parts[$position] = preg_replace_callback(
+                    '/\[(E[1-9][0-9]*)\]/',
+                    fn (array $match): string => isset($anchors[$match[1]])
+                        ? sprintf(
+                            '<a href="#%s" class="font-medium text-[#3156a3] underline decoration-dotted underline-offset-2 hover:decoration-solid dark:text-[#c4b5fd]" data-assistant-citation="%s">[%s]</a>',
+                            e($anchors[$match[1]]), e($match[1]), e($match[1]),
+                        )
+                        : $match[0],
+                    $part,
+                ) ?? $part;
+            }
+        }
+
+        return implode('', $parts);
+    }
+
     private function healthKey(): string
     {
         return 'assistant.health.'.Auth::id();
@@ -418,9 +485,14 @@ new class extends Component
                         nunca en la banda. community_context: respaldada (borde sólido, ícono de comunidad); ai_orientation:
                         orientación general (borde ámbar punteado, ícono de IA) y nunca fuentes; sources_only y none no
                         traen answer. El rótulo sale solo si viene (hay orientation_label si y solo si hay answer).
+
+                        SCRUM-197: fuentes visibles solo con sources_label y nunca con ai_orientation (regla de la 171).
+                        Sus anclas se calculan acá porque las usan el answer (citas) y el bloque de fuentes (ids).
                     --}}
                     @php
                         $result = $message['result'];
+                        $sourcesVisible = $result['origin'] !== 'ai_orientation' && $result['sources_label'] !== null && $result['sources'] !== [];
+                        $sourceAnchors = $sourcesVisible ? $this->sourceAnchors($index, $result['sources']) : [];
                         // [clases, título, role, ícono de advertencia]. Cualquier otro status se trata como unavailable.
                         [$bandClasses, $bandTitle, $bandRole, $bandWarning] = match ($result['status']) {
                             'community' => ['border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200', 'Respaldada por la comunidad', 'status', false],
@@ -449,6 +521,8 @@ new class extends Component
                                 saltos simples se conservan y solo quedan p, ul, ol, li, strong, em, code, pre y br. Sin
                                 enlaces ni imágenes: un enlace queda como su texto y una imagen desaparece (las fuentes
                                 tienen sus propios links, SCRUM-197). Un origin desconocido con answer se muestra neutro.
+                                SCRUM-197: después, citedAnswerHtml() convierte las citas [En] de las fuentes visibles en
+                                enlaces a su tarjeta; es el único enlace que puede tener el answer.
                             --}}
                             @if ($result['answer'] !== null)
                                 @php
@@ -482,7 +556,7 @@ new class extends Component
                                             <span>{{ $result['orientation_label'] }}</span>
                                         </p>
                                     @endif
-                                    <div class="text-[#172554] dark:text-zinc-100" data-assistant-answer-text>{!! $this->answerHtml($result['answer']) !!}</div>
+                                    <div class="text-[#172554] dark:text-zinc-100" data-assistant-answer-text>{!! $this->citedAnswerHtml($result['answer'], $sourceAnchors) !!}</div>
                                 </div>
                             @endif
 
@@ -492,20 +566,67 @@ new class extends Component
                             @endif
 
                             {{--
-                                SCRUM-171: fuentes mínimas (sources_label y la lista de ref + título), para que sources_only
-                                muestre algo y ai_orientation nunca las muestre, aunque vinieran. El detalle (parámetros,
-                                relevancia, citadas / también consultadas, enlaces) es de la SCRUM-197.
+                                SCRUM-197: experiencias de respaldo, como el bloque de fuentes de TifTEST, sin autor ni
+                                similitud (el contrato no los trae). sources_label como título; cada fuente es una tarjeta
+                                con [ref] + título enlazado a la experiencia aprobada (la pantalla, no sources[].url, que
+                                es el detalle JSON), material · tipo de trabajo · tecnología · máquina (sin los null), la
+                                relevancia con su motivo y los parámetros como etiquetas, salvo con relevancia indirecta
+                                (no aplican a la consulta). Primero las citadas; las demás aparte, bajo "También
+                                consultadas" (si no hay citadas, como en sources_only, van todas sin ese subtítulo).
                             --}}
-                            @if ($result['origin'] !== 'ai_orientation' && $result['sources'] !== [])
+                            @if ($sourcesVisible)
+                                @php
+                                    $sourceGroups = [
+                                        'cited' => array_values(array_filter($result['sources'], fn (array $source): bool => $source['cited'])),
+                                        'other' => array_values(array_filter($result['sources'], fn (array $source): bool => ! $source['cited'])),
+                                    ];
+                                @endphp
                                 <div class="px-4 pb-4" data-assistant-block="sources">
-                                    @if ($result['sources_label'] !== null)
-                                        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{{ $result['sources_label'] }}</p>
-                                    @endif
-                                    <ul class="space-y-1 text-sm">
-                                        @foreach ($result['sources'] as $source)
-                                            <li class="rounded-lg border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900/60">[{{ $source['ref'] }}] {{ $source['title'] }}</li>
-                                        @endforeach
-                                    </ul>
+                                    <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{{ $result['sources_label'] }}</p>
+                                    @foreach ($sourceGroups as $group => $groupSources)
+                                        @continue($groupSources === [])
+                                        @if ($group === 'other' && $sourceGroups['cited'] !== [])
+                                            <p class="mt-3 mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400" data-assistant-sources-title="other">También consultadas</p>
+                                        @endif
+                                        <ul class="space-y-2" data-assistant-sources="{{ $group }}">
+                                            @foreach ($groupSources as $source)
+                                                @php
+                                                    $sourceDetails = array_filter(
+                                                        [$source['material'], $source['work_type'], $source['technology'], $source['machine']],
+                                                        fn (?string $value): bool => $value !== null && trim($value) !== '',
+                                                    );
+                                                    // [clases, título] por relevancia, como en TifTEST: verde exacta, ámbar parcial, gris indirecta.
+                                                    [$relevanceClasses, $relevanceTitle] = match ($source['relevance']) {
+                                                        EvidenceEvaluator::EXACT => ['text-green-700 dark:text-green-400', 'Coincidencia exacta'],
+                                                        EvidenceEvaluator::PARTIAL => ['text-amber-700 dark:text-amber-400', 'Coincidencia parcial'],
+                                                        EvidenceEvaluator::INDIRECT => ['text-zinc-500 dark:text-zinc-400', 'Referencia indirecta'],
+                                                        default => ['text-zinc-500 dark:text-zinc-400', null],
+                                                    };
+                                                @endphp
+                                                <li @if (isset($sourceAnchors[$source['ref']])) id="{{ $sourceAnchors[$source['ref']] }}" @endif
+                                                    class="scroll-mt-2 rounded-lg border border-zinc-200 bg-white p-3 text-sm target:ring-2 target:ring-[#3156a3] dark:border-zinc-700 dark:bg-zinc-900/60 dark:target:ring-[#8050c7]"
+                                                    wire:key="assistant-source-{{ $index }}-{{ $source['ref'] }}"
+                                                    data-assistant-source="{{ $source['ref'] }}">
+                                                    <a href="{{ route('community.experiences.show', $source['experience_id']) }}" wire:navigate
+                                                        class="font-medium text-[#3156a3] hover:underline dark:text-[#c4b5fd]">[{{ $source['ref'] }}] {{ $source['title'] }}</a>
+                                                    @if ($sourceDetails !== [])
+                                                        <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{{ implode(' · ', $sourceDetails) }}</p>
+                                                    @endif
+                                                    <p class="mt-1 text-xs {{ $relevanceClasses }}" data-relevance="{{ $source['relevance'] }}">
+                                                        @if ($relevanceTitle !== null)<span class="font-semibold">{{ $relevanceTitle }}.</span>@endif
+                                                        {{ $source['relevance_reason'] }}
+                                                    </p>
+                                                    @if ($source['relevance'] !== EvidenceEvaluator::INDIRECT && $source['parameters'] !== [])
+                                                        <ul class="mt-2 flex flex-wrap gap-1" aria-label="Parámetros">
+                                                            @foreach ($source['parameters'] as $parameter)
+                                                                <li class="rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{{ $parameter }}</li>
+                                                            @endforeach
+                                                        </ul>
+                                                    @endif
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    @endforeach
                                 </div>
                             @endif
 
