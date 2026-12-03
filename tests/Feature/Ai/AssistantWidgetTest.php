@@ -13,6 +13,9 @@
  *
  * SCRUM-167 — Banda de estado de cada respuesta (título por status + notice) y aviso de disponibilidad
  * (ChatbotService::health()) al abrir el panel.
+ *
+ * SCRUM-197 — Experiencias de respaldo: tarjetas con enlace a la experiencia aprobada y citas [En] del answer
+ * como enlaces a su tarjeta.
  */
 
 use App\Models\User;
@@ -234,7 +237,8 @@ it('una consulta con evidencia muestra notice, answer y disclaimer, en ese orden
         'data-assistant-block="notice"',
         config('ai.messages.community'),
         'data-assistant-block="answer"',
-        'Respuesta sin cifras [E1]',
+        // SCRUM-197: la cita [E1] ahora es un enlace a su fuente, así que el texto ya no sigue de corrido.
+        'Respuesta sin cifras',
         'data-assistant-block="disclaimer"',
         config('ai.messages.disclaimer'),
     ]);
@@ -406,7 +410,9 @@ it('conserva los mensajes en la sesión al volver a montar el widget', function 
 
     Livewire::actingAs($user)->test('assistant')
         ->assertSee('grabar madera de pino con diodo')
-        ->assertSee('Respuesta sin cifras [E1]')
+        // SCRUM-197: la cita [E1] es un enlace a su fuente.
+        ->assertSee('Respuesta sin cifras')
+        ->assertSeeHtml('data-assistant-citation="E1">[E1]</a>')
         ->assertSet('pendingQuestion', null);
 });
 
@@ -433,7 +439,8 @@ it('Limpiar vacía la lista de mensajes y la sesión', function () {
         ->call('clearChat')
         ->assertSet('messages', [])
         ->assertSet('question', '')
-        ->assertDontSee('Respuesta sin cifras [E1]');
+        // SCRUM-197: sin la cita, que ahora es un enlace (con el texto completo la aserción no probaría nada).
+        ->assertDontSee('Respuesta sin cifras');
 
     expect(session()->has('assistant.messages.'.$user->id))->toBeFalse();
 
@@ -755,7 +762,8 @@ it('community_context: respaldada, con el orientation_label y el ícono de comun
         ->assertSeeHtml('data-assistant-block="sources"');
 
     assistantWidgetSeeInOrder($component, [
-        $result['notice'], $result['orientation_label'], 'Respuesta sin cifras [E1]', $result['sources_label'], $result['disclaimer'],
+        // SCRUM-197: sin la cita [E1], que ahora es un enlace a su fuente.
+        $result['notice'], $result['orientation_label'], 'Respuesta sin cifras', $result['sources_label'], $result['disclaimer'],
     ]);
 });
 
@@ -850,7 +858,8 @@ it('si el orientation_label viene null no muestra nada en su lugar', function ()
     ]);
 
     Livewire::actingAs($user)->test('assistant')
-        ->assertSee('Respuesta sin cifras [E1]')
+        // SCRUM-197: sin la cita [E1], que ahora es un enlace a su fuente.
+        ->assertSee('Respuesta sin cifras')
         ->assertDontSeeHtml('data-assistant-block="orientation-label"')
         ->assertDontSee((string) config('ai.messages.labels.community_answer'));
 });
@@ -881,9 +890,11 @@ it('un enlace Markdown del answer queda como su texto, sin <a ni href', function
     $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
     $answer = assistantWidgetAnswerHtml($component);
 
+    // SCRUM-197: el único enlace que puede quedar es la cita [E1], hacia su fuente dentro del panel. La URL suelta
+    // queda como texto, igual que en la SCRUM-171.
     expect($answer)->toContain('Mirá la guía acá y')
-        ->not->toContain('<a ')
-        ->not->toContain('href');
+        ->not->toContain('href="https')
+        ->not->toMatch('/<a (?!href="#assistant-source-1-E1")/');
     $component->assertDontSeeHtml('href="https://evil.example');
 });
 
@@ -893,7 +904,8 @@ it('una imagen Markdown del answer no genera <img', function () {
     $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
     $answer = assistantWidgetAnswerHtml($component);
 
-    expect($answer)->toContain('Antes')->toContain('después [E1]')
+    // SCRUM-197: sin la cita [E1], que ahora es un enlace a su fuente.
+    expect($answer)->toContain('Antes')->toContain('después')
         ->not->toContain('<img')
         ->not->toContain('evil.example');
     $component->assertDontSeeHtml('<img');
@@ -904,7 +916,8 @@ it('conserva los saltos de línea simples del answer', function () {
 
     $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
 
-    expect(assistantWidgetAnswerHtml($component))->toMatch('/Primera línea sin cifras \[E1\]<br>\s*Segunda línea sin cifras/');
+    // SCRUM-197: la cita [E1] es un enlace a su fuente.
+    expect(assistantWidgetAnswerHtml($component))->toMatch('/Primera línea sin cifras <a [^>]*>\[E1\]<\/a><br>\s*Segunda línea sin cifras/');
 });
 
 it('el answer solo conserva las etiquetas permitidas', function () {
@@ -921,7 +934,9 @@ it('el answer solo conserva las etiquetas permitidas', function () {
         ->toContain('Título sin cifras')
         ->toContain('tachado')
         ->toContain('cita')
-        ->not->toMatch('/<(?!\/?(?:p|ul|ol|li|strong|em|code|pre|br)\b)[a-z]/i');
+        // SCRUM-197: además, la cita [E1] como enlace a su fuente (ningún otro <a).
+        ->not->toMatch('/<(?!\/?(?:p|ul|ol|li|strong|em|code|pre|br|a)\b)[a-z]/i')
+        ->not->toMatch('/<a (?!href="#assistant-source-1-E1")/');
 });
 
 it('muestra el proveedor solo en gris junto al tiempo de respuesta, después del disclaimer', function () {
@@ -942,4 +957,176 @@ it('la banda de out_of_scope tiene borde izquierdo y un gris más marcado', func
     $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'receta de torta de chocolate');
 
     expect($component->html())->toMatch('/class="[^"]*border-l-4 border-l-zinc-500 bg-zinc-200 [^"]*"\s+role="status"\s+data-assistant-block="notice"/');
+});
+
+// SCRUM-197 — Experiencias de respaldo.
+
+it('con el seeder, cada fuente muestra título, material, tipo de trabajo y el enlace a su experiencia', function () {
+    assistantWidgetFake();
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+    $result = assistantWidgetLastResult($component);
+
+    expect($result['origin'])->toBe('community_context')
+        ->and($result['sources'])->not->toBeEmpty();
+
+    foreach ($result['sources'] as $source) {
+        $href = route('community.experiences.show', $source['experience_id']);
+
+        expect($href)->toEndWith('/experiencias/'.$source['experience_id'])
+            ->and($source['work_type'])->not->toBeNull();
+
+        $component->assertSee('['.$source['ref'].'] '.$source['title'])
+            ->assertSee($source['material'].' · '.$source['work_type'])
+            ->assertSeeHtml('href="'.$href.'" wire:navigate');
+    }
+
+    // Nunca al detalle JSON (sources[].url).
+    $component->assertDontSeeHtml('href="'.$result['sources'][0]['url'].'"');
+});
+
+it('el enlace de una fuente lleva a la experiencia aprobada', function () {
+    assistantWidgetFake();
+    $user = assistantWidgetUser();
+
+    $source = assistantWidgetLastResult(assistantWidgetConsult(Livewire::actingAs($user)->test('assistant'), 'grabar madera de pino con diodo'))['sources'][0];
+
+    $this->actingAs($user)
+        ->get(route('community.experiences.show', $source['experience_id']))
+        ->assertOk()
+        ->assertSee($source['title']);
+});
+
+/**
+ * Respuesta de "pino con diodo" (community_context, E1 citada) con una segunda fuente no citada: E2, la fuente de otra
+ * consulta. Con AiExperienceSeeder cada consulta trae una sola fuente, y un answer que cita una ref inexistente se
+ * descarta, así que se arma a partir de respuestas reales del servicio.
+ *
+ * @return array<string, mixed>
+ */
+function assistantWidgetResultWithTwoSources(string $answer = 'Respuesta sin cifras [E1]'): array
+{
+    $chatbot = app(ChatbotService::class);
+    $result = $chatbot->ask('grabar madera de pino con diodo');
+    $other = $chatbot->ask('cortar acrílico con CO2')['sources'][0];
+
+    return [...$result, 'answer' => $answer, 'sources' => [...$result['sources'], [...$other, 'ref' => 'E2', 'cited' => false]]];
+}
+
+it('muestra primero las fuentes citadas y aparte las demás, bajo También consultadas', function () {
+    assistantWidgetFake();
+    $user = assistantWidgetUser();
+    $result = assistantWidgetResultWithTwoSources();
+    [$cited, $other] = $result['sources'];
+
+    expect($result['origin'])->toBe('community_context')
+        ->and($cited['cited'])->toBeTrue()
+        ->and($other['cited'])->toBeFalse();
+
+    session()->put('assistant.messages.'.$user->id, [
+        ['role' => 'user', 'content' => 'grabar madera de pino con diodo'],
+        ['role' => 'assistant', 'result' => $result],
+    ]);
+
+    $component = Livewire::actingAs($user)->test('assistant')
+        ->assertSeeHtml('data-assistant-sources="cited"')
+        ->assertSeeHtml('data-assistant-sources="other"');
+
+    assistantWidgetSeeInOrder($component, [
+        $result['sources_label'],
+        '[E1] '.$cited['title'],
+        'También consultadas',
+        '[E2] '.$other['title'],
+        $result['disclaimer'],
+    ]);
+});
+
+it('ninguna fuente muestra datos del autor', function () {
+    assistantWidgetFake();
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+
+    expect(assistantWidgetLastResult($component)['sources'])->not->toBeEmpty();
+
+    foreach ([AiExperienceSeeder::AUTHOR_EMAIL, AiExperienceSeeder::SECOND_AUTHOR_EMAIL] as $email) {
+        $author = User::where('email', $email)->firstOrFail();
+
+        $component->assertDontSee($author->email)
+            ->assertDontSee($author->name.' '.$author->last_name)
+            ->assertDontSee($author->last_name);
+    }
+
+    $component->assertDontSee('por Autor');
+});
+
+it('sources_only con la IA caída muestra las fuentes con su enlace', function () {
+    assistantWidgetFake(AiProviderException::connection('Falso'));
+
+    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+    $result = assistantWidgetLastResult($component);
+
+    expect($result['origin'])->toBe('sources_only')
+        ->and($result['degraded'])->toBeTrue()
+        ->and($result['sources'])->not->toBeEmpty();
+
+    foreach ($result['sources'] as $source) {
+        $component->assertSee('['.$source['ref'].'] '.$source['title'])
+            ->assertSee($source['material'])
+            ->assertSeeHtml('href="'.route('community.experiences.show', $source['experience_id']).'" wire:navigate');
+    }
+
+    // Sin answer no hay citadas: van todas juntas, sin el subtítulo, y no hay citas.
+    $component->assertDontSee('También consultadas')
+        ->assertDontSeeHtml('data-assistant-citation');
+});
+
+it('las citas del answer enlazan a su fuente, con ids únicos por respuesta', function () {
+    assistantWidgetFake();
+    $user = assistantWidgetUser();
+    // Dos respuestas con [E1] en el mismo panel. [E9] no tiene fuente (el servicio descartaría ese answer: se arma a mano).
+    $result = assistantWidgetResultWithTwoSources('Respuesta sin cifras [E1], [E2] y [E9]');
+
+    session()->put('assistant.messages.'.$user->id, [
+        ['role' => 'user', 'content' => 'grabar madera de pino con diodo'],
+        ['role' => 'assistant', 'result' => $result],
+        ['role' => 'user', 'content' => 'grabar madera de pino con diodo'],
+        ['role' => 'assistant', 'result' => $result],
+    ]);
+
+    $component = Livewire::actingAs($user)->test('assistant');
+    $html = $component->html();
+
+    // Cada respuesta enlaza sus citas a sus propias tarjetas (índice del mensaje en el id).
+    foreach ([1, 3] as $index) {
+        foreach (['E1', 'E2'] as $ref) {
+            expect(substr_count($html, 'href="#assistant-source-'.$index.'-'.$ref.'"'))->toBe(1)
+                ->and(substr_count($html, 'id="assistant-source-'.$index.'-'.$ref.'"'))->toBe(1);
+        }
+    }
+
+    // [E9] queda como texto: no hay fuente a la cual enlazarla.
+    expect($html)->not->toContain('-E9')
+        ->toContain('[E9]')
+        ->and(substr_count($html, 'data-assistant-citation='))->toBe(4)
+        ->and(assistantWidgetAnswerHtml($component))->toMatch('/<a href="#assistant-source-1-E1" [^>]*data-assistant-citation="E1">\[E1\]<\/a>/');
+});
+
+it('con ai_orientation las citas del answer no son enlaces', function () {
+    assistantWidgetFake('Orientación general de prueba');
+    config(['ai.orientation.enabled' => true, 'ai.orientation.providers' => ['falso']]);
+    $user = assistantWidgetUser();
+
+    $community = assistantWidgetLastResult(assistantWidgetConsult(Livewire::actingAs($user)->test('assistant'), 'grabar madera de pino con diodo'));
+    $orientation = assistantWidgetLastResult(assistantWidgetConsult(Livewire::actingAs($user)->test('assistant')->call('clearChat'), 'grabar corcho'));
+
+    // Respuesta fuera de contrato, armada a mano en la sesión: ai_orientation con fuentes y una cita.
+    session()->put('assistant.messages.'.$user->id, [
+        ['role' => 'user', 'content' => 'grabar corcho'],
+        ['role' => 'assistant', 'result' => [...$orientation, 'answer' => 'Orientación general [E1]', 'sources' => $community['sources'], 'sources_label' => $community['sources_label']]],
+    ]);
+
+    Livewire::actingAs($user)->test('assistant')
+        ->assertSee('Orientación general [E1]')
+        ->assertDontSeeHtml('data-assistant-citation')
+        ->assertDontSeeHtml('data-assistant-block="sources"');
 });
