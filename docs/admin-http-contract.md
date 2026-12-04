@@ -132,6 +132,72 @@ IDs de experiencia y revisión seleccionados allí. El indicador de envío del
 listado administrativo puede incluir revisiones que quedan fuera de la
 bandeja por reglas de elegibilidad.
 
+### Historial administrativo desde Livewire (SCRUM-241)
+
+Al abrir el detalle, invocar en el servidor
+`App\Actions\Experiences\GetAdminExperienceModerationHistory` mediante
+`execute(User $actor, int $experienceId): array`. El actor es el usuario
+autenticado de la sesión actual y el identificador corresponde a la experiencia.
+Si `experienceId` se guarda en una propiedad pública del componente, protegerla
+con `#[Locked]`. Volver a autorizar cada solicitud que acceda al historial
+mediante la Action y cargar el resultado bajo demanda, sin llamadas HTTP
+internas.
+
+La Action aplica `viewAdminList` antes de buscar el identificador. Requiere
+correo verificado, rol `administrador` y permisos efectivos `admin.access` y
+`experiences.moderate`. Arroja `AuthorizationException` si el actor carece de
+acceso, incluso para IDs inexistentes. Para un actor autorizado, una
+experiencia inexistente o eliminada lógicamente produce `ModelNotFoundException`.
+
+El siguiente ejemplo ficticio muestra la forma completa del arreglo PHP.
+
+```json
+{
+  "experience": {"id": 42, "status": "pending"},
+  "latest_revision": {"id": 103, "version_number": 3, "submitted_at": null},
+  "decisions": [
+    {
+      "id": 502,
+      "revision_id": 102,
+      "version_number": 2,
+      "decision": "approved",
+      "reviewed_at": "2026-11-25T14:00:00.000000Z",
+      "moderator": {"id": 8, "name": "Elena", "last_name": "Vega"},
+      "reason": null,
+      "observation": null
+    },
+    {
+      "id": 501,
+      "revision_id": 101,
+      "version_number": 1,
+      "decision": "rejected",
+      "reviewed_at": "2026-11-22T10:00:00.000000Z",
+      "moderator": {"id": 7, "name": "Bruno", "last_name": "Luna"},
+      "reason": "Falta indicar la potencia utilizada.",
+      "observation": "Documentar también la velocidad de corte."
+    }
+  ]
+}
+```
+
+`experience.status` es el estado general vigente. `latest_revision` identifica
+la revisión con mayor `version_number` y vale `null` si no hay revisiones. Las
+fechas se devuelven como cadenas ISO 8601 UTC. `submitted_at` vale `null` cuando
+la revisión todavía no fue enviada.
+
+`decisions` contiene solo decisiones persistidas, sin paginación, ordenadas por
+`reviewed_at DESC, moderations.id DESC`. Si no hay decisiones, devuelve `[]`.
+Cada `id` identifica la moderación y cada `revision_id` identifica la versión
+evaluada. Una revisión vigente sin decisión no genera una entrada. Las
+decisiones previas continúan disponibles y `decision` conserva el valor de
+cada intervención. `reason` y `observation` pueden ser `null`. `observation`
+pertenece a la moderación y `observations` es un campo del contenido de la revisión.
+
+`moderator.id` es el identificador persistido del responsable. El nombre y
+el apellido se leen de su cuenta actual. El esquema carece de una copia
+histórica inmutable del nombre. Los cambios de rol, permisos o verificación
+de esa cuenta no eliminan sus decisiones del historial.
+
 ## Categorías y asociaciones (SCRUM-223)
 
 Estas rutas usan la sesión web con `auth` y `verified`. Todas requieren el rol
