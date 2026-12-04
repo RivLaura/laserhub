@@ -4,6 +4,7 @@ namespace App\Actions\Experiences;
 
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
+use App\Models\Photo;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Gate;
@@ -11,17 +12,18 @@ use Illuminate\Support\Facades\Gate;
 class LockExperienceRevision
 {
     /** @return array{int, int} */
-    public function identity(ExperienceRevision $revision): array
+    public function identity(ExperienceRevision|Photo $model): array
     {
-        $experienceId = $revision->getRawOriginal('experience_id');
-        $revisionId = $revision->getRawOriginal('id');
+        $parentKey = $model instanceof Photo ? 'experience_revision_id' : 'experience_id';
+        $parentId = $model->getRawOriginal($parentKey);
+        $modelId = $model->getRawOriginal('id');
 
-        if (! $revision->exists || $experienceId === null || $revisionId === null
-            || $revision->isDirty(['id', 'experience_id'])) {
-            throw (new ModelNotFoundException)->setModel(ExperienceRevision::class);
+        if (! $model->exists || $parentId === null || $modelId === null
+            || $model->isDirty(['id', $parentKey])) {
+            throw (new ModelNotFoundException)->setModel($model::class);
         }
 
-        return [(int) $experienceId, (int) $revisionId];
+        return [(int) $parentId, (int) $modelId];
     }
 
     public function editable(User $user, int $experienceId, int $revisionId, bool $ownOnly = false): ExperienceRevision

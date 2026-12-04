@@ -2,19 +2,19 @@
 
 namespace App\Actions\Experiences;
 
-use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\TechnicalParameter;
 use App\Models\User;
 use App\Validators\TechnicalParametersValidator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
+use RuntimeException;
 
 class StoreTechnicalParameters
 {
     public function __construct(
-        private readonly TechnicalParametersValidator $parametersValidator
+        private readonly TechnicalParametersValidator $parametersValidator,
+        private readonly LockExperienceRevision $writer = new LockExperienceRevision
     ) {}
 
     /**
@@ -33,24 +33,15 @@ class StoreTechnicalParameters
         ExperienceRevision $revision,
         array $parameters
     ): Collection {
+        [$experienceId, $revisionId] = $this->writer->identity($revision);
+
         return DB::transaction(function () use (
             $user,
-            $revision,
+            $experienceId,
+            $revisionId,
             $parameters
         ): Collection {
-            $experience = Experience::query()
-                ->whereKey($revision->experience_id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $currentRevision = $experience->revisions()
-                ->whereKey($revision->id)
-                ->firstOrFail();
-
-            Gate::forUser($user)->authorize(
-                'update',
-                $currentRevision
-            );
+            $currentRevision = $this->writer->editable($user, $experienceId, $revisionId);
 
             $validatedParameters = $this->parametersValidator
                 ->validate($parameters);
@@ -58,7 +49,7 @@ class StoreTechnicalParameters
             $currentRevision->technicalParameters()->delete();
 
             foreach ($validatedParameters as $parameter) {
-                $currentRevision->technicalParameters()->create([
+                $created = $currentRevision->technicalParameters()->create([
                     'name' => $parameter['name'],
                     'value' => $parameter['value'],
                     'unit' => $parameter['unit'] ?? null,
@@ -66,11 +57,16 @@ class StoreTechnicalParameters
                     'observation' => $parameter['observation'] ?? null,
                     'display_order' => $parameter['display_order'] ?? null,
                 ]);
+
+                if (! $created->exists) {
+                    throw new RuntimeException('Technical parameter creation was cancelled.');
+                }
             }
 
             return $currentRevision->technicalParameters()
                 ->orderBy('display_order')
                 ->orderBy('id')
+                ->lockForUpdate()
                 ->get();
         });
     }

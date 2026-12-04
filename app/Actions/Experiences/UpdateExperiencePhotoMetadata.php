@@ -2,17 +2,21 @@
 
 namespace App\Actions\Experiences;
 
-use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\Photo;
 use App\Models\User;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class UpdateExperiencePhotoMetadata
 {
+    public function __construct(
+        private readonly LockExperienceRevision $writer = new LockExperienceRevision
+    ) {}
+
     /**
      * @param  array<string, mixed>  $data
      */
@@ -22,30 +26,26 @@ class UpdateExperiencePhotoMetadata
         Photo $photo,
         array $data
     ): Photo {
+        [$experienceId, $revisionId] = $this->writer->identity($revision);
+        [$photoRevisionId, $photoId] = $this->writer->identity($photo);
+
+        if ($photoRevisionId !== $revisionId) {
+            throw (new ModelNotFoundException)->setModel(Photo::class);
+        }
+
         return DB::transaction(function () use (
             $user,
-            $revision,
-            $photo,
+            $experienceId,
+            $revisionId,
+            $photoId,
             $data
         ): Photo {
-            $experience = Experience::query()
-                ->whereKey($revision->experience_id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $currentRevision = $experience->revisions()
-                ->whereKey($revision->id)
-                ->firstOrFail();
-
-            // Solo puede modificarse una revisión editable.
-            Gate::forUser($user)->authorize(
-                'update',
-                $currentRevision
-            );
+            $currentRevision = $this->writer->editable($user, $experienceId, $revisionId);
 
             // La fotografía debe pertenecer a esa revisión.
             $currentPhoto = $currentRevision->photos()
-                ->whereKey($photo->id)
+                ->whereKey($photoId)
+                ->lockForUpdate()
                 ->firstOrFail();
 
             // No admitir cambios de archivo, ruta,
@@ -72,9 +72,11 @@ class UpdateExperiencePhotoMetadata
                 ]);
             }
 
-            $currentPhoto->update($validated);
+            if (! $currentPhoto->update($validated)) {
+                throw new RuntimeException('Photo metadata update was cancelled.');
+            }
 
-            return $currentPhoto->refresh();
+            return $currentPhoto->refreshForUpdate();
         });
     }
 }
