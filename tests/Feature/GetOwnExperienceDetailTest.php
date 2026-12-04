@@ -404,11 +404,12 @@ test('rejected experience allows a correction and preserves moderation history',
         ->and($rejected['revision']['moderations'])
         ->toHaveCount(1);
 
-    expect($rejected['revision']['moderations'][0])->toMatchArray([
+    expect($rejected['revision']['moderations'][0])->toEqual([
         'id' => $moderation->id,
         'decision' => Experience::STATUS_REJECTED,
         'reason' => 'Corregir parámetros técnicos.',
         'observation' => 'Revisar la potencia utilizada.',
+        'reviewed_at' => $moderation->reviewed_at,
     ]);
 
     $correction = app(
