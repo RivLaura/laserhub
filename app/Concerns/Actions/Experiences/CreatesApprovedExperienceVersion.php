@@ -8,6 +8,7 @@ use App\Models\HatchConfiguration;
 use App\Models\HatchParameter;
 use App\Models\TechnicalParameter;
 use App\Models\User;
+use Closure;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -56,6 +57,7 @@ trait CreatesApprovedExperienceVersion
      * @param  array<string, mixed>  $changes
      * @param  array<int, array<string, mixed>>|null  $parameters
      * @param  array<int, array<string, mixed>>|null  $configurations
+     * @param  (Closure(ExperienceRevision): void)|null  $beforePending
      */
     private function createApprovedVersion(
         Experience $experience,
@@ -63,6 +65,7 @@ trait CreatesApprovedExperienceVersion
         array $changes,
         ?array $parameters = null,
         ?array $configurations = null,
+        ?Closure $beforePending = null,
     ): ExperienceRevision {
         $technicalData = $this->technicalValidator->validateForNewRevision(
             $source,
@@ -84,6 +87,10 @@ trait CreatesApprovedExperienceVersion
 
         $this->insertTechnicalParameters($target, $parameters ?? $this->versionParameters($source), copy: $parameters === null);
         $this->insertHatchConfigurations($target, $configurations ?? $this->versionConfigurations($source), copy: $configurations === null);
+
+        if ($beforePending !== null) {
+            $beforePending($target);
+        }
 
         if (! $experience->update(['status' => Experience::STATUS_PENDING])) {
             throw new RuntimeException('Experience status update was cancelled.');

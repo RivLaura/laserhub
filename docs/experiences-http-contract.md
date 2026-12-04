@@ -248,6 +248,14 @@ La operación conserva el historial y copia parámetros y Hatch. La revisión nu
 
 La comparación conserva tipos, valores, observaciones, unidades, duplicados, orden visible y estructura Hatch. Una renumeración que conserva la secuencia, los IDs regenerados y las representaciones decimales equivalentes no generan versiones. La colección omitida por la operación se copia íntegra. El destino queda `pending`, con `submitted_at` nulo y sin fotos ni moderaciones heredadas. La fuente conserva su historial y archivos. Las rutas y cargas HTTP existentes conservan sus contratos.
 
+#### Versionado fotográfico interno
+
+`VersionApprovedExperiencePhotos::execute(User $author, int $experienceId, int $sourceRevisionId, PhotoChange $change): ExperienceVersionResult` confirma una sola acción sobre la aprobada vigente. `PhotoChange` distingue alta (un lote de archivos con metadatos opcionales), reemplazo, baja, orden y texto alternativo. Ante equivalencia devuelve la fuente con `created = false`. Un cambio efectivo devuelve el destino exacto con `created = true`, estado general `pending` y `submitted_at` nulo. El consumidor aplica su normalización habitual de texto alternativo antes de llamar a la Action.
+
+El destino tiene archivos e IDs propios. La comparación del reemplazo usa SHA-256, texto alternativo efectivo y orden visible. Si una foto retenida no puede leerse o validarse, la operación se rechaza. Una baja o un reemplazo puede excluir esa foto sin tocar la fuente. Al eliminar la última foto, el requisito de evidencia se comprueba en el envío posterior.
+
+La operación se invoca normalmente como transacción principal. Si participa en una transacción exterior de la misma conexión Laravel, los archivos nuevos se compensan si esa transacción revierte. Una falla posterior al commit no borra los archivos confirmados. El disco y la base de datos son sistemas distintos. Las fallas de limpieza se reportan y una interrupción del proceso puede dejar archivos nuevos sin registros.
+
 ### DELETE `/my-experiences/{experience}`
 
 Elimina lógicamente una experiencia propia (`SoftDeletes`). No borra su historial de revisiones. Devuelve `204 No Content`. Una experiencia eliminada deja de aparecer en las consultas propias y no permite operaciones posteriores mediante estas rutas.
