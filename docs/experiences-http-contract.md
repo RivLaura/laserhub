@@ -240,6 +240,10 @@ No se puede enviar una revisión histórica, ya enviada, moderada o pertenecient
 
 Elimina lógicamente una experiencia propia (`SoftDeletes`). No borra su historial de revisiones. Devuelve `204 No Content`. Una experiencia eliminada deja de aparecer en las consultas propias y no permite operaciones posteriores mediante estas rutas.
 
+La consulta interna `GetOwnExperienceDetail` expone `can_delete` para Livewire. La bandera proviene de la habilidad `delete` de la Policy y se excluye del JSON del detalle propio. La interfaz la usa para mostrar la acción al consultar la versión vigente.
+
+Al confirmar, Livewire obtiene el actor de la sesión, resuelve la experiencia desde la relación de experiencias del usuario con un `experienceId` protegido por `#[Locked]` e invoca directamente `DeleteExperience`, que vuelve a autorizar la operación. El borrado lógico conserva las revisiones, moderaciones y fotografías, incluidos sus archivos. La experiencia deja de aparecer en las consultas publicables, aunque todavía exista una fila de embeddings en el índice.
+
 ## 6. Fotografías privadas
 
 ### POST `/my-experiences/{experience}/revisions/{revision}/photos`

@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
@@ -347,4 +348,31 @@ it('escapa el título de la revisión', function () {
 
     expect($html)->not->toContain('<script>alert(1)</script>')
         ->and($html)->toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+});
+
+it('ofrece eliminar en la revisión vigente aun cuando una enviada no sea editable', function (bool $submitted) {
+    $owner = scrum216ShowAuthor();
+    $experience = $owner->experiences()->create(['status' => Experience::STATUS_PENDING]);
+    scrum216ShowRevision($experience, 1, 'Vigente', $submitted);
+
+    $page = scrum216ShowPage($owner, $experience)->assertSeeHtml('data-action="delete"');
+
+    if ($submitted) {
+        $page->assertDontSeeHtml('data-action="edit"')->assertDontSeeHtml('data-submission-open');
+    } else {
+        $page->assertSeeHtml('data-action="edit"')->assertSeeHtml('data-submission-open');
+    }
+})->with([false, true]);
+
+it('oculta eliminar si la revisión es histórica o falta el permiso efectivo', function () {
+    $owner = scrum216ShowAuthor();
+    [$experience, $historical] = scrum216ShowCorrected($owner);
+
+    scrum216ShowPage($owner, $experience, $historical->id)->assertDontSeeHtml('data-action="delete"');
+
+    Role::findByName('usuario')->revokePermissionTo('experiences.delete-own');
+
+    scrum216ShowPage($owner->fresh(), $experience)
+        ->assertDontSeeHtml('data-action="delete"')
+        ->assertSeeHtml('data-action="edit"');
 });

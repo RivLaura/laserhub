@@ -279,3 +279,31 @@ it('tiene un solo h1 y escapa el título', function () {
         ->and($html)->not->toContain('<script>alert(1)</script>')
         ->and($html)->toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
 });
+
+it('muestra el aviso flash y vuelve a consultar el listado tras eliminar', function () {
+    $owner = scrum216ListAuthor();
+    [$deleted] = scrum216ListExperience($owner, Experience::STATUS_PENDING, 'Experiencia eliminada');
+    [$remaining] = scrum216ListExperience($owner, Experience::STATUS_PENDING, 'Experiencia conservada');
+
+    Livewire::actingAs($owner)
+        ->test('my-experiences.delete-experience', ['experienceId' => $deleted->id])
+        ->call('confirmDeletion')
+        ->assertRedirect(route('my-experiences.index'));
+
+    $notice = session('my-experience-notice');
+    expect($notice)->toBe('deleted');
+
+    // Reproduce el flash que llega al siguiente GET con la sesión del navegador.
+    $result = $this->withSession([
+        'my-experience-notice' => $notice,
+        '_flash.old' => ['my-experience-notice'],
+    ])->get(route('my-experiences.index'))
+        ->assertOk()
+        ->assertSee('La experiencia se eliminó correctamente.')
+        ->assertSee('Experiencia conservada')
+        ->assertDontSee('Experiencia eliminada');
+
+    expect(scrum216ListedIds($result->getContent()))->toBe([$remaining->id]);
+
+    $this->get(route('my-experiences.index'))->assertDontSee('La experiencia se eliminó correctamente.');
+});

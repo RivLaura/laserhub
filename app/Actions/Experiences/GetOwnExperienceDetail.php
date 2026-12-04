@@ -229,6 +229,8 @@ class GetOwnExperienceDetail
 
             'is_latest_revision' => $isLatest,
 
+            'can_delete' => Gate::forUser($user)->allows('delete', $experience),
+
             'can_edit' => $isLatest
                 && Gate::forUser($user)->allows(
                     'update',

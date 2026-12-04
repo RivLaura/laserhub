@@ -13,7 +13,7 @@ use Livewire\Component;
  * borrada o si la revisión pedida es de otra experiencia; 403 sin permiso). Sus excepciones llegan sin capturar,
  * como en ⚡edit y ⚡photos. ?revision=ID muestra una versión anterior; sin el parámetro, la vigente.
  * Vigente o histórica sale de is_latest_revision y la acción "Editar" solo de can_edit: nunca del status.
- * El envío a revisión se agrega en otro commit; nueva versión, corrección y eliminación son de otras tareas.
+ * El envío y la eliminación tienen componentes propios; nueva versión y corrección son de otras tareas.
  */
 new class extends Component
 {
@@ -139,6 +139,15 @@ new class extends Component
                     :key="'revision-submission-'.$shown['id']"
                 />
             @endif
+        </div>
+    @endif
+
+    @if ($isLatest && $detail['can_delete'])
+        <div class="mb-6">
+            <livewire:my-experiences.delete-experience
+                :experience-id="$experience"
+                :key="'experience-delete-'.$experience"
+            />
         </div>
     @endif
 
