@@ -2,6 +2,7 @@
 @props([
     'catalogs',
     'machineId' => null,
+    'historicalOptions' => [],
     'thicknessUnitOptionsId' => 'experience-thickness-unit-options',
 ])
 
@@ -29,6 +30,12 @@
     >
         <flux:select.option value="">{{ __('Elegí un material') }}</flux:select.option>
 
+        @isset($historicalOptions['material_id'])
+            <flux:select.option :value="$historicalOptions['material_id']['id']" disabled>
+                {{ $historicalOptions['material_id']['name'] }} — {{ __('Elegí una opción activa para guardar') }}
+            </flux:select.option>
+        @endisset
+
         @foreach ($catalogs['materials'] as $material)
             <flux:select.option value="{{ $material->id }}">{{ $material->name }}</flux:select.option>
         @endforeach
@@ -45,6 +52,12 @@
     >
         <flux:select.option value="">{{ __('Elegí un tipo de trabajo') }}</flux:select.option>
 
+        @isset($historicalOptions['work_type_id'])
+            <flux:select.option :value="$historicalOptions['work_type_id']['id']" disabled>
+                {{ $historicalOptions['work_type_id']['name'] }} — {{ __('Elegí una opción activa para guardar') }}
+            </flux:select.option>
+        @endisset
+
         @foreach ($catalogs['work_types'] as $workType)
             <flux:select.option value="{{ $workType->id }}">{{ $workType->name }}</flux:select.option>
         @endforeach
@@ -54,6 +67,7 @@
         :machines="$catalogs['machines']"
         :laser-technologies="$catalogs['laser_technologies']"
         :machine-id="$machineId"
+        :historical-options="$historicalOptions"
         :software="$catalogs['software']"
     />
 </x-experience-form.section>

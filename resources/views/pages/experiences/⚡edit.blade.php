@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -93,6 +94,13 @@ new #[Title('Editar experiencia')] class extends Component
             ],
             $detail['revision']['hatch_configurations'],
         ));
+    }
+
+    #[On('revision-content-saved')]
+    public function refreshExperienceTitle(ResolveEditableExperienceRevision $resolveRevision): void
+    {
+        $revision = $resolveRevision->execute($this->user(), $this->experienceId, $this->revisionId);
+        $this->experienceTitle = $revision->title;
     }
 
     public function addParameter(): void
@@ -395,7 +403,13 @@ new #[Title('Editar experiencia')] class extends Component
         </p>
     </div>
 
-    @if (! $canEdit)
+    @if ($canEdit)
+        <livewire:experience-form.revision-content
+            :experience-id="$experienceId"
+            :revision-id="$revisionId"
+            :key="'revision-content-'.$revisionId"
+        />
+    @else
         <div role="note" class="rounded-xl border border-slate-200 bg-slate-50 px-5 py-4 text-sm leading-relaxed text-[#334155] dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-300">
             {{ __('Esta revisión ya no se puede editar: fue enviada a revisión o ya tiene una decisión de moderación.') }}
         </div>
