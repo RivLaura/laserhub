@@ -230,6 +230,10 @@ it('normaliza la coma solo en valores numéricos', function (string $type, strin
     expect($revision->technicalParameters()->sole()->value)->toBe($expected);
 })->with([
     'número con coma' => ['number', '3,5', '3.5'],
+    'coma con espacio inicial' => ['number', ' 3,5', '3.5'],
+    'punto con espacio final' => ['number', '3.5 ', '3.5'],
+    'punto con tabulación inicial' => ['number', "\t3.5", '3.5'],
+    'coma con tabulación inicial' => ['number', "\t3,5", '3.5'],
     'número con coma y cero' => ['number', '0,05', '0.05'],
     'texto con coma' => ['text', '3,5', '3,5'],
 ]);
@@ -268,28 +272,36 @@ it('limpia el valor al cambiar el tipo', function () {
         ->assertSet('parameters.0.name', 'Potencia máxima');
 });
 
-it('muestra el error bajo su campo, conserva lo escrito y no reemplaza nada', function () {
+it('muestra el error bajo su campo, conserva lo escrito y no reemplaza nada', function (string $input) {
     $owner = scrum87Owner();
     [$experience, $revision] = scrum87Experience($owner, [
         ['name' => 'Potencia', 'value' => '75', 'value_type' => 'number', 'display_order' => 1],
     ]);
 
+    $saved = $revision->technicalParameters()->get()->toArray();
+
     $page = scrum87Page($owner, $experience)->call('addParameter');
 
-    scrum87FillRow($page, 1, ['value_type' => 'number', 'name' => 'Velocidad', 'value' => 'abc']);
+    scrum87FillRow($page, 1, ['value_type' => 'number', 'name' => 'Velocidad', 'value' => $input]);
 
     $page->call('saveParameters')
         ->assertHasErrors(['parameters.1.value'])
         ->assertHasNoErrors(['parameters.0.value'])
-        ->assertSet('parameters.1.value', 'abc')
+        ->assertSet('parameters.1.value', $input)
         ->assertSet('parametersSaved', false);
 
     preg_match('/<input\b[^>]*\bwire:model="parameters\.1\.value"[^>]*>/i', $page->html(), $matches);
 
     expect($matches)->toHaveCount(1)
         ->and($matches[0])->toContain('aria-invalid="true"')
-        ->and($revision->technicalParameters()->pluck('name')->all())->toBe(['Potencia']);
-});
+        ->and($revision->technicalParameters()->get()->toArray())->toBe($saved);
+})->with([
+    'letras' => ['abc'],
+    'separadores mezclados' => ['1.234,5'],
+    'varias comas' => ['1,2,3'],
+    'espacio interior' => ['3, 5'],
+    'texto con coma' => ['potencia, alta'],
+]);
 
 it('marca el error de un sí/no sin elegir y no guarda nada', function () {
     $owner = scrum87Owner();

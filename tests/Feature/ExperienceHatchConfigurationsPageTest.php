@@ -321,6 +321,10 @@ it('normaliza la coma solo en valores numéricos Hatch', function (string $type,
     expect(scrum87HatchSaved($revision)[0]['parameters'][0]['value'])->toBe($expected);
 })->with([
     'número con coma' => ['number', '3,5', '3.5'],
+    'coma con espacio inicial' => ['number', ' 3,5', '3.5'],
+    'punto con espacio final' => ['number', '3.5 ', '3.5'],
+    'punto con tabulación inicial' => ['number', "\t3.5", '3.5'],
+    'coma con tabulación inicial' => ['number', "\t3,5", '3.5'],
     'número negativo con más de 3 decimales' => ['number', '-0,12345', '-0.12345'],
     'texto con coma' => ['text', '3,5', '3,5'],
 ]);
@@ -347,7 +351,7 @@ it('limpia el valor al cambiar el tipo de un parámetro Hatch', function () {
 
 // 10. Un error en un parámetro Hatch se muestra bajo su campo (aria-invalid), conserva lo escrito
 //     y no reemplaza lo que ya estaba guardado.
-it('muestra el error Hatch bajo su campo, conserva lo escrito y no reemplaza nada', function () {
+it('muestra el error Hatch bajo su campo, conserva lo escrito y no reemplaza nada', function (string $input) {
     $owner = scrum87HatchOwner();
     [$experience, $revision] = scrum87HatchExperience($owner, [
         ['name' => 'Existente', 'display_order' => 1, 'parameters' => [
@@ -355,23 +359,31 @@ it('muestra el error Hatch bajo su campo, conserva lo escrito y no reemplaza nad
         ]],
     ]);
 
+    $saved = scrum87HatchSaved($revision);
+
     $page = scrum87HatchPage($owner, $experience)
         ->call('addConfiguration')
         ->call('addHatchParameter', 1);
 
-    scrum87HatchFillRow($page, 1, 0, ['value_type' => 'number', 'name' => 'Velocidad', 'value' => 'abc']);
+    scrum87HatchFillRow($page, 1, 0, ['value_type' => 'number', 'name' => 'Velocidad', 'value' => $input]);
 
     $page->call('saveConfigurations')
         ->assertHasErrors(['configurations.1.parameters.0.value'])
         ->assertSet('configurationsSaved', false)
-        ->assertSet('configurations.1.parameters.0.value', 'abc');
+        ->assertSet('configurations.1.parameters.0.value', $input);
 
     preg_match('/<input\b[^>]*\bwire:model="configurations\.1\.parameters\.0\.value"[^>]*>/i', $page->html(), $matches);
 
     expect($matches)->toHaveCount(1)
         ->and($matches[0])->toContain('aria-invalid="true"')
-        ->and(array_column(scrum87HatchSaved($revision), 'name'))->toBe(['Existente']);
-});
+        ->and(scrum87HatchSaved($revision))->toBe($saved);
+})->with([
+    'letras' => ['abc'],
+    'separadores mezclados' => ['1.234,5'],
+    'varias comas' => ['1,2,3'],
+    'espacio interior' => ['3, 5'],
+    'texto con coma' => ['potencia, alta'],
+]);
 
 // 11. Guardar la lista vacía borra todas las configuraciones y sus parámetros.
 it('guardar la lista vacía borra todas las configuraciones Hatch', function () {

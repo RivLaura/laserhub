@@ -341,11 +341,13 @@ new #[Title('Editar experiencia')] class extends Component
     }
 
     /**
-     * Copia de ⚡create::normalizeDecimal (acuerdo con Laura del 27/11): "3,5" → "3.5" solo si hay
-     * una única coma y ningún punto; cualquier otro caso se envía tal cual y lo valida el backend.
+     * Como en creación, recorta los bordes y convierte una única coma si no hay punto.
+     * El backend valida el valor resultante.
      */
     private function normalizeDecimal(string $value): string
     {
+        $value = trim($value);
+
         if (substr_count($value, ',') === 1 && ! str_contains($value, '.')) {
             return str_replace(',', '.', $value);
         }
