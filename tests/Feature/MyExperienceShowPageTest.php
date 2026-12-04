@@ -174,11 +174,11 @@ it('no le quita sus rutas a nueva ni a editar', function () {
 
 it('muestra la vigente editable con Editar y sin la marca de histórica', function () {
     $owner = scrum216ShowAuthor();
-    [$experience] = scrum216ShowDraft($owner);
+    [$experience, $revision] = scrum216ShowDraft($owner);
 
     $html = scrum216ShowPage($owner, $experience)->html();
 
-    expect($html)->toContain('href="'.route('my-experiences.edit', $experience).'"')
+    expect($html)->toContain('href="'.route('my-experiences.edit', ['experience' => $experience->id, 'revision' => $revision->id]).'"')
         ->and(substr_count($html, 'data-action="edit"'))->toBe(1)
         ->and($html)->toContain('data-version-line="latest"')
         ->and($html)->toContain('data-status="draft"')
@@ -375,4 +375,19 @@ it('oculta eliminar si la revisión es histórica o falta el permiso efectivo', 
     scrum216ShowPage($owner->fresh(), $experience)
         ->assertDontSeeHtml('data-action="delete"')
         ->assertSeeHtml('data-action="edit"');
+});
+
+it('presenta el flujo de versionado únicamente en la aprobada vigente del propietario', function () {
+    $owner = scrum216ShowAuthor();
+    $experience = $owner->experiences()->create(['status' => 'approved']);
+    $previous = scrum216ShowRevision($experience, 1, 'Anterior', true);
+    $current = scrum216ShowRevision($experience, 2, 'Vigente', true);
+
+    scrum216ShowPage($owner, $experience, $current->id)
+        ->assertSeeHtml('href="#nueva-version"')
+        ->assertSeeHtml('data-approved-version')
+        ->assertSeeHtml('data-action="delete"');
+    scrum216ShowPage($owner, $experience, $previous->id)
+        ->assertDontSeeHtml('data-action="version"')
+        ->assertDontSeeHtml('data-approved-version');
 });

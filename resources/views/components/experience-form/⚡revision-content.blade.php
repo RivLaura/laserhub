@@ -1,7 +1,9 @@
 <?php
 
+use App\Actions\Experiences\GetOwnExperienceDetail;
 use App\Actions\Experiences\ListExperienceFormCatalogs;
 use App\Actions\Experiences\ResolveEditableExperienceRevision;
+use App\Actions\Experiences\ResubmitApprovedExperience;
 use App\Actions\Experiences\UpdateExperienceRevisionContent;
 use App\Models\ExperienceRevision;
 use App\Models\User;
@@ -34,6 +36,9 @@ new class extends Component
 
     #[Locked]
     public int $revisionId;
+
+    #[Locked]
+    public bool $versioning = false;
 
     /** @var array<string, int|string|null> */
     #[Locked]
@@ -74,11 +79,20 @@ new class extends Component
 
     public ?string $design_characteristics = null;
 
-    public function mount(int $experienceId, int $revisionId, ResolveEditableExperienceRevision $resolveRevision): void
+    public function mount(int $experienceId, int $revisionId, bool $versioning = false): void
     {
         $this->experienceId = $experienceId;
         $this->revisionId = $revisionId;
-        $this->loadContent($resolveRevision->execute($this->user(), $experienceId, $revisionId));
+        $this->versioning = $versioning;
+        $user = $this->user();
+
+        if ($versioning) {
+            $detail = app(GetOwnExperienceDetail::class)->execute($user, $experienceId, $revisionId);
+            abort_unless($detail['can_start_new_revision'], 403);
+            $this->loadContent($this->ownRevision($user));
+        } else {
+            $this->loadContent(app(ResolveEditableExperienceRevision::class)->execute($user, $experienceId, $revisionId));
+        }
     }
 
     public function updatedMachineId(): void
@@ -90,32 +104,97 @@ new class extends Component
 
     public function save(UpdateExperienceRevisionContent $updateContent): void
     {
+        abort_if($this->versioning, 403);
+
+        $revision = $this->persist(fn (): ExperienceRevision => $updateContent->execute(
+            $this->user(), $this->experienceId, $this->revisionId, $this->payload()
+        ));
+
+        if ($revision !== null) {
+            $this->loadContent($revision);
+            $this->saved = true;
+            $this->dispatch('revision-content-saved');
+        }
+    }
+
+    public function requestVersionConfirmation(): void
+    {
+        abort_unless($this->versioning, 403);
+
+        $this->modal('confirm-experience-version-'.$this->revisionId)->show();
+    }
+
+    public function confirmVersion(ResubmitApprovedExperience $resubmit): void
+    {
+        abort_unless($this->versioning, 403);
+
+        $user = $this->user();
+        $original = $this->ownRevision($user);
+        $revision = $this->persist(fn (): ExperienceRevision => $resubmit->execute($user, $original, $this->payload()));
+
+        if ($revision === null) {
+            return;
+        }
+
+        if ($revision->id === $this->revisionId) {
+            $this->loadContent($revision);
+            $this->saved = true;
+
+            return;
+        }
+
+        session()->flash('my-experience-new-version', [
+            'revision_id' => $revision->id,
+            'version_number' => $revision->version_number,
+        ]);
+
+        $this->redirectRoute('my-experiences.edit', [
+            'experience' => $this->experienceId,
+            'revision' => $revision->id,
+        ], navigate: true);
+    }
+
+    private function ownRevision(User $user): ExperienceRevision
+    {
+        $experience = $user->experiences()->whereKey($this->experienceId)->firstOrFail();
+
+        return $experience->revisions()->whereKey($this->revisionId)->firstOrFail();
+    }
+
+    private function persist(Closure $operation): ?ExperienceRevision
+    {
         $this->saved = false;
         $this->resetErrorBag();
 
+        if ($this->versioning) {
+            $this->modal('confirm-experience-version-'.$this->revisionId)->close();
+        }
+
         try {
-            $revision = $updateContent->execute($this->user(), $this->experienceId, $this->revisionId, $this->payload());
+            return $operation();
         } catch (ValidationException $exception) {
             $this->dispatch('revision-content-invalid');
 
             throw $exception;
         } catch (QueryException $exception) {
             $this->showPersistenceError($exception);
-
-            return;
         } catch (RuntimeException $exception) {
-            if ($exception->getMessage() !== 'Experience revision update was cancelled.') {
+            $cancellations = $this->versioning ? [
+                'Experience revision creation was cancelled.',
+                'Technical parameter copy was cancelled.',
+                'Hatch configuration copy was cancelled.',
+                'Hatch parameter copy was cancelled.',
+                'Experience status update was cancelled.',
+            ] : ['Experience revision update was cancelled.'];
+
+            if (! in_array($exception->getMessage(), $cancellations, true)) {
                 throw $exception;
             }
 
             $this->showPersistenceError($exception);
-
-            return;
         }
 
-        $this->loadContent($revision);
-        $this->saved = true;
-        $this->dispatch('revision-content-saved');
+        return null;
     }
 
     public function render(): View
@@ -164,11 +243,13 @@ new class extends Component
     {
         $data = [];
 
-        foreach (self::REQUIRED_FIELDS as $field) {
-            $data[$field] = isset(self::CATALOG_FIELDS[$field]) ? $this->catalogValue($this->{$field}) : $this->{$field};
-        }
+        foreach ([...self::REQUIRED_FIELDS, ...self::OPTIONAL_FIELDS] as $field) {
+            if (! $this->versioning && in_array($field, self::REQUIRED_FIELDS, true)) {
+                $data[$field] = isset(self::CATALOG_FIELDS[$field]) ? $this->catalogValue($this->{$field}) : $this->{$field};
 
-        foreach (self::OPTIONAL_FIELDS as $field) {
+                continue;
+            }
+
             $value = $this->{$field};
 
             if ($value === $this->initial[$field]) {
@@ -251,10 +332,11 @@ new class extends Component
 }; ?>
 
 <form
-    wire:submit="save"
+    wire:submit="{{ $versioning ? 'requestVersionConfirmation' : 'save' }}"
     novalidate
     class="mt-6 grid gap-5"
     data-revision-content
+    @if ($versioning) data-approved-version @endif
     x-data
     x-on:revision-content-invalid="
         $nextTick(() => {
@@ -270,13 +352,20 @@ new class extends Component
             tabindex="-1"
             class="scroll-mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-red-700/60 dark:bg-red-950/40 dark:text-red-200"
         >
-            {{ $errors->first('persistence') ?: __('No pudimos guardar los cambios. Revisá los campos marcados.') }}
+            {{ $errors->first('persistence') ?: __('No pudimos guardar los cambios. Revisá los mensajes de validación.') }}
+            @foreach (['experience', 'revision'] as $field)
+                @error($field)
+                    <p>{{ $message }}</p>
+                @enderror
+            @endforeach
         </div>
     @endif
 
     @if ($saved)
         <div role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100">
-            {{ __('Cambios guardados.') }}
+            {{ $versioning
+                ? __('No se detectaron cambios relevantes. La experiencia continúa aprobada.')
+                : __('Cambios guardados.') }}
         </div>
     @endif
 
@@ -284,13 +373,42 @@ new class extends Component
         :catalogs="$catalogs"
         :machine-id="$machine_id"
         :historical-options="$historicalOptions"
+        :retain-historical-required="$versioning"
         :thickness-unit-options-id="'revision-thickness-unit-options-'.$revisionId"
     />
 
-    <div class="flex justify-end">
-        <flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="save" class="min-h-11 w-full sm:w-auto">
-            <span wire:loading.remove wire:target="save">{{ __('Guardar cambios') }}</span>
-            <span wire:loading wire:target="save">{{ __('Guardando cambios…') }}</span>
-        </flux:button>
-    </div>
+    @if ($versioning)
+        <div class="flex justify-end">
+            <flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="requestVersionConfirmation, confirmVersion" class="min-h-11 w-full sm:w-auto">
+                {{ __('Revisar cambios') }}
+            </flux:button>
+        </div>
+
+        <flux:modal :name="'confirm-experience-version-'.$revisionId" class="w-full max-w-md" data-version-modal>
+            <div class="grid gap-4">
+                <flux:heading size="lg">{{ __('¿Confirmar los cambios en la experiencia aprobada?') }}</flux:heading>
+                <flux:text>{{ __('Si los cambios requieren una nueva versión, la experiencia dejará temporalmente de estar disponible en la comunidad y como fuente publicable del asistente hasta obtener una nueva aprobación. Las versiones anteriores se conservarán. Si no hay cambios relevantes, la experiencia seguirá aprobada.') }}</flux:text>
+                <flux:text>{{ __('Una nueva versión necesitará una fotografía propia antes de enviarse a moderación.') }}</flux:text>
+
+                <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
+                    <flux:modal.close>
+                        <flux:button type="button" variant="ghost" data-version-cancel class="min-h-11 w-full sm:w-auto">
+                            {{ __('Cancelar') }}
+                        </flux:button>
+                    </flux:modal.close>
+                    <flux:button type="button" variant="primary" wire:click="confirmVersion" wire:loading.attr="disabled" wire:target="confirmVersion" data-version-confirm class="min-h-11 w-full sm:w-auto">
+                        <span wire:loading.remove wire:target="confirmVersion">{{ __('Confirmar cambios') }}</span>
+                        <span wire:loading wire:target="confirmVersion">{{ __('Guardando cambios…') }}</span>
+                    </flux:button>
+                </div>
+            </div>
+        </flux:modal>
+    @else
+        <div class="flex justify-end">
+            <flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="save" class="min-h-11 w-full sm:w-auto">
+                <span wire:loading.remove wire:target="save">{{ __('Guardar cambios') }}</span>
+                <span wire:loading wire:target="save">{{ __('Guardando cambios…') }}</span>
+            </flux:button>
+        </div>
+    @endif
 </form>

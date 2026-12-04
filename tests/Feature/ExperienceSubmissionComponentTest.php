@@ -107,7 +107,7 @@ it('sin fotos muestra el error en photos y no envía', function () {
 
     expect($revision->fresh()->submitted_at)->toBeNull()
         ->and($page->html())->toContain('data-error-key="photos"')
-        ->and($page->html())->toContain('href="'.route('my-experiences.edit', ['experience' => $revision->experience_id]).'#fotografias"');
+        ->and($page->html())->toContain('href="'.route('my-experiences.edit', ['experience' => $revision->experience_id, 'revision' => $revision->id]).'#fotografias"');
 });
 
 it('con una foto cuyo archivo no existe muestra el error en photos', function () {
@@ -158,7 +158,7 @@ it('envía, redirige al detalle con el aviso y el detalle refleja el nuevo estad
     scrum216Submission($owner, $revision)
         ->call('submit')
         ->assertHasNoErrors()
-        ->assertRedirect(route('my-experiences.show', ['experience' => $experience->id]));
+        ->assertRedirect(route('my-experiences.show', ['experience' => $experience->id, 'revision' => $revision->id]));
 
     expect($revision->fresh()->submitted_at)->not->toBeNull()
         ->and($experience->fresh()->status)->toBe(Experience::STATUS_PENDING)
@@ -226,7 +226,7 @@ it('responde 404 si la experiencia se borra después de montar', function () {
 
 it('monta el envío en el detalle y en la edición de un borrador pending editable', function () {
     $owner = scrum216SubmitOwner();
-    [$experience] = scrum216SubmitExperience($owner);
+    [$experience, $revision] = scrum216SubmitExperience($owner);
 
     $this->actingAs($owner)->get(route('my-experiences.show', ['experience' => $experience->id]))
         ->assertOk()
@@ -236,7 +236,7 @@ it('monta el envío en el detalle y en la edición de un borrador pending editab
         ->assertOk()
         ->assertSeeLivewire('experience-form.submission')
         ->assertSee('id="fotografias"', false)
-        ->assertSee('href="'.route('my-experiences.show', ['experience' => $experience->id]).'"', false);
+        ->assertSee('href="'.route('my-experiences.show', ['experience' => $experience->id, 'revision' => $revision->id]).'"', false);
 });
 
 it('no monta el envío en una rechazada con corrección (es de SCRUM-217), aunque sea editable', function () {

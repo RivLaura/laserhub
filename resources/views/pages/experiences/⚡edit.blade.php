@@ -69,7 +69,17 @@ new #[Title('Editar experiencia')] class extends Component
 
     public function mount(int $experience): void
     {
-        $detail = app(GetOwnExperienceDetail::class)->execute($this->user(), $experience);
+        $query = request()->query();
+        $revisionId = null;
+
+        if (array_key_exists('revision', $query)) {
+            $selector = $query['revision'];
+            abort_unless(is_string($selector) && ctype_digit($selector), 404);
+            $revisionId = filter_var($selector, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            abort_if($revisionId === false, 404);
+        }
+
+        $detail = app(GetOwnExperienceDetail::class)->execute($this->user(), $experience, $revisionId);
 
         $this->experienceId = (int) $detail['experience']['id'];
         $this->revisionId = (int) $detail['revision']['id'];
@@ -386,7 +396,7 @@ new #[Title('Editar experiencia')] class extends Component
 
         {{-- SCRUM-216: enlace al detalle propio. --}}
         <a
-            href="{{ route('my-experiences.show', ['experience' => $experienceId]) }}"
+            href="{{ route('my-experiences.show', ['experience' => $experienceId, 'revision' => $revisionId]) }}"
             wire:navigate
             data-back-to-experience
             class="ms-4 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#3156A3] hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd] dark:hover:text-[#c4b5fd]"
@@ -402,6 +412,16 @@ new #[Title('Editar experiencia')] class extends Component
             {{ $experienceTitle }}
         </p>
     </div>
+
+    @php($newVersion = session('my-experience-new-version'))
+    @if ($canEdit && ($newVersion['revision_id'] ?? null) === $revisionId)
+        <div role="status" tabindex="0" data-new-version-notice class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-900 focus-visible:outline-2 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100">
+            <p>{{ __('Versión :version creada como borrador pendiente de completar. La experiencia queda fuera de la comunidad y del asistente hasta que se apruebe nuevamente.', ['version' => $newVersion['version_number']]) }}</p>
+            <a href="#fotografias" class="mt-2 inline-flex min-h-11 items-center font-semibold underline">
+                {{ __('Cargá una fotografía propia de esta versión antes de enviarla.') }}
+            </a>
+        </div>
+    @endif
 
     @if ($canEdit)
         <livewire:experience-form.revision-content

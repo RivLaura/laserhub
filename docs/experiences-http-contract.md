@@ -236,6 +236,14 @@ Envía la revisión vigente editable a moderación. **No requiere un cuerpo JSON
 
 No se puede enviar una revisión histórica, ya enviada, moderada o perteneciente a una experiencia `approved`. Una revisión enviada deja de ser editable.
 
+#### Versionado desde Livewire
+
+El formulario compartido confirma los cambios sobre la revisión aprobada vigente antes de invocar `ResubmitApprovedExperience`. La edición de borradores siempre envía los cinco campos obligatorios; el versionado envía solo los cambios, incluyendo limpiezas explícitas permitidas, y llama a la Action incluso con un payload vacío. Los valores históricos intactos se conservan por omisión.
+
+El mismo ID devuelto conserva la aprobación. Un ID diferente abre exactamente la revisión creada en la ruta visual de edición con `?revision=ID`. Sin selector se consulta la vigente; un selector explícito de una revisión histórica conserva la vista de solo lectura. El selector HTTP `revision_id` conserva su contrato.
+
+La operación conserva el historial y copia parámetros y Hatch. La revisión nueva se inicia sin fotos y requiere una fotografía válida propia para el envío independiente. El flujo actual requiere un cambio descriptivo o técnico escalar relevante. El versionado exclusivo de parámetros, Hatch o fotografías queda pendiente en una incidencia independiente del MVP.
+
 ### DELETE `/my-experiences/{experience}`
 
 Elimina lógicamente una experiencia propia (`SoftDeletes`). No borra su historial de revisiones. Devuelve `204 No Content`. Una experiencia eliminada deja de aparecer en las consultas propias y no permite operaciones posteriores mediante estas rutas.

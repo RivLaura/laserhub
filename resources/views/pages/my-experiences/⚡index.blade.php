@@ -218,6 +218,17 @@ new #[Title('Mis experiencias')] class extends Component
                                         {{ __('Editar') }}<span class="sr-only">: {{ $title }}</span>
                                     </flux:button>
                                 @endif
+
+                                @if ($experience['can_start_new_revision'] && $revision !== null)
+                                    <flux:button
+                                        :href="route('my-experiences.show', ['experience' => $experience['id'], 'revision' => $revision['id']]).'#nueva-version'"
+                                        wire:navigate
+                                        data-action="version"
+                                        class="min-h-11 w-full sm:w-auto"
+                                    >
+                                        {{ __('Generar nueva versión') }}<span class="sr-only">: {{ $title }}</span>
+                                    </flux:button>
+                                @endif
                             </div>
                         </article>
                     </li>

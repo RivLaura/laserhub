@@ -307,3 +307,17 @@ it('muestra el aviso flash y vuelve a consultar el listado tras eliminar', funct
 
     $this->get(route('my-experiences.index'))->assertDontSee('La experiencia se eliminó correctamente.');
 });
+
+it('enlaza el flujo de la aprobada a su revisión exacta sin montar formularios en la tarjeta', function () {
+    $owner = scrum216ListAuthor();
+    [$approved, $revision] = scrum216ListExperience($owner, 'approved', 'Publicada', true);
+    scrum216ListExperience($owner, 'pending', 'Borrador');
+
+    $page = Livewire::actingAs($owner)->test('pages::my-experiences.index')
+        ->assertSeeHtml('data-action="version"')
+        ->assertSeeHtml(route('my-experiences.show', ['experience' => $approved->id, 'revision' => $revision->id]).'#nueva-version')
+        ->assertSeeHtml('data-action="edit"')
+        ->assertDontSeeHtml('data-approved-version');
+
+    expect(substr_count($page->html(), 'data-action="version"'))->toBe(1);
+});

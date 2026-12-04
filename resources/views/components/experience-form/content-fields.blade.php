@@ -3,6 +3,7 @@
     'catalogs',
     'machineId' => null,
     'historicalOptions' => [],
+    'retainHistoricalRequired' => false,
     'thicknessUnitOptionsId' => 'experience-thickness-unit-options',
 ])
 
@@ -32,7 +33,7 @@
 
         @isset($historicalOptions['material_id'])
             <flux:select.option :value="$historicalOptions['material_id']['id']" disabled>
-                {{ $historicalOptions['material_id']['name'] }} — {{ __('Elegí una opción activa para guardar') }}
+                {{ $historicalOptions['material_id']['name'] }} — {{ $retainHistoricalRequired ? __('Valor histórico que podés conservar') : __('Elegí una opción activa para guardar') }}
             </flux:select.option>
         @endisset
 
@@ -54,7 +55,7 @@
 
         @isset($historicalOptions['work_type_id'])
             <flux:select.option :value="$historicalOptions['work_type_id']['id']" disabled>
-                {{ $historicalOptions['work_type_id']['name'] }} — {{ __('Elegí una opción activa para guardar') }}
+                {{ $historicalOptions['work_type_id']['name'] }} — {{ $retainHistoricalRequired ? __('Valor histórico que podés conservar') : __('Elegí una opción activa para guardar') }}
             </flux:select.option>
         @endisset
 

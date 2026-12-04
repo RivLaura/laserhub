@@ -364,3 +364,48 @@ it('integra el formulario y sincroniza solo el título en la página de edición
     Livewire::test('pages::experiences.edit', ['experience' => $revision->experience_id])
         ->assertDontSeeHtml('data-revision-content');
 });
+
+it('abre la revisión exacta del selector visual y conserva solo lectura para una histórica', function () {
+    $first = scrum245Revision();
+    $experience = $first->experience;
+    $second = $first->replicate();
+    $second->forceFill(['version_number' => 2, 'title' => 'Segunda revisión exacta'])->save();
+
+    $this->actingAs($experience->user)
+        ->get(route('my-experiences.edit', $experience))
+        ->assertOk()->assertSee('Segunda revisión exacta')->assertSee('data-revision-content', false);
+
+    $this->get(route('my-experiences.edit', ['experience' => $experience->id, 'revision' => $first->id]))
+        ->assertOk()->assertSee('Título original')->assertDontSee('data-revision-content', false)
+        ->assertSee(route('my-experiences.show', ['experience' => $experience->id, 'revision' => $first->id]), false);
+
+    $page = Livewire::withQueryParams(['revision' => (string) $first->id])
+        ->test('pages::experiences.edit', ['experience' => $experience->id])
+        ->assertSet('revisionId', $first->id);
+
+    expect(fn () => $page->set('revisionId', $second->id))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
+
+    $second->update(['submitted_at' => now()]);
+    $this->get(route('my-experiences.edit', ['experience' => $experience->id, 'revision' => $second->id]))
+        ->assertOk()->assertSee('Segunda revisión exacta')->assertDontSee('data-revision-content', false);
+});
+
+it('responde 404 ante un selector inválido o un par inexistente', function () {
+    $revision = scrum245Revision();
+    $sameOwnerOtherExperience = $revision->experience->user->experiences()->create(['status' => 'pending']);
+    $foreign = $revision->replicate()->forceFill(['experience_id' => $sameOwnerOtherExperience->id]);
+    $foreign->save();
+
+    $this->actingAs($revision->experience->user);
+    foreach (['', 'no-numérico', '0', '-1', '9999999999999999999999', [$revision->id], $foreign->id, $foreign->id + 100] as $selector) {
+        $this->get(route('my-experiences.edit', ['experience' => $revision->experience_id, 'revision' => $selector]))
+            ->assertNotFound();
+    }
+});
+
+it('rechaza confirmar una nueva versión en modo edición', function () {
+    $revision = scrum245Revision();
+    scrum245Content($revision)->set('title', 'No se guarda')->call('confirmVersion')->assertForbidden();
+    expect($revision->fresh()->title)->toBe('Título original');
+});
