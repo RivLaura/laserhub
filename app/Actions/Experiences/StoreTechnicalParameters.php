@@ -2,16 +2,18 @@
 
 namespace App\Actions\Experiences;
 
+use App\Concerns\Actions\Experiences\PersistsExperienceCollections;
 use App\Models\ExperienceRevision;
 use App\Models\TechnicalParameter;
 use App\Models\User;
 use App\Validators\TechnicalParametersValidator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class StoreTechnicalParameters
 {
+    use PersistsExperienceCollections;
+
     public function __construct(
         private readonly TechnicalParametersValidator $parametersValidator,
         private readonly LockExperienceRevision $writer = new LockExperienceRevision
@@ -48,20 +50,7 @@ class StoreTechnicalParameters
 
             $currentRevision->technicalParameters()->delete();
 
-            foreach ($validatedParameters as $parameter) {
-                $created = $currentRevision->technicalParameters()->create([
-                    'name' => $parameter['name'],
-                    'value' => $parameter['value'],
-                    'unit' => $parameter['unit'] ?? null,
-                    'value_type' => $parameter['value_type'],
-                    'observation' => $parameter['observation'] ?? null,
-                    'display_order' => $parameter['display_order'] ?? null,
-                ]);
-
-                if (! $created->exists) {
-                    throw new RuntimeException('Technical parameter creation was cancelled.');
-                }
-            }
+            $this->insertTechnicalParameters($currentRevision, $validatedParameters);
 
             return $currentRevision->technicalParameters()
                 ->orderBy('display_order')

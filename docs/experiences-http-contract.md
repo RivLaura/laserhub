@@ -242,7 +242,11 @@ El formulario compartido confirma los cambios sobre la revisión aprobada vigent
 
 El mismo ID devuelto conserva la aprobación. Un ID diferente abre exactamente la revisión creada en la ruta visual de edición con `?revision=ID`. Sin selector se consulta la vigente; un selector explícito de una revisión histórica conserva la vista de solo lectura. El selector HTTP `revision_id` conserva su contrato.
 
-La operación conserva el historial y copia parámetros y Hatch. La revisión nueva se inicia sin fotos y requiere una fotografía válida propia para el envío independiente. El flujo actual requiere un cambio descriptivo o técnico escalar relevante. El versionado exclusivo de parámetros, Hatch o fotografías queda pendiente en una incidencia independiente del MVP.
+La operación conserva el historial y copia parámetros y Hatch. La revisión nueva se inicia sin fotos y requiere una fotografía válida propia para el envío independiente. El versionado escalar requiere un cambio descriptivo o técnico escalar relevante. Las operaciones internas de C2 permiten versionar exclusivamente una colección. La integración del formulario se realiza en un bloque posterior.
+
+`VersionApprovedExperienceParameters::execute(User $author, int $experienceId, int $sourceRevisionId, array $parameters): ExperienceVersionResult` y `VersionApprovedExperienceHatch::execute(User $author, int $experienceId, int $sourceRevisionId, array $configurations): ExperienceVersionResult` reciben el reemplazo completo de una colección. El resultado contiene `created` y `revision`. Una propuesta validada y equivalente devuelve `created = false` con la fuente exacta. Un cambio efectivo devuelve `created = true` con la nueva revisión. Si el origen dejó de ser la aprobada vigente, la operación se rechaza.
+
+La comparación conserva tipos, valores, observaciones, unidades, duplicados, orden visible y estructura Hatch. Una renumeración que conserva la secuencia, los IDs regenerados y las representaciones decimales equivalentes no generan versiones. La colección omitida por la operación se copia íntegra. El destino queda `pending`, con `submitted_at` nulo y sin fotos ni moderaciones heredadas. La fuente conserva su historial y archivos. Las rutas y cargas HTTP existentes conservan sus contratos.
 
 ### DELETE `/my-experiences/{experience}`
 

@@ -113,9 +113,10 @@ class ExperienceTechnicalDataValidator
      */
     public function validateForNewRevision(
         ExperienceRevision $source,
-        array $changes
+        array $changes,
+        bool $preserveInheritedEquipment = false
     ): array {
-        return $this->validateWithInheritance($source, $changes);
+        return $this->validateWithInheritance($source, $changes, preserveInheritedEquipment: $preserveInheritedEquipment);
     }
 
     /**
@@ -127,7 +128,8 @@ class ExperienceTechnicalDataValidator
         ExperienceRevision $source,
         array $changes,
         array $contentRules = [],
-        bool $compareChanges = false
+        bool $compareChanges = false,
+        bool $preserveInheritedEquipment = false
     ): array {
         $fields = self::TECHNICAL_FIELDS;
 
@@ -159,9 +161,8 @@ class ExperienceTechnicalDataValidator
             }
         }
 
-        // La tecnología de una máquina no se almacena dos veces.
-        // Si no se especifica una tecnología nueva, prevalece la máquina.
-        $preserveEquipment = $combinedUpdate
+        // Los flujos que copian el equipo histórico validan ambas referencias.
+        $preserveEquipment = ($combinedUpdate || $preserveInheritedEquipment)
             && ! array_key_exists('machine_id', $changes)
             && ! array_key_exists('laser_technology_id', $changes);
 

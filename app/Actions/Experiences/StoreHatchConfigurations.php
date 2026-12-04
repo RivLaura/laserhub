@@ -2,6 +2,7 @@
 
 namespace App\Actions\Experiences;
 
+use App\Concerns\Actions\Experiences\PersistsExperienceCollections;
 use App\Models\ExperienceRevision;
 use App\Models\HatchConfiguration;
 use App\Models\User;
@@ -12,6 +13,8 @@ use RuntimeException;
 
 class StoreHatchConfigurations
 {
+    use PersistsExperienceCollections;
+
     public function __construct(
         private readonly HatchConfigurationsValidator $hatchValidator,
         private readonly LockExperienceRevision $writer = new LockExperienceRevision
@@ -59,33 +62,7 @@ class StoreHatchConfigurations
                 }
             }
 
-            foreach ($validatedConfigurations as $configurationData) {
-                $configuration = $currentRevision
-                    ->hatchConfigurations()
-                    ->create([
-                        'name' => $configurationData['name'] ?? null,
-                        'observation' => $configurationData['observation'] ?? null,
-                        'display_order' => $configurationData['display_order'] ?? null,
-                    ]);
-
-                if (! $configuration->exists) {
-                    throw new RuntimeException('Hatch configuration creation was cancelled.');
-                }
-
-                foreach ($configurationData['parameters'] as $parameter) {
-                    $created = $configuration->hatchParameters()->create([
-                        'name' => $parameter['name'],
-                        'value' => $parameter['value'],
-                        'unit' => $parameter['unit'] ?? null,
-                        'value_type' => $parameter['value_type'],
-                        'display_order' => $parameter['display_order'] ?? null,
-                    ]);
-
-                    if (! $created->exists) {
-                        throw new RuntimeException('Hatch parameter creation was cancelled.');
-                    }
-                }
-            }
+            $this->insertHatchConfigurations($currentRevision, $validatedConfigurations);
 
             return $currentRevision->hatchConfigurations()
                 ->with([
