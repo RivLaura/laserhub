@@ -16,6 +16,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
@@ -554,4 +555,25 @@ test('historical revision preserves inactive technical catalog references', func
         ->toBeFalse()
         ->and($result['can_edit'])
         ->toBeFalse();
+});
+
+test('delete availability is independent of editing and of the selected revision', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    ['experience' => $experience, 'revision' => $first] = createOwnExperienceDetailFixture($owner);
+    $detail = app(GetOwnExperienceDetail::class);
+
+    expect($detail->execute($owner, $experience->id))->toMatchArray(['can_delete' => true, 'can_edit' => true]);
+
+    $second = $first->replicate();
+    $second->forceFill(['version_number' => 2, 'submitted_at' => now()])->save();
+
+    expect($detail->execute($owner, $experience->id))->toMatchArray(['can_delete' => true, 'can_edit' => false])
+        ->and($detail->execute($owner, $experience->id, $first->id))
+        ->toMatchArray(['can_delete' => true, 'can_edit' => false, 'is_latest_revision' => false]);
+
+    Role::findByName('usuario')->revokePermissionTo('experiences.delete-own');
+    $second->update(['submitted_at' => null]);
+
+    expect($detail->execute($owner->fresh(), $experience->id))->toMatchArray(['can_delete' => false, 'can_edit' => true]);
 });

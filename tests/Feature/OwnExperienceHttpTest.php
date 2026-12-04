@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Experiences\GetOwnExperienceDetail;
 use App\Models\Experience;
 use App\Models\Material;
 use App\Models\User;
@@ -620,4 +621,19 @@ test('descriptive patch authorizes before validating content', function () {
     $this->actingAs(User::factory()->create())->patchJson($url, ['title' => null])->assertNotFound();
 
     expect($revision->fresh()->title)->toBe('Título original');
+});
+
+test('the own detail exposes delete availability only to internal consumers', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    [$experience] = createScrum211OwnExperience($owner, 'Experiencia para comprobar el contrato');
+    $detail = app(GetOwnExperienceDetail::class)->execute($owner, $experience->id);
+
+    expect($detail['can_delete'])->toBeTrue();
+    unset($detail['can_delete']);
+
+    $this->actingAs($owner)->getJson(route('experiences.own.show', $experience))
+        ->assertOk()
+        ->assertJsonMissingPath('can_delete')
+        ->assertExactJson($detail);
 });

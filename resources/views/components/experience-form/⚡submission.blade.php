@@ -53,7 +53,7 @@ new class extends Component
 
         session()->flash('my-experience-notice', 'submitted');
 
-        $this->redirectRoute('my-experiences.show', ['experience' => $this->experienceId], navigate: true);
+        $this->redirectRoute('my-experiences.show', ['experience' => $this->experienceId, 'revision' => $this->revisionId], navigate: true);
     }
 
     public function render()
@@ -115,7 +115,7 @@ new class extends Component
 
             @if ($photosFailed)
                 <a
-                    href="{{ route('my-experiences.edit', ['experience' => $experienceId]) }}#fotografias"
+                    href="{{ route('my-experiences.edit', ['experience' => $experienceId, 'revision' => $revisionId]) }}#fotografias"
                     data-photos-link
                     class="mt-3 inline-flex min-h-11 items-center font-semibold text-[#3156A3] underline-offset-2 hover:text-[#8050C7] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd] dark:hover:text-[#c4b5fd]"
                 >

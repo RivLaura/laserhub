@@ -106,6 +106,17 @@ new #[Title('Mis experiencias')] class extends Component
         </p>
     </div>
 
+    @if (session('my-experience-notice') === 'deleted')
+        <div
+            role="status"
+            tabindex="0"
+            data-experience-deleted
+            class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-200"
+        >
+            {{ __('La experiencia se eliminó correctamente.') }}
+        </div>
+    @endif
+
     <div class="mb-6 grid gap-4 sm:grid-cols-2" data-filters>
         <flux:select wire:model.live="status" :label="__('Estado')">
             <flux:select.option value="">{{ __('Todos') }}</flux:select.option>
@@ -205,6 +216,17 @@ new #[Title('Mis experiencias')] class extends Component
                                         class="min-h-11 w-full sm:w-auto"
                                     >
                                         {{ __('Editar') }}<span class="sr-only">: {{ $title }}</span>
+                                    </flux:button>
+                                @endif
+
+                                @if ($experience['can_start_new_revision'] && $revision !== null)
+                                    <flux:button
+                                        :href="route('my-experiences.show', ['experience' => $experience['id'], 'revision' => $revision['id']]).'#nueva-version'"
+                                        wire:navigate
+                                        data-action="version"
+                                        class="min-h-11 w-full sm:w-auto"
+                                    >
+                                        {{ __('Generar nueva versión') }}<span class="sr-only">: {{ $title }}</span>
                                     </flux:button>
                                 @endif
                             </div>

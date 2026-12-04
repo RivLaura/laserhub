@@ -13,7 +13,7 @@ use Livewire\Component;
  * borrada o si la revisión pedida es de otra experiencia; 403 sin permiso). Sus excepciones llegan sin capturar,
  * como en ⚡edit y ⚡photos. ?revision=ID muestra una versión anterior; sin el parámetro, la vigente.
  * Vigente o histórica sale de is_latest_revision y la acción "Editar" solo de can_edit: nunca del status.
- * El envío a revisión se agrega en otro commit; nueva versión, corrección y eliminación son de otras tareas.
+ * El envío, la eliminación y el versionado se presentan según las banderas del backend.
  */
 new class extends Component
 {
@@ -121,7 +121,7 @@ new class extends Component
         <div class="mb-6 grid gap-4" data-actions>
             <div class="flex flex-col gap-3 sm:flex-row">
                 <flux:button
-                    :href="route('my-experiences.edit', ['experience' => $experience])"
+                    :href="route('my-experiences.edit', ['experience' => $experience, 'revision' => $shown['id']])"
                     wire:navigate
                     icon="pencil-square"
                     data-action="edit"
@@ -142,6 +142,23 @@ new class extends Component
         </div>
     @endif
 
+    @if ($isLatest && $detail['can_delete'])
+        <div class="mb-6">
+            <livewire:my-experiences.delete-experience
+                :experience-id="$experience"
+                :key="'experience-delete-'.$experience"
+            />
+        </div>
+    @endif
+
+    @if ($detail['can_start_new_revision'])
+        <div class="mb-6">
+            <flux:button href="#nueva-version" data-action="version" class="min-h-11 w-full sm:w-auto">
+                {{ __('Generar nueva versión') }}
+            </flux:button>
+        </div>
+    @endif
+
     <div class="space-y-8">
         <x-my-experiences.revision-detail :revision="$shown" />
 
@@ -149,6 +166,21 @@ new class extends Component
             :technical-parameters="$shown['technical_parameters']"
             :hatch-configurations="$shown['hatch_configurations']"
         />
+
+        @if ($detail['can_start_new_revision'])
+            <x-experience-form.section
+                id="nueva-version"
+                :title="__('Preparar cambios para una nueva versión')"
+                class="scroll-mt-6"
+            >
+                <livewire:experience-form.revision-content
+                    :experience-id="$experience"
+                    :revision-id="$shown['id']"
+                    :versioning="true"
+                    :key="'approved-version-'.$shown['id']"
+                />
+            </x-experience-form.section>
+        @endif
 
         <x-my-experiences.revision-history
             :revisions="$detail['revision_history']"

@@ -248,86 +248,15 @@ new #[Title('Publicar experiencia')] class extends Component
                 </div>
             @endif
 
-            <x-experience-form.section :title="__('Información general')">
-                <flux:input
-                    wire:model="title"
-                    :label="__('Título')"
-                    :badge="__('Obligatorio')"
-                />
-
-                <flux:textarea
-                    wire:model="description"
-                    :label="__('Descripción')"
-                    :description="__('Contá cómo preparaste el diseño y el procedimiento que seguiste.')"
-                    :badge="__('Obligatorio')"
-                    rows="5"
-                />
-            </x-experience-form.section>
-
-            <x-experience-form.section :title="__('Material')">
-                <flux:select
-                    wire:model="material_id"
-                    :label="__('Material base')"
-                    :badge="__('Obligatorio')"
-                >
-                    <flux:select.option value="">{{ __('Elegí un material') }}</flux:select.option>
-
-                    @foreach ($this->catalogs['materials'] as $material)
-                        <flux:select.option value="{{ $material->id }}">{{ $material->name }}</flux:select.option>
-                    @endforeach
-                </flux:select>
-
-                <x-experience-form.material-fields />
-            </x-experience-form.section>
-
-            <x-experience-form.section :title="__('Trabajo y equipo')">
-                <flux:select
-                    wire:model="work_type_id"
-                    :label="__('Tipo de trabajo')"
-                    :badge="__('Obligatorio')"
-                >
-                    <flux:select.option value="">{{ __('Elegí un tipo de trabajo') }}</flux:select.option>
-
-                    @foreach ($this->catalogs['work_types'] as $workType)
-                        <flux:select.option value="{{ $workType->id }}">{{ $workType->name }}</flux:select.option>
-                    @endforeach
-                </flux:select>
-
-                <x-experience-form.equipment-fields
-                    :machines="$this->catalogs['machines']"
-                    :laser-technologies="$this->catalogs['laser_technologies']"
-                    :machine-id="$machine_id"
-                    :software="$this->catalogs['software']"
-                />
-            </x-experience-form.section>
-
-            <x-experience-form.section :title="__('Parámetros técnicos')">
-                <p class="text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
-                    {{ __('Los parámetros de grabado (potencia, velocidad, etc.) y las configuraciones Hatch se cargan después de guardar el borrador.') }}
-                </p>
-            </x-experience-form.section>
-
-            <x-experience-form.section :title="__('Resultado y observaciones')">
-                <flux:textarea
-                    wire:model="result"
-                    :label="__('Resultado')"
-                    :description="__('Describí el resultado final obtenido.')"
-                    :badge="__('Obligatorio')"
-                    rows="4"
-                />
-
-                <flux:textarea
-                    wire:model="observations"
-                    :label="__('Observaciones')"
-                    rows="4"
-                />
-
-                <flux:textarea
-                    wire:model="design_characteristics"
-                    :label="__('Características del diseño')"
-                    rows="4"
-                />
-            </x-experience-form.section>
+            <x-experience-form.content-fields :catalogs="$this->catalogs" :machine-id="$machine_id">
+                <x-slot:afterEquipment>
+                    <x-experience-form.section :title="__('Parámetros técnicos')">
+                        <p class="text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
+                            {{ __('Los parámetros de grabado (potencia, velocidad, etc.) y las configuraciones Hatch se cargan después de guardar el borrador.') }}
+                        </p>
+                    </x-experience-form.section>
+                </x-slot:afterEquipment>
+            </x-experience-form.content-fields>
 
             <x-experience-form.section :title="__('Fotografías')">
                 <p class="text-sm leading-relaxed text-[#334155] dark:text-zinc-300">

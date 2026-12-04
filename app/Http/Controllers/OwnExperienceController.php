@@ -68,7 +68,7 @@ class OwnExperienceController extends Controller
             $revisionId
         );
 
-        return response()->json($detail);
+        return response()->json(Arr::except($detail, ['can_delete']));
     }
 
     public function store(
