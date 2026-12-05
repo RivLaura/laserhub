@@ -114,6 +114,11 @@ new class extends Component
         <p class="text-sm text-[#334155] dark:text-zinc-300">{{ __('administration.experiences.description') }}</p>
     </header>
 
+    <flux:navbar :aria-label="__('administration.experiences.navigation')" class="flex-wrap gap-y-3">
+        <flux:navbar.item :href="route('administration.experiences.pending')" wire:navigate class="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#c4b5fd]">{{ __('administration.experiences.review_queue.title') }}</flux:navbar.item>
+        <flux:navbar.item :href="route('administration.experiences.index')" :current="true" aria-current="page" wire:navigate class="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#c4b5fd]">{{ __('administration.experiences.all_experiences') }}</flux:navbar.item>
+    </flux:navbar>
+
     <flux:card class="space-y-4">
         <div class="grid grid-cols-1 items-end gap-3 [&>*]:min-w-0 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.25fr)_auto]">
             <flux:input wire:model.live.debounce.350ms="search" :label="__('administration.experiences.search')" icon="magnifying-glass" maxlength="100" type="search" />
