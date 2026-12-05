@@ -37,7 +37,7 @@ class VersionCollections extends Component
     #[Locked]
     public ?string $pendingCollection = null;
 
-    /** @var array<string, bool> */
+    /** @var array<string, array<int, array<string, mixed>>> */
     #[Locked]
     public array $equivalent = [];
 
@@ -194,7 +194,7 @@ class VersionCollections extends Component
         if ($result->created) {
             $this->redirectToCreatedVersion($result->revision);
         } else {
-            $this->equivalent[$collection] = true;
+            $this->equivalent[$collection] = $collection === 'parameters' ? $this->parameters : $this->configurations;
         }
     }
 

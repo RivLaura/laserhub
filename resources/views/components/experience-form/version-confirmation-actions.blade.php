@@ -24,6 +24,7 @@
         wire:loading.attr="disabled"
         wire:target="{{ $method }}"
         x-bind:disabled="$data.versionUploadsRunning?.() ?? false"
+        x-on:click.capture="$dispatch('version-confirming')"
         data-version-confirm
         class="h-auto! min-h-11 w-full min-w-0 max-w-full py-2 text-center whitespace-normal! sm:w-auto"
     >

@@ -60,8 +60,9 @@ new class extends Component
     #[Locked]
     public ?int $pendingPhotoId = null;
 
+    /** @var array{path?: string, draft?: string|list<int>} */
     #[Locked]
-    public bool $photoVersionEquivalent = false;
+    public array $photoVersionEquivalent = [];
 
 
     /**
@@ -154,18 +155,16 @@ new class extends Component
 
     /**
      * Con `multiple`, Livewire suma las fotos nuevas a la selección (no la reemplaza). Los errores y el
-     * resultado del intento anterior ya no corresponden: se limpian.
+     * resultado de la carga anterior ya no corresponden: se limpian.
      */
     public function updatedPhotos(): void
     {
-        $this->photoVersionEquivalent = false;
         $this->resetErrorBag(['photos', 'photos.*']);
         $this->uploadedCount = null;
     }
 
     public function removeSelected(int $index): void
     {
-        $this->photoVersionEquivalent = false;
         unset($this->photos[$index]);
         $this->photos = array_values($this->photos);
         // Los errores apuntaban a los índices anteriores: se limpian para no mostrarlos en otra foto.
@@ -345,7 +344,6 @@ new class extends Component
     /** Al elegir otro archivo para una foto, su error y su aviso anteriores ya no corresponden. */
     public function updatedReplacement(mixed $value, string $key): void
     {
-        $this->photoVersionEquivalent = false;
         $this->resetErrorBag("replacement.{$key}");
         $this->replacedPhotoId = null;
     }
@@ -457,7 +455,6 @@ new class extends Component
 
         if ($this->versioning) {
             $this->preparedOrder = $ids;
-            $this->photoVersionEquivalent = false;
             $this->movedPhotoId = $photoId;
             $this->dispatch('photo-moved', id: $photoId, direction: $direction);
 
@@ -533,7 +530,7 @@ new class extends Component
 
         $this->cancelPhotoVersion();
         $this->modal('confirm-photo-version')->close();
-        $this->photoVersionEquivalent = false;
+        $this->photoVersionEquivalent = [];
         $bag = match ($operation) {
             'add' => ['photos', 'photos.*'],
             'alt' => ["altTexts.{$id}"],
@@ -575,7 +572,12 @@ new class extends Component
         if ($result->created) {
             $this->redirectToCreatedVersion($result->revision, hasPhotos: $result->revision->photos()->exists());
         } else {
-            $this->photoVersionEquivalent = true;
+            $this->photoVersionEquivalent = match ($operation) {
+                'alt' => ['path' => "altTexts.{$id}", 'draft' => (string) ($this->altTexts[$id] ?? '')],
+                'replace' => ['path' => "replacement.{$id}", 'draft' => $this->versionReplacement($id)->serializeForLivewireResponse()],
+                'reorder' => ['path' => 'preparedOrder', 'draft' => $this->preparedOrder],
+                default => [],
+            };
         }
     }
 
@@ -732,7 +734,12 @@ new class extends Component
     @endif
 >
     @if ($versioning)
-        <x-experience-form.version-feedback section="photoVersion" :experience-id="$experienceId" :equivalent="$photoVersionEquivalent" />
+        <x-experience-form.version-feedback
+            section="photoVersion"
+            :experience-id="$experienceId"
+            :equivalent="$photoVersionEquivalent !== []"
+            x-show="$wire.photoVersionEquivalent.path && JSON.stringify($wire.$get($wire.photoVersionEquivalent.path)) === JSON.stringify($wire.photoVersionEquivalent.draft)"
+        />
         @if (! $errors->hasAny(['photoVersion', 'photoVersion.*']) && $errors->hasAny(['photos', 'photos.*', 'altTexts.*', 'replacement.*', 'order']))
             <p data-version-alert role="alert" tabindex="-1" class="text-sm font-medium text-red-800 focus-visible:outline-2 dark:text-red-200">
                 {{ __('No pudimos confirmar el cambio fotográfico. Revisá los mensajes junto a cada control.') }}
