@@ -15,7 +15,7 @@
 
 @php
     $formatDate = static fn (mixed $date): string => \Illuminate\Support\Carbon::parse($date)
-        ->timezone(config('app.timezone'))->format('d/m/Y');
+        ->timezone(config('app.timezone'))->format('d/m/Y H:i');
     $isoDate = static fn (mixed $date): string => \Illuminate\Support\Carbon::parse($date)->toIso8601String();
 
     $generalFields = [

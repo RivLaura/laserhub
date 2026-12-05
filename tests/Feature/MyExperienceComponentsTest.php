@@ -220,12 +220,15 @@ it('marca el estado vacío cuando la revisión no tiene fotos', function () {
         ->and($xpath->query('//img')->length)->toBe(0);
 });
 
-it('muestra motivo y observaciones junto a la decisión y la fecha del rechazo', function () {
+it('muestra motivo y observaciones junto a la decisión y la fecha y hora del rechazo', function () {
+    config(['app.timezone' => 'America/Argentina/Buenos_Aires']);
+
     $html = Blade::render('<x-my-experiences.revision-detail :revision="$revision" />', ['revision' => scrum216Revision()]);
     $xpath = scrum216Xpath($html);
 
     expect(scrum216Values($xpath, '//li[@data-moderation-id]/@data-decision'))->toBe(['rejected'])
         ->and($xpath->query('//li[@data-moderation-id="5"]//time')->item(0)->getAttribute('datetime'))->toStartWith('2026-11-29T10:00:00')
+        ->and(scrum216Values($xpath, '//li[@data-moderation-id="5"]//time'))->toBe(['29/11/2026 07:00'])
         ->and($xpath->query('//*[@data-moderations-empty]')->length)->toBe(0)
         ->and(scrum216Values($xpath, '//li[@data-moderation-id="5"]//*[@data-rejection-reason]/dt'))->toBe(['Motivo del rechazo'])
         ->and(scrum216Values($xpath, '//li[@data-moderation-id="5"]//*[@data-rejection-reason]/dd'))->toBe(['Completar los datos del material'])
