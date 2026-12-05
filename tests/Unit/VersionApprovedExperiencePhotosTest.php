@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use League\Flysystem\UnableToReadFile;
 use Tests\TestCase;
 
 uses(TestCase::class, DatabaseMigrations::class);
@@ -156,6 +157,57 @@ test('versions photo changes with independent rows paths and bytes', function (s
     ['order', ['foto-2.png', 'foto-1.png'], ['Foto 2', 'Foto 1']],
     ['alt', ['foto-1.png', 'foto-2.png'], [null, 'Foto 2']],
 ]);
+
+test('retains a valid PNG from a local file stream when adding a batch', function () {
+    [$author, $experience, $source, [$photo], $disk] = approvedPhotoVersionFixture(1);
+    $historical = UploadedFile::fake()->image('historical.png', 420, 260);
+    $disk->put($photo->path, $historical->getContent());
+    $photo->update(['file_size' => $disk->size($photo->path)]);
+    $history = photoVersionSnapshot($source);
+    $hashes = photoVersionFileHashes($disk);
+
+    $result = executePhotoVersion($author, $source, PhotoChange::add([
+        ['file' => UploadedFile::fake()->image('first.png', 17, 8)],
+        ['file' => UploadedFile::fake()->image('second.png', 18, 8)],
+    ]));
+
+    $retained = $result->revision->photos()->where('file_name', $photo->file_name)->sole();
+    expect($result->created)->toBeTrue()
+        ->and($experience->revisions()->count())->toBe(2)
+        ->and($result->revision->photos()->count())->toBe(3)
+        ->and($retained->id)->not->toBe($photo->id)
+        ->and($retained->path)->toStartWith("experiences/{$experience->id}/revisions/{$result->revision->id}/")
+        ->and(hash('sha256', $disk->get($retained->path)))->toBe($hashes[$photo->path])
+        ->and(photoVersionSnapshot($source))->toBe($history)
+        ->and(array_intersect_key(photoVersionFileHashes($disk), $hashes))->toBe($hashes)
+        ->and($disk->allFiles())->toHaveCount(4);
+});
+
+test('rejects oversized or unreadable retained streams without changing the approved revision', function (string $failure) {
+    [$author, $experience, $source, [$photo], $disk] = approvedPhotoVersionFixture(1);
+    if ($failure === 'oversized') {
+        $disk->append($photo->path, str_repeat('x', (int) config('photos.max_size_kb') * 1024));
+    } else {
+        $faultDisk = Mockery::mock(FilesystemAdapter::class, [$disk->getDriver(), $disk->getAdapter(), $disk->getConfig()])->makePartial();
+        $faultDisk->shouldReceive('readStream')->with($photo->path)->once()
+            ->andThrow(UnableToReadFile::fromLocation($photo->path));
+        Storage::set('experience_photos', $faultDisk);
+    }
+    $history = photoVersionSnapshot($source);
+    $hashes = photoVersionFileHashes($disk);
+
+    try {
+        executePhotoVersion($author, $source, photoVersionAdd());
+        test()->fail('A retained stream that cannot be read or exceeds the limit must prevent versioning.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toHaveKey("photos.{$photo->id}");
+    }
+
+    expect($experience->revisions()->count())->toBe(1)
+        ->and(photoVersionSnapshot($source))->toBe($history)
+        ->and(photoVersionFileHashes($disk))->toBe($hashes)
+        ->and(photoVersionIsPublic($experience))->toBeTrue();
+})->with(['oversized', 'read failure']);
 
 test('allows a version without photos after deleting the last one', function () {
     [$author, $experience, $source, [$photo], $disk] = approvedPhotoVersionFixture(1);

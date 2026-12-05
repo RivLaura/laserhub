@@ -226,7 +226,10 @@ trait MaterializesVersionPhotos
 
             $limit = (int) config('photos.max_size_kb') * 1024;
             $bytes = @stream_copy_to_stream($stream, $temporary, $limit + 1);
-            if ($bytes === false || $bytes === 0 || $bytes > $limit || ! feof($stream) || ! fflush($temporary)) {
+            // A local stream may report EOF only after a read beyond its last byte.
+            if ($bytes === false || $bytes === 0 || $bytes > $limit
+                || (! feof($stream) && (@fread($stream, 1) !== '' || ! feof($stream)))
+                || ! fflush($temporary)) {
                 throw $this->unusableHistoricalPhoto($photo);
             }
 
