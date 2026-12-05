@@ -89,6 +89,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->can('viewAdminList', Experience::class)
         ->name('administration.experiences.index');
 
+    Route::livewire('/administracion/experiencias/por-revisar', 'pages::administration.experiences.pending')
+        ->can('viewModerationQueue', Experience::class)
+        ->name('administration.experiences.pending');
+
     Route::livewire('/administracion/categorias', 'pages::administration.categories.index')
         ->can('viewAny', Category::class)
         ->name('administration.categories.index');
