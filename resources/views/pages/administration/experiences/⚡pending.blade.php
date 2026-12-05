@@ -84,6 +84,12 @@ new class extends Component
 
     <h1 class="text-3xl font-bold tracking-tight text-[#172554] sm:text-4xl dark:text-zinc-100">{{ __('administration.experiences.review_queue.title') }}</h1>
 
+    @if ($notice = session('moderation-review-notice'))
+        <p role="status" class="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm font-medium text-[#172554] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
+            {{ $notice }}
+        </p>
+    @endif
+
     <flux:navbar :aria-label="__('administration.experiences.navigation')" class="flex-wrap gap-y-3">
         <flux:navbar.item :href="route('administration.experiences.pending')" :current="true" aria-current="page" wire:navigate class="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#c4b5fd]">{{ __('administration.experiences.review_queue.title') }}</flux:navbar.item>
         <flux:navbar.item :href="route('administration.experiences.index')" wire:navigate class="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#c4b5fd]">{{ __('administration.experiences.all_experiences') }}</flux:navbar.item>
@@ -148,6 +154,13 @@ new class extends Component
                                     </dd>
                                 </div>
                             </dl>
+                            <flux:button
+                                :href="route('administration.experiences.review', ['experience' => $row['experience_id'], 'revision' => $row['revision_id']])"
+                                wire:navigate
+                                class="min-h-11"
+                            >
+                                {{ __('administration.experiences.review.action') }}
+                            </flux:button>
                         </div>
                     </li>
                 @endforeach
