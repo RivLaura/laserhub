@@ -7,6 +7,7 @@ use App\Actions\Moderations\RejectExperienceRevision;
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\User;
+use App\Validators\ModerationDecisionValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -29,14 +30,7 @@ class ModerationDecisionController extends Controller
         );
 
         /** @var array{observation?: string|null} $validated */
-        $validated = $request->validate([
-            'observation' => [
-                'sometimes',
-                'nullable',
-                'string',
-                'max:2000',
-            ],
-        ]);
+        $validated = $request->validate(ModerationDecisionValidator::approvalRules());
 
         $action->execute(
             $moderator,
@@ -67,19 +61,7 @@ class ModerationDecisionController extends Controller
          *     observation?: string|null
          * } $validated
          */
-        $validated = $request->validate([
-            'reason' => [
-                'required',
-                'string',
-                'max:2000',
-            ],
-            'observation' => [
-                'sometimes',
-                'nullable',
-                'string',
-                'max:2000',
-            ],
-        ]);
+        $validated = $request->validate(ModerationDecisionValidator::rejectionRules());
 
         $action->execute(
             $moderator,

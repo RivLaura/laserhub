@@ -181,6 +181,10 @@ it('proyecta solo la revisión elegible y elige su portada por orden e identific
         ->assertSeeText('MDF de prueba')
         ->assertSeeText('Grabado de prueba')
         ->assertSee('wire:key="pending-review-'.$revision->experience_id.'-'.$revision->id.'"', false)
+        ->assertSee('href="'.route('administration.experiences.review', [
+            'experience' => $revision->experience_id,
+            'revision' => $revision->id,
+        ]).'"', false)
         ->assertSee('datetime="'.$revision->submitted_at->toIso8601String().'"', false)
         ->assertSee('src="'.route('experience-photos.show', $cover).'"', false)
         ->assertSee('alt="Foto de portada"', false)

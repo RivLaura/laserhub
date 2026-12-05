@@ -93,6 +93,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->can('viewModerationQueue', Experience::class)
         ->name('administration.experiences.pending');
 
+    Route::livewire('/administracion/experiencias/{experience}/revisiones/{revision}', 'pages::administration.experiences.review')
+        ->whereNumber(['experience', 'revision'])
+        ->can('viewModerationQueue', Experience::class)
+        ->name('administration.experiences.review');
+
     Route::livewire('/administracion/categorias', 'pages::administration.categories.index')
         ->can('viewAny', Category::class)
         ->name('administration.categories.index');
