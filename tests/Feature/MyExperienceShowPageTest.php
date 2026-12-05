@@ -71,8 +71,8 @@ function scrum216ShowCorrected(User $owner): array
     $v1->moderations()->create([
         'moderator_id' => User::factory()->create()->id,
         'decision' => Experience::STATUS_REJECTED,
-        'reason' => 'Motivo-oculto-216',
-        'observation' => 'Observacion-oculta-216',
+        'reason' => 'Ajustar la potencia del grabado',
+        'observation' => 'Revisar el acabado de los bordes',
         'reviewed_at' => now()->subDay(),
     ]);
 
@@ -327,20 +327,60 @@ it('muestra el historial en orden, con aria-current en la que se mira y la marca
         ->and($html)->toMatch('/data-revision-id="'.$v2->id.'"[^>]*data-latest/');
 });
 
-it('muestra las moderaciones de la revisión mostrada, sin motivo ni observación', function () {
+it('muestra el motivo y las observaciones de la revisión vigente rechazada', function () {
     $owner = scrum216ShowAuthor();
-    [$experience, $v1] = scrum216ShowCorrected($owner);
+    $experience = $owner->experiences()->create(['status' => Experience::STATUS_REJECTED]);
+    $revision = scrum216ShowRevision($experience, 1, 'Versión vigente rechazada', submitted: true);
+    $revision->moderations()->create([
+        'moderator_id' => User::factory()->create()->id,
+        'decision' => Experience::STATUS_REJECTED,
+        'reason' => 'Indicar el material utilizado',
+        'observation' => 'Revisar los datos de la muestra',
+        'reviewed_at' => now(),
+    ]);
+
+    $html = scrum216ShowPage($owner, $experience)->html();
+
+    expect($html)->toContain('data-version-line="latest"', 'data-decision="rejected"', 'Indicar el material utilizado', 'Revisar los datos de la muestra');
+});
+
+it('conserva los datos del rechazo en la revisión histórica que se consulta', function (string $status, bool $submitted) {
+    $owner = scrum216ShowAuthor();
+    [$experience, $v1, $v2] = scrum216ShowCorrected($owner);
+    $experience->update(['status' => $status]);
+    $v2->update(['submitted_at' => $submitted ? now() : null]);
+
+    if ($status === Experience::STATUS_APPROVED) {
+        $v2->moderations()->create([
+            'moderator_id' => User::factory()->create()->id,
+            'decision' => Experience::STATUS_APPROVED,
+            'reviewed_at' => now(),
+        ]);
+    }
 
     $historical = scrum216ShowPage($owner, $experience, $v1->id)->html();
     $latest = scrum216ShowPage($owner, $experience)->html();
 
-    expect($historical)->toContain('data-decision="rejected"')
-        ->and($historical)->toMatch('/data-decision="rejected".*?<time datetime="\d{4}-\d{2}-\d{2}T/s')
-        ->and($historical)->not->toContain('Motivo-oculto-216')
-        ->and($historical)->not->toContain('Observacion-oculta-216')
-        ->and($latest)->toContain('data-moderations-empty')
-        ->and($latest)->not->toContain('data-decision=');
-});
+    expect($historical)->toContain('data-version-line="historical"', 'data-decision="rejected"', 'Ajustar la potencia del grabado', 'Revisar el acabado de los bordes')
+        ->toMatch('/data-decision="rejected".*?<time datetime="\d{4}-\d{2}-\d{2}T/s')
+        ->not->toContain('data-decision="approved"');
+
+    expect($latest)->toContain('data-version-line="latest"')
+        ->not->toContain('Ajustar la potencia del grabado')
+        ->not->toContain('Revisar el acabado de los bordes');
+
+    if ($status === Experience::STATUS_APPROVED) {
+        expect($latest)->toContain('data-decision="approved"')
+            ->not->toContain('data-decision="rejected"');
+    } else {
+        expect($latest)->toContain('data-moderations-empty')
+            ->not->toContain('data-decision=');
+    }
+})->with([
+    'corrección en preparación' => [Experience::STATUS_REJECTED, false],
+    'corrección reenviada' => [Experience::STATUS_PENDING, true],
+    'corrección aprobada' => [Experience::STATUS_APPROVED, true],
+]);
 
 it('muestra los parámetros técnicos y Hatch de la revisión', function () {
     $owner = scrum216ShowAuthor();

@@ -66,7 +66,7 @@ function scrum216Revision(array $overrides = []): array
             ['id' => 8, 'file_name' => 'b.jpg', 'mime_type' => 'image/jpeg', 'file_size' => 1000, 'alt_text' => null, 'display_order' => 2, 'url' => 'http://localhost/experience-photos/8'],
         ],
         'moderations' => [
-            ['id' => 5, 'decision' => 'rejected', 'reason' => 'Motivo-216-oculto', 'observation' => 'Observacion-216-oculta', 'reviewed_at' => Carbon::parse('2026-11-29 10:00:00', 'UTC')],
+            ['id' => 5, 'decision' => 'rejected', 'reason' => 'Completar los datos del material', 'observation' => 'Revisar los valores técnicos', 'reviewed_at' => Carbon::parse('2026-11-29 10:00:00', 'UTC')],
         ],
     ], $overrides);
 }
@@ -220,15 +220,65 @@ it('marca el estado vacío cuando la revisión no tiene fotos', function () {
         ->and($xpath->query('//img')->length)->toBe(0);
 });
 
-it('muestra la decisión y la fecha de cada moderación, sin el motivo ni la observación', function () {
+it('muestra motivo y observaciones junto a la decisión y la fecha del rechazo', function () {
     $html = Blade::render('<x-my-experiences.revision-detail :revision="$revision" />', ['revision' => scrum216Revision()]);
     $xpath = scrum216Xpath($html);
 
     expect(scrum216Values($xpath, '//li[@data-moderation-id]/@data-decision'))->toBe(['rejected'])
         ->and($xpath->query('//li[@data-moderation-id="5"]//time')->item(0)->getAttribute('datetime'))->toStartWith('2026-11-29T10:00:00')
         ->and($xpath->query('//*[@data-moderations-empty]')->length)->toBe(0)
-        ->and($html)->not->toContain('Motivo-216-oculto')
-        ->and($html)->not->toContain('Observacion-216-oculta');
+        ->and(scrum216Values($xpath, '//li[@data-moderation-id="5"]//*[@data-rejection-reason]/dt'))->toBe(['Motivo del rechazo'])
+        ->and(scrum216Values($xpath, '//li[@data-moderation-id="5"]//*[@data-rejection-reason]/dd'))->toBe(['Completar los datos del material'])
+        ->and(scrum216Values($xpath, '//li[@data-moderation-id="5"]//*[@data-rejection-observation]/dt'))->toBe(['Observaciones de moderación'])
+        ->and(scrum216Values($xpath, '//li[@data-moderation-id="5"]//*[@data-rejection-observation]/dd'))->toBe(['Revisar los valores técnicos']);
+});
+
+it('omite los campos vacíos de un rechazo y conserva sus demás datos', function (?string $reason, ?string $observation, array $expectedReasons, array $expectedObservations) {
+    $revision = scrum216Revision();
+    $revision['moderations'][0]['reason'] = $reason;
+    $revision['moderations'][0]['observation'] = $observation;
+
+    $xpath = scrum216Xpath(Blade::render('<x-my-experiences.revision-detail :revision="$revision" />', ['revision' => $revision]));
+
+    expect(scrum216Values($xpath, '//li[@data-moderation-id="5"]/@data-decision'))->toBe(['rejected'])
+        ->and(scrum216Values($xpath, '//*[@data-rejection-reason]/dd'))->toBe($expectedReasons)
+        ->and(scrum216Values($xpath, '//*[@data-rejection-observation]/dd'))->toBe($expectedObservations);
+})->with([
+    'observación nula' => ['Completar material', null, ['Completar material'], []],
+    'observación vacía' => ['Completar material', '', ['Completar material'], []],
+    'observación con espacios' => ['Completar material', '   ', ['Completar material'], []],
+    'motivo histórico nulo' => [null, 'Revisar fotografías', [], ['Revisar fotografías']],
+]);
+
+it('renderiza los textos del rechazo como texto escapado y conserva sus saltos de línea', function () {
+    $revision = scrum216Revision();
+    $reason = "<script>alert(1)</script>\nCompletar material";
+    $observation = '<img src=x onerror=alert(1)>';
+    $revision['moderations'][0]['reason'] = $reason;
+    $revision['moderations'][0]['observation'] = $observation;
+
+    $html = Blade::render('<x-my-experiences.revision-detail :revision="$revision" />', ['revision' => $revision]);
+    $xpath = scrum216Xpath($html);
+
+    expect(scrum216Values($xpath, '//*[@data-rejection-reason]/dd'))->toBe([$reason])
+        ->and(scrum216Values($xpath, '//*[@data-rejection-observation]/dd'))->toBe([$observation])
+        ->and($xpath->query('//script | //img[@onerror]')->length)->toBe(0)
+        ->and($html)->toContain('&lt;script&gt;', '&lt;img src=x onerror=alert(1)&gt;');
+});
+
+it('conserva la decisión y la fecha de una aprobación sin mostrar sus observaciones como rechazo', function () {
+    $revision = scrum216Revision();
+    $revision['moderations'][0]['decision'] = 'approved';
+    $revision['moderations'][0]['reason'] = null;
+    $revision['moderations'][0]['observation'] = 'Observación de la aprobación';
+
+    $html = Blade::render('<x-my-experiences.revision-detail :revision="$revision" />', ['revision' => $revision]);
+    $xpath = scrum216Xpath($html);
+
+    expect(scrum216Values($xpath, '//li[@data-moderation-id="5"]/@data-decision'))->toBe(['approved'])
+        ->and(scrum216Values($xpath, '//li[@data-moderation-id="5"]//time/@datetime'))->toBe(['2026-11-29T10:00:00+00:00'])
+        ->and($xpath->query('//*[@data-rejection-reason or @data-rejection-observation]')->length)->toBe(0)
+        ->and($html)->not->toContain('Observación de la aprobación');
 });
 
 it('marca el estado vacío cuando la revisión no tiene moderaciones', function () {
