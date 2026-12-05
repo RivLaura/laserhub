@@ -173,9 +173,11 @@ new class extends Component
                     'author' => 'w-[14%]',
                     'status' => 'w-[13%]',
                     'version' => 'w-[9%]',
-                    'submission' => 'w-[15%]',
-                    'decision' => 'w-[16%]',
+                    'submission' => 'w-[13%]',
+                    'decision' => 'w-[14%]',
                 ];
+
+                $historyLinkClasses = 'inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-[#3156A3] underline underline-offset-2 hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-blue-300 dark:focus-visible:outline-[#c4b5fd]';
 
                 $rows = $experiences->getCollection()->map(static function (array $experience) use ($formatDate, $statusColors): array {
                     $revision = $experience['latest_revision'];
@@ -219,6 +221,7 @@ new class extends Component
                         @foreach ($labels as $field => $label)
                             <th scope="col" class="pb-3 pe-2 align-bottom [overflow-wrap:anywhere] {{ $columnWidths[$field] ?? '' }}">{{ $label }}</th>
                         @endforeach
+                        <th scope="col" class="w-[12%] pb-3 align-top">{{ __('administration.experiences.history.column') }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200 dark:divide-zinc-700">
@@ -240,6 +243,11 @@ new class extends Component
                                     @endif
                                 </td>
                             @endforeach
+                            <td class="py-3 align-top [overflow-wrap:anywhere]">
+                                <a href="{{ route('administration.experiences.history', ['experience' => $row['id'][0]]) }}" wire:navigate class="{{ $historyLinkClasses }}">
+                                    {{ __('administration.experiences.history.action') }}
+                                </a>
+                            </td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -275,6 +283,9 @@ new class extends Component
                                 </div>
                             @endforeach
                         </dl>
+                        <a href="{{ route('administration.experiences.history', ['experience' => $row['id'][0]]) }}" wire:navigate class="{{ $historyLinkClasses }}">
+                            {{ __('administration.experiences.history.action') }}
+                        </a>
                     </li>
                 @endforeach
             </ul>

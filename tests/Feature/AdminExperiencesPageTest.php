@@ -123,6 +123,7 @@ function assertAdminExperienceRow(string $html, Experience $experience, array $e
             $expected['decision'],
             $expected['reviewedAt'] === null ? null : 'Fecha de decisión: '.$expected['reviewedAt'],
         ],
+        __('administration.experiences.history.column') => [__('administration.experiences.history.action'), null],
     ];
     $cardLabels = [
         __('administration.id'),
@@ -168,6 +169,10 @@ function assertAdminExperienceRow(string $html, Experience $experience, array $e
     expect(array_map($text, $details[1]))->toBe($cardLabels);
     expect(array_map($readValue, $details[2], $cardLabels))
         ->toBe(array_map(static fn (string $label): array => $fields[$label], $cardLabels));
+
+    $historyLink = 'href="'.route('administration.experiences.history', ['experience' => $experience->id]).'"';
+    expect($row[1])->toContain($historyLink)
+        ->and($card[1])->toContain($historyLink, __('administration.experiences.history.action'));
 }
 
 it('muestra el estado general y los datos vigentes de cada experiencia', function () {
