@@ -13,6 +13,7 @@
     'configurations' => [],
     'maxConfigurations' => 50,
     'maxParameters' => 100,
+    'reorderable' => false,
 ])
 
 <div {{ $attributes->merge(['class' => 'grid gap-6']) }}>
@@ -26,6 +27,7 @@
              filas también cambian de clave y no queda ningún wire:model apuntando a la posición anterior. --}}
         <fieldset
             wire:key="configuration-{{ $configuration['uid'] }}-{{ $ci }}"
+            @if ($reorderable) id="version-collection-row-{{ $configuration['uid'] }}" @endif
             class="min-w-0 rounded-xl border border-slate-300 p-4 sm:p-5 dark:border-zinc-600"
         >
             <legend class="px-1 text-base font-semibold text-[#172554] dark:text-zinc-100">
@@ -62,11 +64,22 @@
                         remove="removeHatchParameter"
                         :context="$ci"
                         :max="$maxParameters"
+                        :move="$reorderable ? 'moveHatchParameter' : null"
+                        :preserve-string-type="$reorderable"
                     />
                 </div>
             </div>
 
-            <div class="mt-4 flex justify-end border-t border-slate-200 pt-3 dark:border-zinc-700">
+            <div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3 dark:border-zinc-700">
+                @if ($reorderable)
+                    <x-experience-form.collection-order-buttons
+                        :up="'moveConfiguration('.$ci.', -1)'"
+                        :down="'moveConfiguration('.$ci.', 1)'"
+                        :first="$loop->first"
+                        :last="$loop->last"
+                        :label="__('Configuración').' '.$loop->iteration"
+                    />
+                @endif
                 <flux:button
                     type="button"
                     variant="ghost"

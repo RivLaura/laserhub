@@ -13,6 +13,8 @@
     'replaced' => false,
     'sizeLabel' => '',
     'accept' => '',
+    'versioning' => false,
+    'preparedReplacement' => null,
 ])
 
 {{-- wire:key con la versión v: si cambia el archivo, el estado "no disponible" de Alpine vuelve a empezar. --}}
@@ -120,9 +122,9 @@
                 class="min-h-11 w-full sm:w-auto"
                 wire:loading.attr="disabled"
                 wire:target="saveAltText({{ $photo['id'] }})"
-                aria-label="{{ __('Guardar texto alternativo de') }} {{ $photo['file_name'] }}"
+                aria-label="{{ $versioning ? __('Revisar texto alternativo de') : __('Guardar texto alternativo de') }} {{ $photo['file_name'] }}"
             >
-                {{ __('Guardar texto alternativo') }}
+                {{ $versioning ? __('Revisar texto alternativo') : __('Guardar texto alternativo') }}
             </flux:button>
         </div>
     </form>
@@ -152,6 +154,18 @@
             class="block min-h-11 w-full text-sm text-[#334155] file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-slate-200 file:px-4 file:text-sm file:font-semibold file:text-[#172554] hover:file:bg-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-zinc-300"
         />
 
+        @if ($versioning && $preparedReplacement instanceof \Livewire\Features\SupportFileUploads\TemporaryUploadedFile)
+            <div class="grid min-w-0 gap-2">
+                @if ($preparedReplacement->isPreviewable())
+                    <img src="{{ $preparedReplacement->temporaryUrl() }}" alt="{{ __('Vista previa del reemplazo') }}" class="size-16 rounded object-cover" />
+                @endif
+                <p class="break-all text-sm">{{ $preparedReplacement->getClientOriginalName() }}</p>
+                <flux:button type="button" variant="ghost" wire:click="removeVersionReplacement({{ $photo['id'] }})" class="min-h-11 justify-self-start">
+                    {{ __('Quitar reemplazo') }}
+                </flux:button>
+            </div>
+        @endif
+
         @error($replaceKey)
             <p id="{{ $replaceId }}-error" data-replace-error class="text-sm font-medium text-red-600 dark:text-red-400">{{ $message }}</p>
         @enderror
@@ -172,7 +186,7 @@
                 wire:target="replacePhoto({{ $photo['id'] }}),{{ $replaceKey }}"
                 aria-label="{{ __('Reemplazar la fotografía') }} {{ $photo['file_name'] }}"
             >
-                <span wire:loading.remove wire:target="replacePhoto({{ $photo['id'] }})">{{ __('Reemplazar') }}</span>
+                <span wire:loading.remove wire:target="replacePhoto({{ $photo['id'] }})">{{ $versioning ? __('Revisar reemplazo') : __('Reemplazar') }}</span>
                 <span wire:loading wire:target="replacePhoto({{ $photo['id'] }})">{{ __('Reemplazando…') }}</span>
             </flux:button>
         </div>

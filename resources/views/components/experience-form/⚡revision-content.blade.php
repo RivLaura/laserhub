@@ -336,8 +336,14 @@ new class extends Component
     novalidate
     class="mt-6 grid gap-5"
     data-revision-content
-    @if ($versioning) data-approved-version @endif
     x-data
+    @if ($versioning)
+        data-approved-version
+        x-effect="$dispatch('experience-version-drafts', { group: 'scalar', entries: {
+            scalar: Object.entries($wire.initial).some(([field, value]) =>
+                !(field === 'laser_technology_id' && $wire.machine_id) && String($wire[field] ?? '') !== String(value ?? '')),
+        } })"
+    @endif
     x-on:revision-content-invalid="
         $nextTick(() => {
             $refs.errors?.focus();
@@ -358,6 +364,11 @@ new class extends Component
                     <p>{{ $message }}</p>
                 @enderror
             @endforeach
+            @if ($versioning && $errors->hasAny(['experience', 'revision']))
+                <a href="{{ route('my-experiences.show', ['experience' => $experienceId]) }}" wire:navigate class="inline-flex min-h-11 items-center font-semibold underline focus-visible:outline-2">
+                    {{ __('Consultar la revisión vigente') }}
+                </a>
+            @endif
         </div>
     @endif
 
@@ -388,19 +399,9 @@ new class extends Component
             <div class="grid gap-4">
                 <flux:heading size="lg">{{ __('¿Confirmar los cambios en la experiencia aprobada?') }}</flux:heading>
                 <flux:text>{{ __('Si los cambios requieren una nueva versión, la experiencia dejará temporalmente de estar disponible en la comunidad y como fuente publicable del asistente hasta obtener una nueva aprobación. Las versiones anteriores se conservarán. Si no hay cambios relevantes, la experiencia seguirá aprobada.') }}</flux:text>
-                <flux:text>{{ __('Una nueva versión necesitará una fotografía propia antes de enviarse a moderación.') }}</flux:text>
+                <flux:text>{{ __('La versión nueva comienza sin fotografías heredadas. Una nueva versión necesitará una fotografía propia antes de enviarse a moderación.') }}</flux:text>
 
-                <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
-                    <flux:modal.close>
-                        <flux:button type="button" variant="ghost" data-version-cancel class="min-h-11 w-full sm:w-auto">
-                            {{ __('Cancelar') }}
-                        </flux:button>
-                    </flux:modal.close>
-                    <flux:button type="button" variant="primary" wire:click="confirmVersion" wire:loading.attr="disabled" wire:target="confirmVersion" data-version-confirm class="min-h-11 w-full sm:w-auto">
-                        <span wire:loading.remove wire:target="confirmVersion">{{ __('Confirmar cambios') }}</span>
-                        <span wire:loading wire:target="confirmVersion">{{ __('Guardando cambios…') }}</span>
-                    </flux:button>
-                </div>
+                <x-experience-form.version-confirmation-actions operation="scalar" method="confirmVersion" />
             </div>
         </flux:modal>
     @else

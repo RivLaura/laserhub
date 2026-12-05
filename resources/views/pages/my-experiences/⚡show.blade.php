@@ -55,7 +55,23 @@ new class extends Component
     }
 }; ?>
 
-<div class="mx-auto w-full max-w-4xl lg:px-3">
+<div
+    class="mx-auto w-full max-w-4xl lg:px-3"
+    @if ($detail['can_start_new_revision'])
+        x-data="{
+            versionDrafts: {},
+            hasOtherVersionDrafts(operation) {
+                return Object.entries(this.versionDrafts).some(([group, entries]) =>
+                    group !== 'uploads' && Object.entries(entries).some(([item, dirty]) => item !== operation && dirty)
+                );
+            },
+            versionUploadsRunning() {
+                return Boolean(this.versionDrafts.uploads?.uploading);
+            }
+        }"
+        x-on:experience-version-drafts="versionDrafts[$event.detail.group] = $event.detail.entries"
+    @endif
+>
     <div class="mb-8">
         <a
             href="{{ route('my-experiences.index') }}"
@@ -160,12 +176,14 @@ new class extends Component
     @endif
 
     <div class="space-y-8">
-        <x-my-experiences.revision-detail :revision="$shown" />
+        <x-my-experiences.revision-detail :revision="$shown" :show-photos="!$detail['can_start_new_revision']" />
 
-        <x-my-experiences.revision-parameters
-            :technical-parameters="$shown['technical_parameters']"
-            :hatch-configurations="$shown['hatch_configurations']"
-        />
+        @unless ($detail['can_start_new_revision'])
+            <x-my-experiences.revision-parameters
+                :technical-parameters="$shown['technical_parameters']"
+                :hatch-configurations="$shown['hatch_configurations']"
+            />
+        @endunless
 
         @if ($detail['can_start_new_revision'])
             <x-experience-form.section
@@ -178,6 +196,22 @@ new class extends Component
                     :revision-id="$shown['id']"
                     :versioning="true"
                     :key="'approved-version-'.$shown['id']"
+                />
+            </x-experience-form.section>
+
+            <livewire:experience-form.version-collections
+                :experience-id="$experience"
+                :revision-id="$shown['id']"
+                :key="'approved-collections-'.$shown['id']"
+            />
+
+            <x-experience-form.section id="fotografias" :title="__('Fotografías')">
+                <livewire:experience-form.photos
+                    :experience-id="$experience"
+                    :revision-id="$shown['id']"
+                    :can-edit="false"
+                    :versioning="true"
+                    :key="'approved-photos-'.$shown['id']"
                 />
             </x-experience-form.section>
         @endif

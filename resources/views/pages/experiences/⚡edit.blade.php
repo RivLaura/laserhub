@@ -4,9 +4,9 @@ use App\Actions\Experiences\GetOwnExperienceDetail;
 use App\Actions\Experiences\ResolveEditableExperienceRevision;
 use App\Actions\Experiences\StoreHatchConfigurations;
 use App\Actions\Experiences\StoreTechnicalParameters;
+use App\Concerns\EditsExperienceCollectionDrafts;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
@@ -27,10 +27,7 @@ use Livewire\Component;
  */
 new #[Title('Editar experiencia')] class extends Component
 {
-    /** Topes de HatchConfigurationsValidator. Solo evitan agregar de más: la regla es del backend. */
-    public const MAX_CONFIGURATIONS = 50;
-
-    public const MAX_HATCH_PARAMETERS = 100;
+    use EditsExperienceCollectionDrafts;
 
     #[Locked]
     public int $experienceId;
@@ -47,25 +44,6 @@ new #[Title('Editar experiencia')] class extends Component
     /** SCRUM-216: estado de la experiencia según GetOwnExperienceDetail; el envío se monta solo en pending. */
     #[Locked]
     public string $experienceStatus = '';
-
-    /**
-     * Filas tal como las edita el usuario. `uid` solo sirve para wire:key y no se envía.
-     *
-     * @var list<array{uid: string, name: string, value_type: string, value: string, unit: string, observation: string}>
-     */
-    public array $parameters = [];
-
-    public bool $parametersSaved = false;
-
-    /**
-     * Configuraciones Hatch tal como las edita el usuario. Los `uid` (de la configuración y de cada
-     * parámetro) solo sirven para wire:key y no se envían. Los parámetros Hatch no tienen observación.
-     *
-     * @var list<array{uid: string, name: string, observation: string, parameters: list<array{uid: string, name: string, value_type: string, value: string, unit: string}>}>
-     */
-    public array $configurations = [];
-
-    public bool $configurationsSaved = false;
 
     public function mount(int $experience): void
     {
@@ -87,23 +65,7 @@ new #[Title('Editar experiencia')] class extends Component
         $this->canEdit = (bool) $detail['can_edit'];
         $this->experienceStatus = (string) $detail['experience']['status'];
 
-        $this->parameters = array_values(array_map(
-            fn (array $parameter): array => $this->rowFromBackend($parameter, withObservation: true),
-            $detail['revision']['technical_parameters'],
-        ));
-
-        $this->configurations = array_values(array_map(
-            fn (array $configuration): array => [
-                'uid' => (string) Str::uuid(),
-                'name' => (string) ($configuration['name'] ?? ''),
-                'observation' => (string) ($configuration['observation'] ?? ''),
-                'parameters' => array_values(array_map(
-                    fn (array $parameter): array => $this->rowFromBackend($parameter, withObservation: false),
-                    $configuration['parameters'],
-                )),
-            ],
-            $detail['revision']['hatch_configurations'],
-        ));
+        $this->loadCollectionDrafts($detail['revision']);
     }
 
     #[On('revision-content-saved')]
@@ -111,40 +73,6 @@ new #[Title('Editar experiencia')] class extends Component
     {
         $revision = $resolveRevision->execute($this->user(), $this->experienceId, $this->revisionId);
         $this->experienceTitle = $revision->title;
-    }
-
-    public function addParameter(): void
-    {
-        $this->parameters[] = $this->emptyRow();
-        $this->parametersSaved = false;
-    }
-
-    public function removeParameter(int $index): void
-    {
-        unset($this->parameters[$index]);
-        // Reindexar para que las claves sigan siendo 0..n-1, como las del backend (parameters.N.*).
-        $this->parameters = array_values($this->parameters);
-        // Los errores apuntaban a los índices anteriores: se limpian para no mostrarlos en otra fila.
-        $this->resetErrorBag();
-        $this->parametersSaved = false;
-    }
-
-    /**
-     * Al cambiar el tipo, el valor anterior ya no corresponde al nuevo control: se limpia.
-     */
-    public function updatedParameters(mixed $value, ?string $key = null): void
-    {
-        // Livewire pasa $key = null cuando se asigna la lista completa: no hay tipo puntual que limpiar.
-        if ($key === null || ! str_ends_with($key, '.value_type')) {
-            return;
-        }
-
-        $index = (int) Str::before($key, '.');
-
-        if (isset($this->parameters[$index])) {
-            $this->parameters[$index]['value'] = '';
-            $this->resetErrorBag("parameters.{$index}.value");
-        }
     }
 
     /**
@@ -165,69 +93,6 @@ new #[Title('Editar experiencia')] class extends Component
         $this->parametersSaved = true;
     }
 
-    public function addConfiguration(): void
-    {
-        if (count($this->configurations) >= self::MAX_CONFIGURATIONS) {
-            return;
-        }
-
-        $this->configurations[] = ['uid' => (string) Str::uuid(), 'name' => '', 'observation' => '', 'parameters' => []];
-        $this->configurationsSaved = false;
-    }
-
-    public function removeConfiguration(int $configurationIndex): void
-    {
-        unset($this->configurations[$configurationIndex]);
-        // Reindexar para que las claves sigan siendo 0..n-1, como las del backend (configurations.N.*).
-        $this->configurations = array_values($this->configurations);
-        $this->resetErrorBag(['configurations', 'configurations.*']);
-        $this->configurationsSaved = false;
-    }
-
-    public function addHatchParameter(int $configurationIndex): void
-    {
-        if (
-            ! isset($this->configurations[$configurationIndex])
-            || count($this->configurations[$configurationIndex]['parameters']) >= self::MAX_HATCH_PARAMETERS
-        ) {
-            return;
-        }
-
-        $this->configurations[$configurationIndex]['parameters'][] = $this->emptyRow(withObservation: false);
-        $this->configurationsSaved = false;
-    }
-
-    public function removeHatchParameter(int $configurationIndex, int $parameterIndex): void
-    {
-        if (! isset($this->configurations[$configurationIndex])) {
-            return;
-        }
-
-        unset($this->configurations[$configurationIndex]['parameters'][$parameterIndex]);
-        $this->configurations[$configurationIndex]['parameters'] = array_values($this->configurations[$configurationIndex]['parameters']);
-        $this->resetErrorBag(['configurations', 'configurations.*']);
-        $this->configurationsSaved = false;
-    }
-
-    /**
-     * Igual que updatedParameters: al cambiar el tipo de un parámetro Hatch se limpia su valor.
-     * Clave esperada: "{configuración}.parameters.{parámetro}.value_type".
-     */
-    public function updatedConfigurations(mixed $value, ?string $key = null): void
-    {
-        // $key = null: se asignó la lista completa, no hay tipo puntual que limpiar.
-        if ($key === null || ! preg_match('/^(\d+)\.parameters\.(\d+)\.value_type$/', $key, $matches)) {
-            return;
-        }
-
-        [, $ci, $pi] = $matches;
-
-        if (isset($this->configurations[(int) $ci]['parameters'][(int) $pi])) {
-            $this->configurations[(int) $ci]['parameters'][(int) $pi]['value'] = '';
-            $this->resetErrorBag("configurations.{$ci}.parameters.{$pi}.value");
-        }
-    }
-
     /**
      * Reemplaza todas las configuraciones Hatch de la revisión (lista vacía = borrar todas).
      */
@@ -244,133 +109,6 @@ new #[Title('Editar experiencia')] class extends Component
 
         $this->resetErrorBag(['configurations', 'configurations.*']);
         $this->configurationsSaved = true;
-    }
-
-    /**
-     * Datos que espera el backend, en el orden de la pantalla. Sin `uid`.
-     *
-     * @return list<array{name: string, value: string, unit: ?string, value_type: string, observation: ?string, display_order: int}>
-     */
-    private function parametersPayload(): array
-    {
-        return array_map(
-            fn (array $row, int $index): array => $this->rowPayload($row, $index, withObservation: true),
-            array_values($this->parameters),
-            array_keys(array_values($this->parameters)),
-        );
-    }
-
-    /**
-     * Datos que espera StoreHatchConfigurations, en el orden de la pantalla. Sin `uid`.
-     * Los parámetros van sin la clave `observation`: el validador de Hatch la rechaza aunque sea null.
-     *
-     * @return list<array{name: ?string, observation: ?string, display_order: int, parameters: list<array<string, mixed>>}>
-     */
-    private function configurationsPayload(): array
-    {
-        $payload = [];
-
-        foreach (array_values($this->configurations) as $ci => $configuration) {
-            $parameters = [];
-
-            foreach (array_values($configuration['parameters']) as $pi => $row) {
-                $parameters[] = $this->rowPayload($row, $pi, withObservation: false);
-            }
-
-            $payload[] = [
-                'name' => $this->blankToNull($configuration['name']),
-                'observation' => $this->blankToNull($configuration['observation']),
-                'display_order' => $ci + 1,
-                'parameters' => $parameters,
-            ];
-        }
-
-        return $payload;
-    }
-
-    /**
-     * Una fila tal como la espera TechnicalParametersValidator (lo usan las dos Actions).
-     * Mismo orden de claves y mismas conversiones que tenía parametersPayload().
-     *
-     * @param  array<string, string>  $row
-     * @return array<string, string|int|null>
-     */
-    private function rowPayload(array $row, int $index, bool $withObservation): array
-    {
-        $payload = [
-            'name' => $row['name'],
-            'value' => $row['value_type'] === 'number'
-                ? $this->normalizeDecimal($row['value'])
-                : $row['value'],
-            'unit' => $this->blankToNull($row['unit']),
-            'value_type' => $row['value_type'],
-        ];
-
-        if ($withObservation) {
-            $payload['observation'] = $this->blankToNull($row['observation']);
-        }
-
-        $payload['display_order'] = $index + 1;
-
-        return $payload;
-    }
-
-    /**
-     * Fila editable a partir de lo que devuelve GetOwnExperienceDetail.
-     *
-     * @param  array<string, mixed>  $parameter
-     * @return array<string, string>
-     */
-    private function rowFromBackend(array $parameter, bool $withObservation): array
-    {
-        $row = [
-            'uid' => (string) Str::uuid(),
-            'name' => (string) $parameter['name'],
-            // "string" no se ofrece en la interfaz: se muestra como texto (equivalente para el backend).
-            'value_type' => $parameter['value_type'] === 'string' ? 'text' : (string) $parameter['value_type'],
-            'value' => (string) $parameter['value'],
-            'unit' => (string) ($parameter['unit'] ?? ''),
-        ];
-
-        if ($withObservation) {
-            $row['observation'] = (string) ($parameter['observation'] ?? '');
-        }
-
-        return $row;
-    }
-
-    /**
-     * @return array{uid: string, name: string, value_type: string, value: string, unit: string, observation: string}
-     */
-    private function emptyRow(bool $withObservation = true): array
-    {
-        $row = ['uid' => (string) Str::uuid(), 'name' => '', 'value_type' => 'number', 'value' => '', 'unit' => ''];
-
-        if ($withObservation) {
-            $row['observation'] = '';
-        }
-
-        return $row;
-    }
-
-    private function blankToNull(string $value): ?string
-    {
-        return $value === '' ? null : $value;
-    }
-
-    /**
-     * Como en creación, recorta los bordes y convierte una única coma si no hay punto.
-     * El backend valida el valor resultante.
-     */
-    private function normalizeDecimal(string $value): string
-    {
-        $value = trim($value);
-
-        if (substr_count($value, ',') === 1 && ! str_contains($value, '.')) {
-            return str_replace(',', '.', $value);
-        }
-
-        return $value;
     }
 
     private function user(): User
@@ -418,7 +156,9 @@ new #[Title('Editar experiencia')] class extends Component
         <div role="status" tabindex="0" data-new-version-notice class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-900 focus-visible:outline-2 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100">
             <p>{{ __('Versión :version creada como borrador pendiente de completar. La experiencia queda fuera de la comunidad y del asistente hasta que se apruebe nuevamente.', ['version' => $newVersion['version_number']]) }}</p>
             <a href="#fotografias" class="mt-2 inline-flex min-h-11 items-center font-semibold underline">
-                {{ __('Cargá una fotografía propia de esta versión antes de enviarla.') }}
+                {{ ($newVersion['has_photos'] ?? false)
+                    ? __('Revisá las fotografías de esta versión antes de enviarla.')
+                    : __('Cargá una fotografía propia de esta versión antes de enviarla.') }}
             </a>
         </div>
     @endif

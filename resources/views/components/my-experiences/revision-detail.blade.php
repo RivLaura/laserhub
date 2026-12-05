@@ -8,6 +8,7 @@
 --}}
 @props([
     'revision',
+    'showPhotos' => true,
 ])
 
 @php
@@ -91,37 +92,39 @@
         </div>
     </section>
 
-    <section class="space-y-4" aria-labelledby="my-experience-photos">
-        <h2 id="my-experience-photos" class="text-xl font-semibold text-[#172554] dark:text-zinc-100">
-            {{ __('Fotografías') }}
-        </h2>
+    @if ($showPhotos)
+        <section class="space-y-4" aria-labelledby="my-experience-photos">
+            <h2 id="my-experience-photos" class="text-xl font-semibold text-[#172554] dark:text-zinc-100">
+                {{ __('Fotografías') }}
+            </h2>
 
-        @if (count($revision['photos'] ?? []) === 0)
-            <p data-photos-empty class="text-[#334155] dark:text-zinc-300">{{ __('Esta versión no tiene fotografías.') }}</p>
-        @else
-            <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                @foreach ($revision['photos'] as $photo)
-                    <li wire:key="my-experience-photo-{{ $photo['id'] }}" data-photo-id="{{ $photo['id'] }}">
-                        <figure x-data="{ unavailable: false }" class="grid aspect-[4/3] place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900">
-                            <img
-                                src="{{ $photo['url'] }}"
-                                alt="{{ filled($photo['alt_text'] ?? null) ? $photo['alt_text'] : __('Fotografía de').' '.$revision['title'] }}"
-                                loading="lazy"
-                                decoding="async"
-                                x-show="! unavailable"
-                                x-on:error="unavailable = true"
-                                x-init="$nextTick(() => { if ($el.complete && ! $el.naturalWidth) unavailable = true })"
-                                class="h-full w-full object-contain"
-                            />
-                            <span x-show="unavailable" style="display: none" class="px-3 text-center text-sm text-[#334155] dark:text-zinc-300">
-                                {{ __('Fotografía no disponible') }}
-                            </span>
-                        </figure>
-                    </li>
-                @endforeach
-            </ul>
-        @endif
-    </section>
+            @if (count($revision['photos'] ?? []) === 0)
+                <p data-photos-empty class="text-[#334155] dark:text-zinc-300">{{ __('Esta versión no tiene fotografías.') }}</p>
+            @else
+                <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    @foreach ($revision['photos'] as $photo)
+                        <li wire:key="my-experience-photo-{{ $photo['id'] }}" data-photo-id="{{ $photo['id'] }}">
+                            <figure x-data="{ unavailable: false }" class="grid aspect-[4/3] place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900">
+                                <img
+                                    src="{{ $photo['url'] }}"
+                                    alt="{{ filled($photo['alt_text'] ?? null) ? $photo['alt_text'] : __('Fotografía de').' '.$revision['title'] }}"
+                                    loading="lazy"
+                                    decoding="async"
+                                    x-show="! unavailable"
+                                    x-on:error="unavailable = true"
+                                    x-init="$nextTick(() => { if ($el.complete && ! $el.naturalWidth) unavailable = true })"
+                                    class="h-full w-full object-contain"
+                                />
+                                <span x-show="unavailable" style="display: none" class="px-3 text-center text-sm text-[#334155] dark:text-zinc-300">
+                                    {{ __('Fotografía no disponible') }}
+                                </span>
+                            </figure>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+    @endif
 
     <section class="space-y-3" aria-labelledby="my-experience-moderations">
         <h2 id="my-experience-moderations" class="text-xl font-semibold text-[#172554] dark:text-zinc-100">
