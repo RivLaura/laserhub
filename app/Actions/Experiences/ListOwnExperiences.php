@@ -4,15 +4,27 @@ namespace App\Actions\Experiences;
 
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
+use App\Models\Moderation;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
+/**
+ * @phpstan-type RejectionSummary array{
+ *     revision_id: int,
+ *     version_number: int,
+ *     decision: string,
+ *     reason: string|null,
+ *     observation: string|null,
+ *     reviewed_at: \Illuminate\Support\Carbon
+ * }
+ */
 class ListOwnExperiences
 {
     /**
@@ -29,7 +41,9 @@ class ListOwnExperiences
      *         submitted_at: string|null
      *     }|null,
      *     can_edit: bool,
-     *     can_start_new_revision: bool
+     *     can_start_new_revision: bool,
+     *     can_create_correction: bool,
+     *     latest_rejection: RejectionSummary|null
      * }>
      */
     public function execute(
@@ -101,11 +115,16 @@ class ListOwnExperiences
         }
 
         $paginator = $query->paginate($perPage);
+        $experienceIds = $paginator->getCollection()
+            ->map(fn (Experience $experience): int => $experience->id)
+            ->all();
+        $latestRejections = $this->latestRejections($experienceIds);
 
         $items = $paginator->getCollection()->map(
-            function (Experience $experience) use ($user): array {
+            function (Experience $experience) use ($user, $latestRejections): array {
                 /** @var ExperienceRevision|null $revision */
                 $revision = $experience->latestRevision;
+                $latestRejection = $latestRejections[$experience->id] ?? null;
 
                 return [
                     'id' => $experience->id,
@@ -123,6 +142,11 @@ class ListOwnExperiences
                             ->allows('update', $revision),
                     'can_start_new_revision' => Gate::forUser($user)
                         ->allows('resubmitApproved', $experience),
+                    'can_create_correction' => $revision !== null
+                        && $latestRejection !== null
+                        && $latestRejection['revision_id'] === $revision->id
+                        && Gate::forUser($user)->allows('correctRejected', $experience),
+                    'latest_rejection' => $latestRejection,
                 ];
             }
         );
@@ -137,5 +161,54 @@ class ListOwnExperiences
                 'pageName' => $paginator->getPageName(),
             ]
         ))->appends($validated);
+    }
+
+    /**
+     * @param  array<int, int>  $experienceIds
+     * @return array<int, RejectionSummary>
+     */
+    private function latestRejections(array $experienceIds): array
+    {
+        if ($experienceIds === []) {
+            return [];
+        }
+
+        $latestRejectionId = Moderation::query()
+            ->join('experience_revisions', 'experience_revisions.id', '=', 'moderations.experience_revision_id')
+            ->whereColumn('experience_revisions.experience_id', 'experiences.id')
+            ->where('moderations.decision', Experience::STATUS_REJECTED)
+            ->orderByDesc('experience_revisions.version_number')
+            ->orderByDesc('moderations.reviewed_at')
+            ->orderByDesc('moderations.id')
+            ->select('moderations.id')
+            ->limit(1);
+
+        $moderations = Moderation::query()
+            ->whereIn('id', Experience::query()
+                ->whereKey($experienceIds)
+                ->selectSub($latestRejectionId, 'latest_rejection_id'))
+            ->with('experienceRevision:id,experience_id,version_number')
+            ->get(['id', 'experience_revision_id', 'decision', 'reason', 'observation', 'reviewed_at']);
+
+        $summaries = [];
+
+        foreach ($moderations as $moderation) {
+            $revision = $moderation->experienceRevision;
+
+            if ($revision === null) {
+                continue;
+            }
+
+            $summaries[$revision->experience_id] = [
+                'revision_id' => $revision->id,
+                'version_number' => $revision->version_number,
+                'decision' => $moderation->decision,
+                'reason' => $moderation->reason,
+                'observation' => $moderation->observation,
+                'reviewed_at' => Carbon::instance($moderation->getAttribute('reviewed_at')),
+            ];
+        }
+
+        return $summaries;
     }
 }

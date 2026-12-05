@@ -87,7 +87,10 @@ test('owner receives only own experiences with pagination and filters', function
         ->assertJsonPath('total', 2)
         ->assertJsonPath('per_page', 1)
         ->assertJsonPath('current_page', 1)
+        ->assertJsonStructure(['data' => ['*' => ['can_create_correction', 'latest_rejection']]])
         ->assertJsonPath('data.0.id', $second->id)
+        ->assertJsonPath('data.0.can_create_correction', false)
+        ->assertJsonPath('data.0.latest_rejection', null)
         ->assertJsonPath(
             'data.0.latest_revision.title',
             'Segunda experiencia'
@@ -96,6 +99,50 @@ test('owner receives only own experiences with pagination and filters', function
     $this->getJson($url.'&page=2')
         ->assertOk()
         ->assertJsonPath('data.0.id', $first->id);
+});
+
+test('the own listing exposes only the authorized owner rejection summary', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole('usuario');
+    $other = User::factory()->create();
+    $other->assignRole('usuario');
+    $moderator = User::factory()->create();
+    $reviewedAt = now()->startOfSecond();
+    [$experience, $revision] = createScrum211OwnExperience($owner, 'Rechazo propio', Experience::STATUS_REJECTED);
+    [, $foreignRevision] = createScrum211OwnExperience($other, 'Rechazo ajeno', Experience::STATUS_REJECTED);
+
+    $revision->moderations()->create([
+        'moderator_id' => $moderator->id,
+        'decision' => Experience::STATUS_REJECTED,
+        'reason' => 'Falta detalle técnico',
+        'observation' => null,
+        'reviewed_at' => $reviewedAt,
+    ]);
+    $foreignRevision->moderations()->create([
+        'moderator_id' => $moderator->id,
+        'decision' => Experience::STATUS_REJECTED,
+        'reason' => 'Motivo de otro propietario',
+        'reviewed_at' => $reviewedAt,
+    ]);
+
+    $this->actingAs($owner)
+        ->getJson(route('experiences.own.index', ['status' => Experience::STATUS_REJECTED]))
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $experience->id)
+        ->assertJsonPath('data.0.latest_revision.id', $revision->id)
+        ->assertJsonPath('data.0.can_edit', false)
+        ->assertJsonPath('data.0.can_start_new_revision', false)
+        ->assertJsonPath('data.0.can_create_correction', true)
+        ->assertJsonPath('data.0.latest_rejection', [
+            'revision_id' => $revision->id,
+            'version_number' => 1,
+            'decision' => Experience::STATUS_REJECTED,
+            'reason' => 'Falta detalle técnico',
+            'observation' => null,
+            'reviewed_at' => $reviewedAt->toISOString(),
+        ])
+        ->assertJsonMissing(['reason' => 'Motivo de otro propietario']);
 });
 
 test('owner receives current and historical revision details', function () {

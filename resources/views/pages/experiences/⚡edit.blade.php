@@ -5,6 +5,7 @@ use App\Actions\Experiences\ResolveEditableExperienceRevision;
 use App\Actions\Experiences\StoreHatchConfigurations;
 use App\Actions\Experiences\StoreTechnicalParameters;
 use App\Concerns\EditsExperienceCollectionDrafts;
+use App\Models\Experience;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
@@ -150,6 +151,14 @@ new #[Title('Editar experiencia')] class extends Component
             {{ $experienceTitle }}
         </p>
     </div>
+
+    @if ($canEdit && session('my-experience-correction-revision') === $revisionId)
+        <div role="status" tabindex="-1" x-data x-init="$nextTick(() => $el.focus())" data-correction-created class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-900 focus-visible:outline-2 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100">
+            <p>{{ __('Se creó una revisión editable de esta misma experiencia con los datos descriptivos, técnicos, parámetros y Hatch de la versión rechazada.') }}</p>
+            <p class="mt-2">{{ __('La nueva revisión empieza sin fotografías propias.') }}</p>
+            <a href="#fotografias" class="mt-2 inline-flex min-h-11 items-center font-semibold underline">{{ __('Ir a Fotografías') }}</a>
+        </div>
+    @endif
 
     @php($newVersion = session('my-experience-new-version'))
     @if ($canEdit && ($newVersion['revision_id'] ?? null) === $revisionId)
@@ -304,6 +313,12 @@ new #[Title('Editar experiencia')] class extends Component
         :description="__('Subí fotografías del resultado final. Cada foto se guarda en la revisión al subirla.')"
         class="mt-6 scroll-mt-6"
     >
+        @if ($canEdit && $experienceStatus === Experience::STATUS_REJECTED)
+            <p data-correction-photo-requirement class="mb-4 text-sm text-[#334155] dark:text-zinc-300">
+                {{ __('Cargá al menos una fotografía válida antes de reenviar la corrección.') }}
+            </p>
+        @endif
+
         {{-- Componente anidado (SCRUM-90 y SCRUM-93): lista con ListRevisionPhotos y guarda con StorePhoto,
              ReplacePhoto, DeleteExperiencePhoto, UpdateExperiencePhotoMetadata y ReorderExperiencePhotos,
              resolviendo la revisión editable antes de cada escritura. --}}
@@ -315,12 +330,13 @@ new #[Title('Editar experiencia')] class extends Component
         />
     </x-experience-form.section>
 
-    {{-- SCRUM-216: envío a moderación, solo con can_edit y estado pending (el reenvío de rechazadas es de SCRUM-217). --}}
-    @if ($canEdit && $experienceStatus === \App\Models\Experience::STATUS_PENDING)
-        <x-experience-form.section :title="__('Enviar a revisión')" class="mt-6">
+    @if ($canEdit && in_array($experienceStatus, [Experience::STATUS_PENDING, Experience::STATUS_REJECTED], true))
+        @php($isResubmission = $experienceStatus === Experience::STATUS_REJECTED)
+        <x-experience-form.section :title="$isResubmission ? __('Reenviar a revisión') : __('Enviar a revisión')" class="mt-6">
             <livewire:experience-form.submission
                 :experience-id="$experienceId"
                 :revision-id="$revisionId"
+                :is-resubmission="$isResubmission"
                 :key="'revision-submission-'.$revisionId"
             />
         </x-experience-form.section>

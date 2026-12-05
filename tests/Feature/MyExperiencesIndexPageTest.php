@@ -5,6 +5,7 @@
  * Las aserciones usan data-*, claves de error, href, base de datos y códigos de estado; no dependen del idioma.
  */
 
+use App\Actions\Experiences\CreateRejectedExperienceCorrection;
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\Material;
@@ -54,6 +55,76 @@ function scrum216ListedIds(string $html): array
 
     return array_map('intval', $matches[1]);
 }
+
+it('muestra el rechazo de la revisión exacta y enlaza al control autorizado de corrección', function () {
+    $owner = scrum216ListAuthor();
+    [$experience, $revision] = scrum216ListExperience($owner, Experience::STATUS_REJECTED, 'Rechazo visible', submitted: true);
+    $reviewedAt = now()->startOfSecond();
+    $reason = "<script>motivo</script>\nSegunda línea";
+    $observation = '<b>Observación</b>';
+    $revision->moderations()->create([
+        'moderator_id' => User::factory()->create()->id,
+        'decision' => Experience::STATUS_REJECTED,
+        'reason' => $reason,
+        'observation' => $observation,
+        'reviewed_at' => $reviewedAt,
+    ]);
+
+    $detail = route('my-experiences.show', ['experience' => $experience->id, 'revision' => $revision->id]);
+    $html = Livewire::actingAs($owner)->test('pages::my-experiences.index')->html();
+
+    expect($html)->toContain(
+        'data-rejected-revision="'.$revision->id.'"',
+        'data-decision="rejected"',
+        'Versión 1 rechazada',
+        'datetime="'.$reviewedAt->toIso8601String().'"',
+        e($reason),
+        e($observation),
+        'href="'.$detail.'#corregir"',
+        'data-action="correct"',
+        'data-action="view"',
+    )->not->toContain($reason, $observation, 'data-action="edit"');
+    expect($experience->revisions()->count())->toBe(1);
+});
+
+it('conserva el rechazo histórico en el listado sin ofrecer otra corrección', function (string $status, bool $submitted, ?string $observation) {
+    $owner = scrum216ListAuthor();
+    [$experience, $revision] = scrum216ListExperience($owner, Experience::STATUS_REJECTED, 'Rechazo histórico', submitted: true);
+    $revision->moderations()->create([
+        'moderator_id' => User::factory()->create()->id,
+        'decision' => Experience::STATUS_REJECTED,
+        'reason' => 'Ajustar grabado',
+        'observation' => $observation,
+        'reviewed_at' => now(),
+    ]);
+    $correction = app(CreateRejectedExperienceCorrection::class)->execute($owner, $revision);
+    $experience->update(['status' => $status]);
+    $correction->update(['submitted_at' => $submitted ? now() : null]);
+    if ($status === Experience::STATUS_APPROVED) {
+        $correction->moderations()->create([
+            'moderator_id' => User::factory()->create()->id,
+            'decision' => Experience::STATUS_APPROVED,
+            'reviewed_at' => now(),
+        ]);
+    }
+
+    $historyUrl = route('my-experiences.show', ['experience' => $experience->id, 'revision' => $revision->id]);
+    $html = Livewire::actingAs($owner)->test('pages::my-experiences.index')->html();
+    expect($html)->toContain('href="'.$historyUrl.'"', 'data-version="2"', 'data-rejected-revision="'.$revision->id.'"', 'Ajustar grabado', 'data-action="view"')
+        ->not->toContain('data-action="correct"', 'data-rejection-observation');
+
+    if ($submitted) {
+        expect($html)->not->toContain('data-correction-in-progress', 'data-action="edit"');
+    } else {
+        expect($html)->toContain('data-correction-in-progress', 'data-action="edit"');
+    }
+
+    expect(str_contains($html, 'data-action="version"'))->toBe($status === Experience::STATUS_APPROVED);
+})->with([
+    'en preparación' => [Experience::STATUS_REJECTED, false, '   '],
+    'reenviada' => [Experience::STATUS_PENDING, true, null],
+    'aprobada' => [Experience::STATUS_APPROVED, true, ''],
+]);
 
 // --- Acceso ---
 
