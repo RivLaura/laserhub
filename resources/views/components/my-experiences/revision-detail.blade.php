@@ -2,8 +2,8 @@
     SCRUM-216 — Datos de solo lectura de una revisión propia (solo presentación, sin consultas ni autorización).
     `revision` es el arreglo `revision` de GetOwnExperienceDetail: textos, material/work_type/laser_technology/
     machine/software (arreglos o null), photos (con `url` protegida, sin ruta física) y moderations
-    ({id, decision, reason, observation, reviewed_at}). De las moderaciones se muestran solo la decisión y la fecha:
-    el motivo y la observación son de SCRUM-112. Los parámetros técnicos y Hatch no se muestran acá.
+    ({id, decision, reason, observation, reviewed_at}). SCRUM-112 muestra el motivo y las observaciones
+    de cada decisión de rechazo de esta revisión. Los parámetros técnicos y Hatch no se muestran acá.
     Los grupos Material, Proceso, Equipamiento y Software siguen el detalle comunitario (pages/experiences/⚡show).
 --}}
 @props([
@@ -150,6 +150,24 @@
                             <time datetime="{{ $isoDate($moderation['reviewed_at']) }}" class="text-[#475569] dark:text-zinc-400">
                                 {{ $formatDate($moderation['reviewed_at']) }}
                             </time>
+                        @endif
+
+                        @if ($moderation['decision'] === 'rejected' && (filled($moderation['reason'] ?? null) || filled($moderation['observation'] ?? null)))
+                            <dl class="mt-2 w-full min-w-0 space-y-3 [overflow-wrap:anywhere]">
+                                @if (filled($moderation['reason'] ?? null))
+                                    <div data-rejection-reason>
+                                        <dt class="font-semibold text-[#172554] dark:text-zinc-100">{{ __('Motivo del rechazo') }}</dt>
+                                        <dd class="whitespace-pre-wrap text-[#334155] dark:text-zinc-300">{{ $moderation['reason'] }}</dd>
+                                    </div>
+                                @endif
+
+                                @if (filled($moderation['observation'] ?? null))
+                                    <div data-rejection-observation>
+                                        <dt class="font-semibold text-[#172554] dark:text-zinc-100">{{ __('Observaciones de moderación') }}</dt>
+                                        <dd class="whitespace-pre-wrap text-[#334155] dark:text-zinc-300">{{ $moderation['observation'] }}</dd>
+                                    </div>
+                                @endif
+                            </dl>
                         @endif
                     </li>
                 @endforeach
