@@ -42,6 +42,7 @@ new class extends Component
             'canEdit' => (bool) $detail['can_edit'],
             'latestRevisionId' => $latest['id'] ?? null,
             'latestVersionNumber' => $latest['version_number'] ?? null,
+            'latestRevisionSubmitted' => ($latest['submitted_at'] ?? null) !== null,
         ])->title($detail['revision']['title']);
     }
 
@@ -87,12 +88,12 @@ new class extends Component
         </h1>
 
         <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[#475569] dark:text-zinc-400">
-            {{-- Es el estado de la experiencia, no la decisión de la versión mostrada (puede ser histórica). --}}
+            {{-- El estado general usa el envío de la revisión vigente. --}}
             <span data-experience-status-label class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span>{{ __('Estado de la experiencia:') }}</span>
                 <x-experience-status-badge
                     :status="$detail['experience']['status']"
-                    :submitted="$shown['submitted_at'] !== null"
+                    :submitted="$latestRevisionSubmitted"
                 />
             </span>
 

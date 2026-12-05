@@ -275,6 +275,40 @@ it('distingue el estado de la experiencia de la decisión de la versión mostrad
         ->and($decisions($latest))->toBe(['approved']);
 });
 
+it('muestra el estado general según el envío de la vigente al consultar una histórica aprobada', function (bool $submitted, string $expectedStatus) {
+    $owner = scrum216ShowAuthor();
+    $experience = $owner->experiences()->create(['status' => Experience::STATUS_PENDING]);
+    $v1 = scrum216ShowRevision($experience, 1, 'Primera versión aprobada', submitted: true);
+    scrum216ShowRevision($experience, 2, 'Segunda versión vigente', $submitted);
+    $v1->moderations()->create([
+        'moderator_id' => User::factory()->create()->id,
+        'decision' => Experience::STATUS_APPROVED,
+        'reviewed_at' => now(),
+    ]);
+    $labelled = '/<span data-experience-status-label[^>]*>.*?data-status="([a-z_]+)".*?<\/span>\s*<\/span>/s';
+
+    $historical = scrum216ShowPage($owner, $experience, $v1->id)->html();
+    $latest = scrum216ShowPage($owner, $experience)->html();
+
+    expect($historical)->toContain('data-historical', 'data-decision="approved"')
+        ->not->toContain('data-action="edit"')
+        ->not->toContain('data-submission-open')
+        ->not->toContain('data-action="delete"')
+        ->not->toContain('data-action="version"')
+        ->and(preg_match($labelled, $historical, $historicalStatus))->toBe(1)
+        ->and($historicalStatus[1])->toBe($expectedStatus);
+
+    expect($latest)->toContain('data-version-line="latest"', 'data-action="delete"')
+        ->not->toContain('data-action="version"')
+        ->and(preg_match($labelled, $latest, $latestStatus))->toBe(1)
+        ->and($latestStatus[1])->toBe($expectedStatus)
+        ->and(str_contains($latest, 'data-action="edit"'))->toBe(! $submitted)
+        ->and(str_contains($latest, 'data-submission-open'))->toBe(! $submitted);
+})->with([
+    'vigente en borrador' => [false, 'draft'],
+    'vigente enviada' => [true, 'in_review'],
+]);
+
 // --- Historial, moderaciones, parámetros y fotos ---
 
 it('muestra el historial en orden, con aria-current en la que se mira y la marca de vigente', function () {
