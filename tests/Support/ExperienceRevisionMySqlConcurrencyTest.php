@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Experiences\ExperienceVersionResult;
+use App\Actions\Experiences\PhotoChange;
 use App\Actions\Experiences\ResubmitApprovedExperience;
 use App\Actions\Experiences\StoreHatchConfigurations;
 use App\Actions\Experiences\StorePhoto;
@@ -8,11 +10,15 @@ use App\Actions\Experiences\SubmitExperienceRevision;
 use App\Actions\Experiences\UpdateExperienceRevision;
 use App\Actions\Experiences\UpdateExperienceRevisionContent;
 use App\Actions\Experiences\UpdateTechnicalInformation;
+use App\Actions\Experiences\VersionApprovedExperienceHatch;
+use App\Actions\Experiences\VersionApprovedExperienceParameters;
+use App\Actions\Experiences\VersionApprovedExperiencePhotos;
 use App\Actions\Moderations\ApproveExperienceRevision;
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\LaserTechnology;
 use App\Models\Material;
+use App\Models\Photo;
 use App\Models\User;
 use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
@@ -26,17 +32,25 @@ use Tests\TestCase;
 uses(TestCase::class);
 
 beforeEach(function () {
+    $schema = config('database.connections.mysql.database');
+    $expectedUuid = getenv('SCRUM_MYSQL_SERVER_UUID');
+
     if (DB::getDefaultConnection() !== 'mysql'
-        || config('database.connections.mysql.database') !== 'scrum243_testing'
+        || ! in_array($schema, ['scrum243_testing', 'scrum246_e3_testing'], true)
         || config('database.connections.mysql.host') !== '127.0.0.1'
         || filled(config('database.connections.mysql.url'))
+        || filled(config('database.connections.mysql.unix_socket'))
         || getenv('SCRUM243_ISOLATED_MYSQL') !== '1'
+        || ! is_string($expectedUuid)
+        || $expectedUuid === ''
         || ! function_exists('pcntl_fork')) {
-        $this->markTestSkipped('Requires opt-in, isolated scrum243_testing MySQL and pcntl.');
+        $this->markTestSkipped('Requires opt-in, an isolated diagnostic MySQL with known server UUID, and pcntl.');
     }
 
-    $server = DB::selectOne('SELECT VERSION() AS version, @@transaction_isolation AS isolation_level');
+    $server = DB::selectOne('SELECT VERSION() AS version, DATABASE() AS db, @@server_uuid AS uuid, @@transaction_isolation AS isolation_level');
     expect($server->version)->toStartWith('8.4.')
+        ->and($server->db)->toBe($schema)
+        ->and($server->uuid)->toBe($expectedUuid)
         ->and($server->isolation_level)->toBe('REPEATABLE-READ');
 
     $this->artisan('migrate:fresh', ['--no-interaction' => true])->assertSuccessful();
@@ -77,8 +91,10 @@ function runExperienceLockRace(
     ExperienceRevision $revision,
     bool $snapshot,
     Closure $parentWrite,
-    Closure $workerWrite
+    Closure $workerWrite,
+    ?array &$evidence = null
 ): array {
+    $expectedSubmittedAt = $revision->submitted_at?->toISOString();
     DB::disconnect();
     [$parentSocket, $childSocket] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
     stream_set_timeout($parentSocket, 15);
@@ -107,13 +123,19 @@ function runExperienceLockRace(
                 'id' => $session->id,
                 'isolation' => $session->isolation_level,
                 'observed_title' => $old?->title,
-                'observed_submitted_at' => $old?->submitted_at,
+                'observed_submitted_at' => $old?->submitted_at?->toISOString(),
+                'observed_status' => $old?->experience->status,
+                'observed_photos' => $old?->photos()->orderBy('id')->pluck('id')->all(),
+                'observed_parameters' => $old?->technicalParameters()->orderBy('id')->pluck('value')->all(),
+                'observed_hatch' => $old?->hatchConfigurations()->orderBy('id')->pluck('name')->all(),
             ], JSON_THROW_ON_ERROR)."\n");
 
             try {
                 $result = $workerWrite();
                 DB::commit();
-                $reply = ['outcome' => 'committed', 'title' => $result->title];
+                $reply = $result instanceof ExperienceVersionResult
+                    ? ['outcome' => 'committed', 'created' => $result->created, 'revision_id' => $result->revision->id]
+                    : ['outcome' => 'committed', 'title' => $result->title];
             } catch (AuthorizationException) {
                 DB::rollBack();
                 $reply = ['outcome' => 'denied'];
@@ -137,7 +159,7 @@ function runExperienceLockRace(
         $parentSession = DB::selectOne('SELECT CONNECTION_ID() AS id');
         DB::beginTransaction();
         Experience::query()->whereKey($revision->experience_id)->lockForUpdate()->firstOrFail();
-        $parentWrite();
+        $parentResult = $parentWrite();
         fwrite($parentSocket, "start\n");
         $worker = json_decode((string) fgets($parentSocket), true, flags: JSON_THROW_ON_ERROR);
 
@@ -146,21 +168,23 @@ function runExperienceLockRace(
 
         if ($snapshot) {
             expect($worker['observed_title'])->toBe($revision->title)
-                ->and($worker['observed_submitted_at'])->toBeNull();
+                ->and($worker['observed_submitted_at'])->toBe($expectedSubmittedAt);
         }
 
         $deadline = hrtime(true) + 5_000_000_000;
 
         do {
             $wait = DB::selectOne(<<<'SQL'
-                SELECT 1 AS waiting
+                SELECT requested.OBJECT_SCHEMA AS schema_name, requested.OBJECT_NAME AS table_name,
+                       requested.INDEX_NAME AS index_name, requested.LOCK_DATA AS lock_data,
+                       requested.LOCK_MODE AS lock_mode, requested.LOCK_STATUS AS lock_status
                 FROM performance_schema.data_lock_waits AS waits
                 JOIN performance_schema.threads AS waiter ON waiter.THREAD_ID = waits.REQUESTING_THREAD_ID
                 JOIN performance_schema.threads AS blocker ON blocker.THREAD_ID = waits.BLOCKING_THREAD_ID
                 JOIN performance_schema.data_locks AS requested
                   ON requested.ENGINE_LOCK_ID = waits.REQUESTING_ENGINE_LOCK_ID
                 WHERE waiter.PROCESSLIST_ID = ? AND blocker.PROCESSLIST_ID = ?
-                  AND requested.OBJECT_NAME = 'experiences'
+                  AND requested.OBJECT_SCHEMA = DATABASE() AND requested.OBJECT_NAME = 'experiences'
                 LIMIT 1
                 SQL, [$worker['id'], $parentSession->id]);
 
@@ -170,6 +194,14 @@ function runExperienceLockRace(
         } while ($wait === null && hrtime(true) < $deadline);
 
         expect($wait)->not->toBeNull('InnoDB must confirm the worker waits for the parent experience lock.');
+        $evidence = [
+            'parent' => (int) $parentSession->id,
+            'worker' => $worker,
+            'lock' => (array) $wait,
+            'parent_revision' => $parentResult instanceof ExperienceVersionResult
+                ? $parentResult->revision->id
+                : ($parentResult instanceof ExperienceRevision ? $parentResult->id : null),
+        ];
         DB::commit();
 
         return json_decode((string) fgets($parentSocket), true, flags: JSON_THROW_ON_ERROR);
@@ -452,3 +484,258 @@ test('submission checks a committed photo row and its physical file across a sna
     'snapshot after photo commit' => [false, true],
     'committed row with missing file' => [false, false],
 ]);
+
+function e3Parameters(string $value): array
+{
+    return [['name' => 'Índice sintético', 'value' => $value, 'value_type' => 'number', 'display_order' => 1]];
+}
+
+function e3Hatch(string $name): array
+{
+    return [['name' => $name, 'display_order' => 1, 'parameters' => e3Parameters('7')]];
+}
+
+function e3WriteCollections(User $owner, ExperienceRevision $source, string $value, string $name): void
+{
+    app(StoreTechnicalParameters::class)->execute($owner, $source, e3Parameters($value));
+    app(StoreHatchConfigurations::class)->execute($owner, $source, e3Hatch($name));
+}
+
+function e3Approve(User $owner, ExperienceRevision $source): void
+{
+    $moderator = User::factory()->create();
+    $moderator->assignRole('administrador');
+    app(SubmitExperienceRevision::class)->execute($owner, $source);
+    app(ApproveExperienceRevision::class)->execute($moderator, $source, 'Decisión sintética E3');
+}
+
+function e3ApprovedSource(): array
+{
+    [$owner, $experience, $source] = mysqlRevisionFixture();
+    e3WriteCollections($owner, $source, '10', 'Grupo original');
+    e3Approve($owner, $source);
+
+    return [$owner, $experience->fresh(), $source->fresh()];
+}
+
+function e3PhotoChange(string $label, int $width = 21): PhotoChange
+{
+    return PhotoChange::add([['file' => UploadedFile::fake()->image($label.'.png', $width, 8), 'alt_text' => $label]]);
+}
+
+function e3Version(User $owner, ExperienceRevision $source, string $operation, string $label): ExperienceRevision|ExperienceVersionResult
+{
+    return match ($operation) {
+        'parameters' => app(VersionApprovedExperienceParameters::class)->execute($owner, $source->experience_id, $source->id, e3Parameters($label)),
+        'hatch' => app(VersionApprovedExperienceHatch::class)->execute($owner, $source->experience_id, $source->id, e3Hatch($label)),
+        'photos' => app(VersionApprovedExperiencePhotos::class)->execute($owner, $source->experience_id, $source->id, e3PhotoChange($label, $label === 'Perdedora' ? 22 : 21)),
+        'scalar' => app(ResubmitApprovedExperience::class)->execute($owner, $source, ['title' => $label]),
+    };
+}
+
+function e3Photos(ExperienceRevision $revision): array
+{
+    $disk = Storage::disk((string) config('photos.disk'));
+
+    return $revision->photos()->orderBy('display_order')->orderBy('id')->get()->map(fn ($photo) => [
+        ...$photo->getAttributes(),
+        'sha256' => hash('sha256', $disk->get($photo->path)),
+    ])->all();
+}
+
+function e3History(ExperienceRevision $source): array
+{
+    $source = $source->fresh()->load(['technicalParameters', 'hatchConfigurations.hatchParameters', 'moderations']);
+
+    return ['revision' => $source->toArray(), 'photos' => e3Photos($source)];
+}
+
+function e3VerifyFiles(): void
+{
+    $disk = Storage::disk((string) config('photos.disk'));
+    $photos = Photo::with('experienceRevision')->get();
+    $paths = $photos->pluck('path')->sort()->values()->all();
+    $files = $disk->allFiles();
+    sort($files);
+    expect($files)->toBe($paths);
+    foreach ($photos as $photo) {
+        expect($photo->path)->toStartWith("experiences/{$photo->experienceRevision->experience_id}/revisions/{$photo->experience_revision_id}/")
+            ->and($disk->size($photo->path))->toBe($photo->file_size);
+    }
+}
+
+function e3ReadAfterCommit(string $case, array $evidence = []): void
+{
+    $previous = (int) DB::selectOne('SELECT CONNECTION_ID() AS id')->id;
+    DB::purge('mysql');
+    $session = DB::selectOne('SELECT CONNECTION_ID() AS id, @@transaction_isolation AS isolation_level');
+    $reader = (int) $session->id;
+    expect($reader)->not->toBe($previous)
+        ->and($session->isolation_level)->toBe('REPEATABLE-READ');
+
+    if ($evidence !== []) {
+        expect($reader)->not->toBe($evidence['parent'])
+            ->and($reader)->not->toBe($evidence['worker']['id']);
+    }
+
+    fwrite(STDOUT, 'E3 '.$case.' '.json_encode(['reader' => $reader, 'previous' => $previous, ...$evidence], JSON_THROW_ON_ERROR)."\n");
+}
+
+function e3VerifyTarget(ExperienceRevision $source, ?int $targetId): ExperienceRevision
+{
+    $experience = $source->experience()->firstOrFail();
+    $revisions = $experience->revisions()->orderBy('version_number')->get();
+    expect($revisions->pluck('version_number')->all())->toBe([1, 2])
+        ->and($revisions->pluck('id')->all())->toBe([$source->id, $targetId])
+        ->and($experience->status)->toBe(Experience::STATUS_PENDING);
+    $target = $revisions->last();
+    expect($target->submitted_at)->toBeNull()
+        ->and($target->moderations()->count())->toBe(0);
+
+    return $target;
+}
+
+function e3VerifyCopiedPhotos(ExperienceRevision $target, array $originals, string $label): void
+{
+    $photos = e3Photos($target);
+    expect($photos)->toHaveCount(count($originals) + 1);
+    foreach ($originals as $index => $original) {
+        expect($photos[$index]['id'])->not->toBe($original['id'])
+            ->and($photos[$index]['path'])->not->toBe($original['path'])
+            ->and($photos[$index]['sha256'])->toBe($original['sha256'])
+            ->and($photos[$index]['file_name'])->toBe($original['file_name'])
+            ->and($photos[$index]['alt_text'])->toBe($original['alt_text']);
+    }
+    $upload = UploadedFile::fake()->image($label.'.png', 21, 8);
+    expect(end($photos)['file_name'])->toBe($label.'.png')
+        ->and(end($photos)['sha256'])->toBe(hash('sha256', $upload->getContent()));
+}
+
+test('E3 concurrent effective requests leave only the winner', function (string $case, string $winner, string $loser) {
+    [$owner, , $source] = e3ApprovedSource();
+    $before = e3History($source);
+    $label = match ($winner) {
+        'parameters' => '15.5',
+        'hatch' => 'Grupo ganador',
+        'photos' => 'Ganadora',
+    };
+    $evidence = [];
+    $response = runExperienceLockRace(
+        $source,
+        true,
+        fn () => e3Version($owner, $source, $winner, $label),
+        fn () => e3Version($owner, $source, $loser, $loser === 'parameters' ? '99' : 'Perdedora'),
+        $evidence
+    );
+    e3ReadAfterCommit($case, $evidence);
+
+    expect($evidence['worker']['observed_status'])->toBe(Experience::STATUS_APPROVED)
+        ->and($response)->toBe(['outcome' => 'invalid', 'fields' => ['experience']])
+        ->and(e3History($source))->toBe($before);
+    $target = e3VerifyTarget($source, $evidence['parent_revision']);
+    expect($target->title)->toBe($source->title)
+        ->and($target->technicalParameters()->sole()->value)->toBe($winner === 'parameters' ? '15.5' : '10')
+        ->and($target->hatchConfigurations()->sole()->name)->toBe($winner === 'hatch' ? 'Grupo ganador' : 'Grupo original')
+        ->and($target->hatchConfigurations()->sole()->hatchParameters()->sole()->value)->toBe('7');
+    if ($winner === 'photos') {
+        e3VerifyCopiedPhotos($target, $before['photos'], $label);
+    } else {
+        expect(e3Photos($target))->toBe([]);
+    }
+    e3VerifyFiles();
+})->with([
+    ['A', 'parameters', 'parameters'],
+    ['B', 'hatch', 'parameters'],
+    ['C', 'photos', 'photos'],
+    ['D', 'photos', 'scalar'],
+]);
+
+test('E3 E equivalence preserves approval until an effective request', function () {
+    [$owner, , $source] = e3ApprovedSource();
+    $before = e3History($source);
+    $result = e3Version($owner, $source, 'parameters', '1e1');
+
+    e3ReadAfterCommit('E equivalent');
+    expect($result->created)->toBeFalse()
+        ->and($result->revision->id)->toBe($source->id)
+        ->and($source->experience()->firstOrFail()->status)->toBe(Experience::STATUS_APPROVED)
+        ->and($source->experience->revisions()->pluck('id')->all())->toBe([$source->id])
+        ->and(e3History($source))->toBe($before);
+    e3VerifyFiles();
+
+    $result = e3Version($owner, $source, 'parameters', '11');
+    e3ReadAfterCommit('E effective');
+    expect($result->created)->toBeTrue()
+        ->and(e3VerifyTarget($source, $result->revision->id)->technicalParameters()->sole()->value)->toBe('11')
+        ->and(e3History($source))->toBe($before);
+    e3VerifyFiles();
+});
+
+test('E3 F reads approved collections and photos after waiting with an older snapshot', function () {
+    [$owner, , $source] = mysqlRevisionFixture();
+    e3WriteCollections($owner, $source, '10', 'Grupo original');
+    $photo = $source->photos()->sole();
+    $approved = null;
+    $evidence = [];
+
+    $response = runExperienceLockRace(
+        $source,
+        true,
+        function () use ($owner, $source, &$approved): void {
+            e3WriteCollections($owner, $source, '12.5', 'Grupo definitivo');
+            app(StorePhoto::class)->execute($owner, $source, UploadedFile::fake()->image('definitiva.png', 19, 8));
+            e3Approve($owner, $source);
+            $approved = e3History($source);
+        },
+        fn () => e3Version($owner, $source, 'photos', 'Posterior'),
+        $evidence
+    );
+    e3ReadAfterCommit('F', $evidence);
+
+    expect($evidence['worker']['observed_status'])->toBe(Experience::STATUS_PENDING)
+        ->and($evidence['worker']['observed_parameters'])->toBe(['10'])
+        ->and($evidence['worker']['observed_hatch'])->toBe(['Grupo original'])
+        ->and($evidence['worker']['observed_photos'])->toBe([$photo->id])
+        ->and($response['outcome'])->toBe('committed')
+        ->and($response['created'])->toBeTrue()
+        ->and(e3History($source))->toBe($approved);
+    $target = e3VerifyTarget($source, $response['revision_id']);
+    expect($target->technicalParameters()->sole()->value)->toBe('12.5')
+        ->and($target->hatchConfigurations()->sole()->name)->toBe('Grupo definitivo')
+        ->and($target->hatchConfigurations()->sole()->hatchParameters()->sole()->value)->toBe('7');
+    e3VerifyCopiedPhotos($target, $approved['photos'], 'Posterior');
+    e3VerifyFiles();
+});
+
+test('E3 G compensates files after an outer MySQL rollback and allows retry', function () {
+    [$owner, $experience, $source] = e3ApprovedSource();
+    $before = e3History($source);
+    $abortedId = null;
+
+    expect(function () use ($owner, $source, $before, &$abortedId): void {
+        DB::transaction(function () use ($owner, $source, $before, &$abortedId): void {
+            $result = e3Version($owner, $source, 'photos', 'Revertida');
+            $abortedId = $result->revision->id;
+            e3VerifyCopiedPhotos($result->revision, $before['photos'], 'Revertida');
+            e3VerifyFiles();
+
+            throw new RuntimeException('Rollback fotográfico E3');
+        });
+    })->toThrow(RuntimeException::class, 'Rollback fotográfico E3');
+
+    e3ReadAfterCommit('G rollback');
+    expect($abortedId)->not->toBeNull()
+        ->and(ExperienceRevision::find($abortedId))->toBeNull()
+        ->and($experience->fresh()->status)->toBe(Experience::STATUS_APPROVED)
+        ->and($experience->revisions()->pluck('id')->all())->toBe([$source->id])
+        ->and(e3History($source))->toBe($before);
+    e3VerifyFiles();
+
+    $result = e3Version($owner, $source, 'photos', 'Reintento');
+    e3ReadAfterCommit('G retry');
+    expect($result->created)->toBeTrue()
+        ->and($result->revision->id)->not->toBe($abortedId)
+        ->and(e3History($source))->toBe($before);
+    e3VerifyCopiedPhotos(e3VerifyTarget($source, $result->revision->id), $before['photos'], 'Reintento');
+    e3VerifyFiles();
+});

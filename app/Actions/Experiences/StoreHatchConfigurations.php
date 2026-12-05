@@ -2,19 +2,22 @@
 
 namespace App\Actions\Experiences;
 
-use App\Models\Experience;
+use App\Concerns\Actions\Experiences\PersistsExperienceCollections;
 use App\Models\ExperienceRevision;
 use App\Models\HatchConfiguration;
 use App\Models\User;
 use App\Validators\HatchConfigurationsValidator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
+use RuntimeException;
 
 class StoreHatchConfigurations
 {
+    use PersistsExperienceCollections;
+
     public function __construct(
-        private readonly HatchConfigurationsValidator $hatchValidator
+        private readonly HatchConfigurationsValidator $hatchValidator,
+        private readonly LockExperienceRevision $writer = new LockExperienceRevision
     ) {}
 
     /**
@@ -37,63 +40,40 @@ class StoreHatchConfigurations
         ExperienceRevision $revision,
         array $configurations
     ): Collection {
+        [$experienceId, $revisionId] = $this->writer->identity($revision);
+
         return DB::transaction(function () use (
             $user,
-            $revision,
+            $experienceId,
+            $revisionId,
             $configurations
         ): Collection {
-            $experience = Experience::query()
-                ->whereKey($revision->experience_id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $currentRevision = $experience->revisions()
-                ->whereKey($revision->id)
-                ->firstOrFail();
-
-            Gate::forUser($user)->authorize(
-                'update',
-                $currentRevision
-            );
+            $currentRevision = $this->writer->editable($user, $experienceId, $revisionId);
 
             $validatedConfigurations = $this->hatchValidator
                 ->validate($configurations);
 
             foreach (
-                $currentRevision->hatchConfigurations()->get() as $configuration
+                $currentRevision->hatchConfigurations()->orderBy('id')->lockForUpdate()->get() as $configuration
             ) {
                 $configuration->hatchParameters()->delete();
-                $configuration->delete();
-            }
-
-            foreach ($validatedConfigurations as $configurationData) {
-                $configuration = $currentRevision
-                    ->hatchConfigurations()
-                    ->create([
-                        'name' => $configurationData['name'] ?? null,
-                        'observation' => $configurationData['observation'] ?? null,
-                        'display_order' => $configurationData['display_order'] ?? null,
-                    ]);
-
-                foreach ($configurationData['parameters'] as $parameter) {
-                    $configuration->hatchParameters()->create([
-                        'name' => $parameter['name'],
-                        'value' => $parameter['value'],
-                        'unit' => $parameter['unit'] ?? null,
-                        'value_type' => $parameter['value_type'],
-                        'display_order' => $parameter['display_order'] ?? null,
-                    ]);
+                if (! $configuration->delete()) {
+                    throw new RuntimeException('Hatch configuration deletion was cancelled.');
                 }
             }
+
+            $this->insertHatchConfigurations($currentRevision, $validatedConfigurations);
 
             return $currentRevision->hatchConfigurations()
                 ->with([
                     'hatchParameters' => fn ($query) => $query
                         ->orderBy('display_order')
-                        ->orderBy('id'),
+                        ->orderBy('id')
+                        ->lockForUpdate(),
                 ])
                 ->orderBy('display_order')
                 ->orderBy('id')
+                ->lockForUpdate()
                 ->get();
         });
     }

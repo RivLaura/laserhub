@@ -242,7 +242,19 @@ El formulario compartido confirma los cambios sobre la revisión aprobada vigent
 
 El mismo ID devuelto conserva la aprobación. Un ID diferente abre exactamente la revisión creada en la ruta visual de edición con `?revision=ID`. Sin selector se consulta la vigente; un selector explícito de una revisión histórica conserva la vista de solo lectura. El selector HTTP `revision_id` conserva su contrato.
 
-La operación conserva el historial y copia parámetros y Hatch. La revisión nueva se inicia sin fotos y requiere una fotografía válida propia para el envío independiente. El flujo actual requiere un cambio descriptivo o técnico escalar relevante. El versionado exclusivo de parámetros, Hatch o fotografías queda pendiente en una incidencia independiente del MVP.
+La operación conserva el historial y copia parámetros y Hatch. La revisión nueva se inicia sin fotos y requiere una fotografía válida propia para el envío independiente. El versionado escalar requiere un cambio descriptivo o técnico escalar relevante. El detalle propio de una aprobada vigente ofrece formularios independientes para escalares, parámetros, Hatch y fotografías. Cada confirmación aplica una sola sección u operación, y avisa si hay otros cambios preparados que se descartarían al navegar después de crear la revisión.
+
+`VersionApprovedExperienceParameters::execute(User $author, int $experienceId, int $sourceRevisionId, array $parameters): ExperienceVersionResult` y `VersionApprovedExperienceHatch::execute(User $author, int $experienceId, int $sourceRevisionId, array $configurations): ExperienceVersionResult` reciben el reemplazo completo de una colección. El resultado contiene `created` y `revision`. Una propuesta validada y equivalente devuelve `created = false` con la fuente exacta. Un cambio efectivo devuelve `created = true` con la nueva revisión. Si el origen dejó de ser la aprobada vigente, la operación se rechaza.
+
+La comparación conserva tipos, valores, observaciones, unidades, duplicados, orden visible y estructura Hatch. Una renumeración que conserva la secuencia, los IDs regenerados y las representaciones decimales equivalentes no generan versiones. La colección omitida por la operación se copia íntegra. El destino queda `pending`, con `submitted_at` nulo y sin fotos ni moderaciones heredadas. La fuente conserva su historial y archivos. Las rutas y cargas HTTP existentes conservan sus contratos.
+
+#### Versionado fotográfico interno
+
+`VersionApprovedExperiencePhotos::execute(User $author, int $experienceId, int $sourceRevisionId, PhotoChange $change): ExperienceVersionResult` confirma una sola acción sobre la aprobada vigente. `PhotoChange` distingue alta (un lote de archivos con metadatos opcionales), reemplazo, baja, orden y texto alternativo. Ante equivalencia devuelve la fuente con `created = false`. Un cambio efectivo devuelve el destino exacto con `created = true`, estado general `pending` y `submitted_at` nulo. El consumidor aplica su normalización habitual de texto alternativo antes de llamar a la Action.
+
+El destino tiene archivos e IDs propios. La comparación del reemplazo usa SHA-256, texto alternativo efectivo y orden visible. C3-R01 comprueba la estructura de PNG, JPEG y WebP sobre datos comprimidos. Esta comprobación no garantiza la decodificación integral de un flujo de píxeles corrupto. Si una foto retenida no puede leerse o validarse, la operación se rechaza. Una baja o un reemplazo puede excluir esa foto sin tocar la fuente. Al eliminar la última foto, el requisito de evidencia se comprueba en el envío posterior.
+
+La operación se invoca normalmente como transacción principal. Si participa en una transacción exterior de la misma conexión Laravel, los archivos nuevos se compensan si esa transacción revierte. Una falla posterior al commit no borra los archivos confirmados. El disco y la base de datos son sistemas distintos. Las fallas de limpieza se reportan y una interrupción del proceso puede dejar archivos nuevos sin registros.
 
 ### DELETE `/my-experiences/{experience}`
 

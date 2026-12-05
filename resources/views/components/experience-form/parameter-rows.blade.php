@@ -22,6 +22,8 @@
     'context' => null,
     'itemLabel' => __('Parámetro'),
     'max' => null,
+    'move' => null,
+    'preserveStringType' => false,
 ])
 
 @php
@@ -35,6 +37,7 @@
              Mover el mismo elemento y cambiarle wire:model deja activo el enlace viejo (parameters.N anterior). --}}
         <fieldset
             wire:key="{{ $model }}-{{ $row['uid'] }}-{{ $index }}"
+            @if ($move) id="version-collection-row-{{ $row['uid'] }}" @endif
             class="min-w-0 rounded-lg border border-slate-200 p-4 dark:border-zinc-700"
         >
             <legend class="px-1 text-sm font-semibold text-[#172554] dark:text-zinc-100">
@@ -55,6 +58,9 @@
                     <flux:select.option value="number">{{ __('Número') }}</flux:select.option>
                     <flux:select.option value="boolean">{{ __('Sí/No') }}</flux:select.option>
                     <flux:select.option value="text">{{ __('Texto') }}</flux:select.option>
+                    @if ($preserveStringType)
+                        <flux:select.option value="string">{{ __('Cadena de texto') }}</flux:select.option>
+                    @endif
                 </flux:select>
 
                 @if (($row['value_type'] ?? 'number') === 'boolean')
@@ -100,7 +106,16 @@
                 @endif
             </div>
 
-            <div class="mt-3 flex justify-end">
+            <div class="mt-3 flex flex-wrap justify-end gap-2">
+                @if ($move)
+                    <x-experience-form.collection-order-buttons
+                        :up="$move.'('.$prefixArgs.$index.', -1)'"
+                        :down="$move.'('.$prefixArgs.$index.', 1)'"
+                        :first="$loop->first"
+                        :last="$loop->last"
+                        :label="$itemLabel.' '.$loop->iteration"
+                    />
+                @endif
                 <flux:button
                     type="button"
                     variant="ghost"

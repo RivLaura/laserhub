@@ -2,57 +2,59 @@
 
 namespace App\Actions\Experiences;
 
-use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\Photo;
 use App\Models\User;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
 
 class DeleteExperiencePhoto
 {
+    public function __construct(
+        private readonly LockExperienceRevision $writer = new LockExperienceRevision
+    ) {}
+
     public function execute(
         User $user,
         ExperienceRevision $revision,
         Photo $photo
     ): void {
+        [$experienceId, $revisionId] = $this->writer->identity($revision);
+        [$photoRevisionId, $photoId] = $this->writer->identity($photo);
+
+        if ($photoRevisionId !== $revisionId) {
+            throw (new ModelNotFoundException)->setModel(Photo::class);
+        }
+
         DB::transaction(function () use (
             $user,
-            $revision,
-            $photo
+            $experienceId,
+            $revisionId,
+            $photoId
         ): void {
-            $experience = Experience::query()
-                ->whereKey($revision->experience_id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $currentRevision = $experience->revisions()
-                ->whereKey($revision->id)
-                ->firstOrFail();
-
-            Gate::forUser($user)->authorize(
-                'update',
-                $currentRevision
-            );
+            $currentRevision = $this->writer->editable($user, $experienceId, $revisionId);
 
             $currentPhoto = $currentRevision->photos()
-                ->whereKey($photo->id)
+                ->whereKey($photoId)
+                ->lockForUpdate()
                 ->firstOrFail();
 
             $path = $currentPhoto->path;
 
             $expectedDirectory = sprintf(
                 'experiences/%d/revisions/%d/',
-                $experience->id,
+                $experienceId,
                 $currentRevision->id
             );
 
             // Eliminar primero el registro dentro
             // de la transacción.
-            $currentPhoto->delete();
+            if (! $currentPhoto->delete()) {
+                throw new RuntimeException('Photo deletion was cancelled.');
+            }
 
             // No permitir que una ruta almacenada
             // incorrectamente borre archivos ajenos.
@@ -80,6 +82,10 @@ class DeleteExperiencePhoto
             DB::afterCommit(
                 static function () use ($path): void {
                     try {
+                        if (Photo::query()->where('path', $path)->exists()) {
+                            return;
+                        }
+
                         $disk = Storage::disk(
                             (string) config('photos.disk')
                         );

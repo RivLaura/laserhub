@@ -2,19 +2,21 @@
 
 namespace App\Actions\Experiences;
 
-use App\Models\Experience;
+use App\Concerns\Actions\Experiences\PersistsExperienceCollections;
 use App\Models\ExperienceRevision;
 use App\Models\TechnicalParameter;
 use App\Models\User;
 use App\Validators\TechnicalParametersValidator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 
 class StoreTechnicalParameters
 {
+    use PersistsExperienceCollections;
+
     public function __construct(
-        private readonly TechnicalParametersValidator $parametersValidator
+        private readonly TechnicalParametersValidator $parametersValidator,
+        private readonly LockExperienceRevision $writer = new LockExperienceRevision
     ) {}
 
     /**
@@ -33,44 +35,27 @@ class StoreTechnicalParameters
         ExperienceRevision $revision,
         array $parameters
     ): Collection {
+        [$experienceId, $revisionId] = $this->writer->identity($revision);
+
         return DB::transaction(function () use (
             $user,
-            $revision,
+            $experienceId,
+            $revisionId,
             $parameters
         ): Collection {
-            $experience = Experience::query()
-                ->whereKey($revision->experience_id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $currentRevision = $experience->revisions()
-                ->whereKey($revision->id)
-                ->firstOrFail();
-
-            Gate::forUser($user)->authorize(
-                'update',
-                $currentRevision
-            );
+            $currentRevision = $this->writer->editable($user, $experienceId, $revisionId);
 
             $validatedParameters = $this->parametersValidator
                 ->validate($parameters);
 
             $currentRevision->technicalParameters()->delete();
 
-            foreach ($validatedParameters as $parameter) {
-                $currentRevision->technicalParameters()->create([
-                    'name' => $parameter['name'],
-                    'value' => $parameter['value'],
-                    'unit' => $parameter['unit'] ?? null,
-                    'value_type' => $parameter['value_type'],
-                    'observation' => $parameter['observation'] ?? null,
-                    'display_order' => $parameter['display_order'] ?? null,
-                ]);
-            }
+            $this->insertTechnicalParameters($currentRevision, $validatedParameters);
 
             return $currentRevision->technicalParameters()
                 ->orderBy('display_order')
                 ->orderBy('id')
+                ->lockForUpdate()
                 ->get();
         });
     }

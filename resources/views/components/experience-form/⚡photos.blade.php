@@ -1,16 +1,21 @@
 <?php
 
 use App\Actions\Experiences\DeleteExperiencePhoto;
+use App\Actions\Experiences\GetOwnExperienceDetail;
+use App\Actions\Experiences\PhotoChange;
 use App\Actions\Experiences\ListRevisionPhotos;
 use App\Actions\Experiences\ReorderExperiencePhotos;
 use App\Actions\Experiences\ReplacePhoto;
 use App\Actions\Experiences\ResolveEditableExperienceRevision;
 use App\Actions\Experiences\StorePhoto;
 use App\Actions\Experiences\UpdateExperiencePhotoMetadata;
+use App\Actions\Experiences\VersionApprovedExperiencePhotos;
+use App\Concerns\RedirectsToExperienceVersion;
 use App\Models\ExperienceRevision;
 use App\Models\Photo;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -30,6 +35,7 @@ use Livewire\WithFileUploads;
  */
 new class extends Component
 {
+    use RedirectsToExperienceVersion;
     use WithFileUploads;
 
     #[Locked]
@@ -40,6 +46,24 @@ new class extends Component
 
     #[Locked]
     public bool $canEdit = false;
+
+    #[Locked]
+    public bool $versioning = false;
+
+    /** @var list<int> */
+    #[Locked]
+    public array $preparedOrder = [];
+
+    #[Locked]
+    public ?string $pendingPhotoOperation = null;
+
+    #[Locked]
+    public ?int $pendingPhotoId = null;
+
+    /** @var array{path?: string, draft?: string|list<int>} */
+    #[Locked]
+    public array $photoVersionEquivalent = [];
+
 
     /**
      * Fotos ya guardadas en la revisión, con la miniatura (v), el nombre, el tamaño y el texto alternativo,
@@ -106,11 +130,16 @@ new class extends Component
      * ListRevisionPhotos, que autoriza con `view`: así el montaje funciona también en solo lectura. No se usa
      * ResolveEditableExperienceRevision porque con can_edit=false daría 403.
      */
-    public function mount(int $experienceId, int $revisionId, bool $canEdit, ListRevisionPhotos $listRevisionPhotos): void
+    public function mount(int $experienceId, int $revisionId, bool $canEdit, ListRevisionPhotos $listRevisionPhotos, bool $versioning = false): void
     {
         $this->experienceId = $experienceId;
         $this->revisionId = $revisionId;
-        $this->canEdit = $canEdit;
+        $this->versioning = $versioning;
+        if ($versioning) {
+            $detail = app(GetOwnExperienceDetail::class)->execute($this->user(), $experienceId, $revisionId);
+            abort_unless($detail['can_start_new_revision'], 403);
+        }
+        $this->canEdit = $versioning || $canEdit;
 
         $revision = ExperienceRevision::query()
             ->whereKey($revisionId)
@@ -119,11 +148,14 @@ new class extends Component
 
         $this->stored = $this->storedFrom($listRevisionPhotos->execute($this->user(), $revision));
         $this->syncAltTexts();
+        if ($versioning) {
+            $this->preparedOrder = array_column($this->stored, 'id');
+        }
     }
 
     /**
      * Con `multiple`, Livewire suma las fotos nuevas a la selección (no la reemplaza). Los errores y el
-     * resultado del intento anterior ya no corresponden: se limpian.
+     * resultado de la carga anterior ya no corresponden: se limpian.
      */
     public function updatedPhotos(): void
     {
@@ -158,6 +190,12 @@ new class extends Component
         if ($this->photos === []) {
             // Mismo mensaje que usa el backend para el archivo faltante.
             $this->addError('photos', __('experiences.photo_required'));
+
+            return;
+        }
+
+        if ($this->versioning) {
+            $this->requestPhotoVersion('add');
 
             return;
         }
@@ -218,15 +256,18 @@ new class extends Component
         $this->resetErrorBag("altTexts.{$photoId}");
         $this->altTextSavedId = null;
 
+        if ($this->versioning) {
+            $this->requestPhotoVersion('alt', $photoId);
+
+            return;
+        }
+
         $user = $this->user();
         $revision = $resolveRevision->execute($user, $this->experienceId, $this->revisionId);
         $photo = $revision->photos()->findOrFail($photoId);
 
-        $draft = $this->altTexts[$photoId] ?? null;
-        $value = is_string($draft) ? $draft : '';
-
         try {
-            $updateMetadata->execute($user, $revision, $photo, ['alt_text' => trim($value) === '' ? null : $value]);
+            $updateMetadata->execute($user, $revision, $photo, ['alt_text' => $this->altTextDraft($photoId)]);
         } catch (ValidationException $exception) {
             // El backend usa la clave alt_text: se muestra bajo el campo de esa foto.
             $this->addError("altTexts.{$photoId}", (string) Arr::first(Arr::flatten($exception->errors())));
@@ -245,6 +286,12 @@ new class extends Component
         $this->clearNotices();
 
         if (! in_array($photoId, array_column($this->stored, 'id'), true)) {
+            return;
+        }
+
+        if ($this->versioning) {
+            $this->requestPhotoVersion('delete', $photoId);
+
             return;
         }
 
@@ -267,6 +314,8 @@ new class extends Component
         DeleteExperiencePhoto $deletePhoto,
         ListRevisionPhotos $listRevisionPhotos,
     ): void {
+        abort_if($this->versioning, 403);
+
         $photoId = $this->confirmingDeletePhotoId;
         $this->clearNotices();
 
@@ -320,6 +369,12 @@ new class extends Component
 
         if (! $file instanceof TemporaryUploadedFile) {
             $this->addError($key, __('experiences.photo_required'));
+
+            return;
+        }
+
+        if ($this->versioning) {
+            $this->requestPhotoVersion('replace', $photoId);
 
             return;
         }
@@ -387,7 +442,7 @@ new class extends Component
         ReorderExperiencePhotos $reorderPhotos,
         ListRevisionPhotos $listRevisionPhotos,
     ): void {
-        $ids = array_column($this->stored, 'id');
+        $ids = $this->versioning ? $this->preparedOrder : array_column($this->stored, 'id');
         $index = array_search($photoId, $ids, true);
 
         if ($index === false || ! isset($ids[$index + $offset])) {
@@ -397,6 +452,14 @@ new class extends Component
         $this->clearNotices();
 
         [$ids[$index], $ids[$index + $offset]] = [$ids[$index + $offset], $ids[$index]];
+
+        if ($this->versioning) {
+            $this->preparedOrder = $ids;
+            $this->movedPhotoId = $photoId;
+            $this->dispatch('photo-moved', id: $photoId, direction: $direction);
+
+            return;
+        }
 
         $user = $this->user();
         $revision = $resolveRevision->execute($user, $this->experienceId, $this->revisionId);
@@ -415,6 +478,143 @@ new class extends Component
         $this->syncAltTexts();
         $this->movedPhotoId = $photoId;
         $this->dispatch('photo-moved', id: $photoId, direction: $direction);
+    }
+
+    private function altTextDraft(int $photoId): ?string
+    {
+        $value = $this->altTexts[$photoId] ?? null;
+
+        if ($this->versioning) {
+            $original = collect($this->stored)->firstWhere('id', $photoId)['alt_text'] ?? null;
+            if ($value === (string) $original) {
+                return $original;
+            }
+        }
+
+        return is_string($value) && trim($value) !== '' ? $value : null;
+    }
+
+    public function requestPhotoOrder(): void
+    {
+        abort_unless($this->versioning, 403);
+        $this->requestPhotoVersion('reorder');
+    }
+
+    public function removeVersionReplacement(int $photoId): void
+    {
+        abort_unless($this->versioning, 403);
+        unset($this->replacement[$photoId]);
+        $this->resetErrorBag("replacement.{$photoId}");
+    }
+
+    private function requestPhotoVersion(string $operation, ?int $id = null): void
+    {
+        abort_if($id !== null && ! in_array($id, array_column($this->stored, 'id'), true), 404);
+
+        $this->pendingPhotoOperation = $operation;
+        $this->pendingPhotoId = $id;
+        $this->modal('confirm-photo-version')->show();
+    }
+
+    public function cancelPhotoVersion(): void
+    {
+        $this->pendingPhotoOperation = null;
+        $this->pendingPhotoId = null;
+    }
+
+    public function confirmPhotoVersion(VersionApprovedExperiencePhotos $version): void
+    {
+        $operation = $this->pendingPhotoOperation;
+        $id = $this->pendingPhotoId;
+        abort_unless($this->versioning && $operation !== null, 403);
+
+        $this->cancelPhotoVersion();
+        $this->modal('confirm-photo-version')->close();
+        $this->photoVersionEquivalent = [];
+        $bag = match ($operation) {
+            'add' => ['photos', 'photos.*'],
+            'alt' => ["altTexts.{$id}"],
+            'replace' => ["replacement.{$id}"],
+            'reorder' => ['order'],
+            default => [],
+        };
+        $this->resetErrorBag(['photoVersion', 'photoVersion.*', ...$bag]);
+
+        try {
+            $change = match ($operation) {
+                'add' => PhotoChange::add(array_map(function (mixed $file): array {
+                    if (! $file instanceof TemporaryUploadedFile) {
+                        throw ValidationException::withMessages(['photos' => __('experiences.photo_invalid_file')]);
+                    }
+
+                    return ['file' => $file];
+                }, $this->photos)),
+                'replace' => PhotoChange::replace($id, $this->versionReplacement($id)),
+                'delete' => PhotoChange::delete($id),
+                'alt' => PhotoChange::altText($id, $this->altTextDraft($id)),
+                'reorder' => PhotoChange::reorder($this->preparedOrder),
+            };
+            $result = $version->execute($this->user(), $this->experienceId, $this->revisionId, $change);
+        } catch (ValidationException $error) {
+            $this->showPhotoVersionErrors($error, $operation, $id);
+
+            return;
+        } catch (ModelNotFoundException $error) {
+            throw $error;
+        } catch (RuntimeException $error) {
+            report($error);
+            $this->addError('photoVersion.persistence', __('No pudimos guardar la nueva versión. Tus cambios siguen preparados.'));
+            $this->dispatch('photo-version-invalid');
+
+            return;
+        }
+
+        if ($result->created) {
+            $this->redirectToCreatedVersion($result->revision, hasPhotos: $result->revision->photos()->exists());
+        } else {
+            $this->photoVersionEquivalent = match ($operation) {
+                'alt' => ['path' => "altTexts.{$id}", 'draft' => (string) ($this->altTexts[$id] ?? '')],
+                'replace' => ['path' => "replacement.{$id}", 'draft' => $this->versionReplacement($id)->serializeForLivewireResponse()],
+                'reorder' => ['path' => 'preparedOrder', 'draft' => $this->preparedOrder],
+                default => [],
+            };
+        }
+    }
+
+    private function versionReplacement(int $id): TemporaryUploadedFile
+    {
+        $file = $this->replacement[$id] ?? null;
+        if (! $file instanceof TemporaryUploadedFile) {
+            throw ValidationException::withMessages(['photo' => __('experiences.photo_required')]);
+        }
+
+        return $file;
+    }
+
+    private function showPhotoVersionErrors(ValidationException $error, string $operation, ?int $id): void
+    {
+        foreach ($error->errors() as $field => $messages) {
+            if (in_array($field, ['experience', 'revision'], true)) {
+                $this->addError('photoVersion.conflict', __('La revisión de origen cambió o ya no está aprobada. Consultá la versión vigente.'));
+
+                continue;
+            }
+
+            $key = match (true) {
+                $operation === 'add' && preg_match('/^photos\.(\d+)\./', $field, $matches) === 1 => 'photos.'.$matches[1],
+                $operation === 'add' && $field === 'photos' => 'photos',
+                $operation === 'replace' && $field === 'photo' => "replacement.{$id}",
+                $operation === 'alt' && $field === 'alt_text' => "altTexts.{$id}",
+                $field === 'photo_ids' => 'order',
+                default => 'photoVersion',
+            };
+
+            foreach ($messages as $message) {
+                $this->addError($key, $message);
+            }
+        }
+
+        $this->dispatch('photo-version-invalid');
     }
 
     /** SCRUM-93 — Los avisos de la lista, del reemplazo y del orden corresponden solo a la última acción. */
@@ -488,6 +688,8 @@ new class extends Component
         return rtrim(rtrim(number_format($value, 1, ',', '.'), '0'), ',').' '.$unit;
     };
     $maxSize = $formatSize((int) config('photos.max_size_kb') * 1024);
+    $storedById = array_column($stored, null, 'id');
+    $displayed = $versioning ? array_map(fn (int $id): array => $storedById[$id], $preparedOrder) : $stored;
     $accept = implode(',', (array) config('photos.allowed_mime_types'));
     // Errores de la subida temporal de Livewire (por ejemplo, un archivo de más de 12 MB): llegan como
     // photos.N de un archivo que no entró a la selección, así que se muestran bajo el selector.
@@ -498,7 +700,53 @@ new class extends Component
         ->all();
 @endphp
 
-<div class="grid gap-5">
+<div
+    class="grid min-w-0 gap-5"
+    @if ($versioning)
+        data-version-photos
+        x-data="{
+            uploads: {},
+            photoDrafts(wire) {
+                const entries = {
+                    'photo:add': wire.photos.length > 0,
+                    'photo:reorder': JSON.stringify(wire.preparedOrder) !== JSON.stringify(wire.stored.map(photo => photo.id)),
+                };
+                for (const photo of wire.stored) {
+                    const alt = String(wire.altTexts[photo.id] ?? '');
+                    const effectiveAlt = alt === String(photo.alt_text ?? '') ? photo.alt_text : (alt.trim() === '' ? null : alt);
+                    entries['photo:alt:' + photo.id] = effectiveAlt !== photo.alt_text;
+                    entries['photo:replace:' + photo.id] = Boolean(wire.replacement[photo.id]);
+                }
+                return entries;
+            },
+            trackUpload(event, pending) {
+                const input = event.target.getAttribute('wire:model');
+                if (input) this.uploads[input] = pending;
+            }
+        }"
+        x-effect="$dispatch('experience-version-drafts', { group: 'photos', entries: photoDrafts($wire) })"
+        x-effect="$dispatch('experience-version-drafts', { group: 'uploads', entries: { uploading: Object.values(uploads).some(Boolean) } })"
+        x-on:livewire-upload-start="trackUpload($event, true)"
+        x-on:livewire-upload-finish="trackUpload($event, false)"
+        x-on:livewire-upload-error="trackUpload($event, false)"
+        x-on:livewire-upload-cancel="trackUpload($event, false)"
+        x-on:photo-version-invalid="$nextTick(() => $el.querySelector('[data-version-alert], [aria-invalid=true]')?.focus())"
+    @endif
+>
+    @if ($versioning)
+        <x-experience-form.version-feedback
+            section="photoVersion"
+            :experience-id="$experienceId"
+            :equivalent="$photoVersionEquivalent !== []"
+            x-show="$wire.photoVersionEquivalent.path && JSON.stringify($wire.$get($wire.photoVersionEquivalent.path)) === JSON.stringify($wire.photoVersionEquivalent.draft)"
+        />
+        @if (! $errors->hasAny(['photoVersion', 'photoVersion.*']) && $errors->hasAny(['photos', 'photos.*', 'altTexts.*', 'replacement.*', 'order']))
+            <p data-version-alert role="alert" tabindex="-1" class="text-sm font-medium text-red-800 focus-visible:outline-2 dark:text-red-200">
+                {{ __('No pudimos confirmar el cambio fotográfico. Revisá los mensajes junto a cada control.') }}
+            </p>
+        @endif
+    @endif
+
     <p data-photo-requirement class="rounded-lg border border-[#3156A3]/30 bg-[#3156A3]/5 px-4 py-3 text-sm leading-relaxed text-[#172554] dark:border-[#93c5fd]/40 dark:bg-[#93c5fd]/10 dark:text-zinc-100">
         {{ __('Para enviar la experiencia a revisión vas a necesitar al menos una fotografía del resultado.') }}
     </p>
@@ -525,9 +773,9 @@ new class extends Component
                 <p data-delete-done class="text-sm font-medium text-emerald-700 dark:text-emerald-300">{{ __('Fotografía borrada.') }}</p>
             @elseif ($listNotice === 'missing')
                 <p data-delete-missing class="text-sm font-medium text-[#334155] dark:text-zinc-200">{{ __('Esa fotografía ya no estaba en la revisión (quizá se borró en otra pestaña). Actualizamos el listado.') }}</p>
-            @elseif ($movedPhotoId !== null && ($movedIndex = array_search($movedPhotoId, array_column($stored, 'id'), true)) !== false)
+            @elseif ($movedPhotoId !== null && ($movedIndex = array_search($movedPhotoId, array_column($displayed, 'id'), true)) !== false)
                 <p data-move-done data-position="{{ $movedIndex + 1 }}" class="text-sm font-medium text-[#334155] dark:text-zinc-200">
-                    {{ __(':name: posición :position de :total.', ['name' => $stored[$movedIndex]['file_name'], 'position' => $movedIndex + 1, 'total' => count($stored)]) }}
+                    {{ __(':name: posición :position de :total.', ['name' => $displayed[$movedIndex]['file_name'], 'position' => $movedIndex + 1, 'total' => count($stored)]) }}
                 </p>
             @endif
         </div>
@@ -549,10 +797,18 @@ new class extends Component
             <ul
                 data-stored-photos
                 x-data
-                x-on:photo-moved.window="$nextTick(() => document.getElementById(`photo-move-${$event.detail.direction}-${$event.detail.id}`)?.focus())"
+                x-on:photo-moved.window="$nextTick(() => {
+                    const { id, direction } = $event.detail;
+                    const button = document.getElementById(`photo-move-${direction}-${id}`);
+                    if (button?.disabled && @js($versioning)) {
+                        document.getElementById(`photo-move-${direction === 'up' ? 'down' : 'up'}-${id}`)?.focus();
+                    } else {
+                        button?.focus();
+                    }
+                })"
                 class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
             >
-                @foreach ($stored as $photo)
+                @foreach ($displayed as $photo)
                     <li wire:key="stored-photo-{{ $photo['id'] }}" data-photo-id="{{ $photo['id'] }}" class="grid min-w-0 gap-2 rounded-lg border border-slate-200 p-3 dark:border-zinc-700">
                         {{-- SCRUM-93 — Tarjeta solo de presentación; el estado y los métodos siguen acá. --}}
                         <x-experience-form.stored-photo-card
@@ -564,10 +820,17 @@ new class extends Component
                             :replaced="$replacedPhotoId === $photo['id']"
                             :size-label="$formatSize($photo['file_size'])"
                             :accept="$accept"
+                            :versioning="$versioning"
+                            :prepared-replacement="$versioning ? ($replacement[$photo['id']] ?? null) : null"
                         />
                     </li>
                 @endforeach
             </ul>
+            @if ($versioning && $preparedOrder !== array_column($stored, 'id'))
+                <flux:button type="button" wire:click="requestPhotoOrder" wire:loading.attr="disabled" class="min-h-11 sm:justify-self-end">
+                    {{ __('Revisar nuevo orden') }}
+                </flux:button>
+            @endif
         @endif
     </div>
 
@@ -684,7 +947,7 @@ new class extends Component
                     wire:target="photos,uploadPhotos"
                     x-bind:disabled="uploading"
                 >
-                    <span wire:loading.remove wire:target="uploadPhotos">{{ __('Subir fotografías') }}</span>
+                    <span wire:loading.remove wire:target="uploadPhotos">{{ $versioning ? __('Revisar fotografías seleccionadas') : __('Subir fotografías') }}</span>
                     <span wire:loading wire:target="uploadPhotos">{{ __('Subiendo…') }}</span>
                 </flux:button>
             </div>
@@ -692,7 +955,37 @@ new class extends Component
     @endif
 
     {{-- SCRUM-93 — Un solo modal de confirmación para todas las fotos (scope: este componente). --}}
-    @if ($canEdit)
+    @if ($versioning)
+        @php
+            $operation = 'photo:'.$pendingPhotoOperation.($pendingPhotoId !== null ? ':'.$pendingPhotoId : '');
+            $selectedPhoto = $storedById[$pendingPhotoId] ?? null;
+        @endphp
+        <flux:modal name="confirm-photo-version" wire:close="cancelPhotoVersion" class="w-full max-w-md">
+            <div wire:key="photo-version-review-{{ $operation }}" class="grid gap-4">
+                <flux:heading size="lg">
+                    {{ match ($pendingPhotoOperation) {
+                        'add' => __('¿Agregar las fotografías seleccionadas?'),
+                        'replace' => __('¿Reemplazar la fotografía?'),
+                        'delete' => __('¿Excluir la fotografía de la nueva versión?'),
+                        'reorder' => __('¿Confirmar el nuevo orden?'),
+                        'alt' => __('¿Confirmar el cambio de texto alternativo?'),
+                        default => __('Confirmar cambios de fotografías'),
+                    } }}
+                </flux:heading>
+                @if ($selectedPhoto !== null)
+                    <flux:text class="break-all">{{ $selectedPhoto['file_name'] }}</flux:text>
+                @endif
+                <flux:text>{{ __('Un cambio efectivo creará una versión con sus propios archivos de fotografía y retirará temporalmente la publicación en la comunidad y el asistente. Podrás enviarla a moderación después.') }}</flux:text>
+                @if ($pendingPhotoOperation === 'delete')
+                    <flux:text>{{ __('Se conservará el archivo de la revisión histórica.') }}</flux:text>
+                    @if (count($stored) === 1)
+                        <flux:text>{{ __('Es la única fotografía. Vas a necesitar incorporar una válida antes de enviar la nueva versión.') }}</flux:text>
+                    @endif
+                @endif
+                <x-experience-form.version-confirmation-actions :operation="$operation" method="confirmPhotoVersion" />
+            </div>
+        </flux:modal>
+    @elseif ($canEdit)
         @php
             $pendingDelete = collect($stored)->firstWhere('id', $confirmingDeletePhotoId);
         @endphp
