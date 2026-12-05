@@ -73,6 +73,29 @@ Respuesta paginada de Laravel. Filtros de consulta opcionales:
 
 Cada elemento de `data` contiene `id`, `status`, `created_at`, `updated_at`, `latest_revision` (`id`, `version_number`, `title`, `submitted_at`), `can_edit` y `can_start_new_revision`.
 
+El listado propio añade dos campos por fila y conserva las claves anteriores, los filtros, el ordenamiento y la paginación:
+
+- `can_create_correction` (`boolean`). Es verdadero cuando la autorización `correctRejected` permite al propietario verificado gestionar la experiencia activa y la revisión vigente tiene una decisión de rechazo. Una corrección vigente sin moderación hace que la bandera sea falsa.
+- `latest_rejection` (`object|null`). Resume la moderación rechazada de la revisión de mayor número de versión que recibió un rechazo. En caso de registros históricos múltiples para esa revisión, prevalece la fecha de moderación más reciente y luego el ID del registro más alto. El resumen sigue disponible al preparar, reenviar o aprobar una revisión posterior y apunta siempre a la revisión rechazada. Es `null` cuando no hubo rechazos.
+
+Estos campos se devuelven únicamente al propietario verificado con permiso de gestión en el listado propio. El resumen devuelve `revision_id` y `version_number` como enteros, `decision` como la cadena `"rejected"`, `reason` y `observation` como cadenas o `null` y `reviewed_at` como fecha ISO 8601 en JSON.
+
+En una experiencia que ya tiene una corrección sin moderar, los campos añadidos pueden ser:
+
+```json
+{
+  "can_create_correction": false,
+  "latest_rejection": {
+    "revision_id": 123,
+    "version_number": 1,
+    "decision": "rejected",
+    "reason": "Falta detalle técnico",
+    "observation": null,
+    "reviewed_at": "2026-12-05T14:30:00.000000Z"
+  }
+}
+```
+
 Ejemplo: `GET /my-experiences?status=pending&search=MDF&per_page=10&page=1`.
 
 ### GET `/my-experiences/{experience}`

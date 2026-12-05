@@ -5,12 +5,18 @@
  * Las aserciones usan data-*, href, aria-current, base de datos y códigos de estado; no dependen del idioma.
  */
 
+use App\Actions\Experiences\ListApprovedExperiences;
+use App\Actions\Moderations\RejectExperienceRevision;
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
+use App\Services\Ai\Knowledge\PublishableExperiences;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -86,6 +92,238 @@ function scrum216ShowPage(User $user, Experience $experience, ?int $revision = n
         ->actingAs($user)
         ->test('pages::my-experiences.show', ['experience' => $experience->id]);
 }
+
+/** @return array{Experience, ExperienceRevision} */
+function scrum217ShowRejected(User $owner, bool $withEarlierRevision = false): array
+{
+    $experience = $owner->experiences()->create(['status' => Experience::STATUS_REJECTED]);
+    if ($withEarlierRevision) {
+        scrum216ShowRevision($experience, 1, 'Revisión histórica', submitted: true);
+    }
+    $revision = scrum216ShowRevision($experience, $withEarlierRevision ? 2 : 1, 'Revisión rechazada', submitted: true);
+    $revision->moderations()->create([
+        'moderator_id' => User::factory()->create()->id,
+        'decision' => Experience::STATUS_REJECTED,
+        'reason' => 'Indicar el material utilizado',
+        'reviewed_at' => now(),
+    ]);
+
+    return [$experience, $revision];
+}
+
+it('completa el circuito de corrección y reenvío y conserva cada rechazo para la siguiente corrección', function () {
+    $owner = scrum216ShowAuthor();
+    [$experience, $source] = scrum217ShowRejected($owner);
+    $disk = Storage::fake((string) config('photos.disk'));
+    $originalPath = "experiences/{$experience->id}/revisions/{$source->id}/foto-original.jpg";
+    $disk->put($originalPath, 'contenido histórico');
+    $source->technicalParameters()->create(['name' => 'Potencia', 'value' => '60', 'unit' => '%', 'value_type' => 'number', 'display_order' => 1]);
+    $hatch = $source->hatchConfigurations()->create(['name' => 'Hatch original', 'display_order' => 1]);
+    $hatch->hatchParameters()->create(['name' => 'Velocidad', 'value' => '100', 'unit' => 'mm/s', 'value_type' => 'number', 'display_order' => 1]);
+    $photo = $source->photos()->create([
+        'path' => $originalPath,
+        'file_name' => 'foto-original.jpg',
+        'mime_type' => 'image/jpeg',
+        'file_size' => 1000,
+        'display_order' => 1,
+    ]);
+    $history = [$source->fresh()->getAttributes(), $source->moderations()->sole()->getAttributes(), $photo->fresh()->getAttributes()];
+    $assertPrivate = function () use ($experience): void {
+        expect(app(ListApprovedExperiences::class)->execute()->whereKey($experience->id)->exists())->toBeFalse()
+            ->and(app(PublishableExperiences::class)->isPublishable($experience->fresh()))->toBeFalse();
+    };
+    $assertPrivate();
+
+    $page = scrum216ShowPage($owner, $experience, $source->id);
+    expect($page->html())->toContain('id="corregir"', 'data-action="correct"', 'data-correction-modal');
+    $page->call('createCorrection')->assertHasNoErrors();
+
+    $correction = $experience->latestRevision()->sole();
+    $edit = route('my-experiences.edit', ['experience' => $experience->id, 'revision' => $correction->id]);
+    $page->assertRedirect($edit);
+    expect(session('my-experience-correction-revision'))->toBe($correction->id)
+        ->and($correction->id)->not->toBe($source->id)
+        ->and($correction->version_number)->toBe(2)
+        ->and($correction->title)->toBe($source->title)
+        ->and($correction->submitted_at)->toBeNull()
+        ->and($correction->moderations()->count())->toBe(0)
+        ->and($correction->photos()->count())->toBe(0)
+        ->and($correction->technicalParameters()->sole()->value)->toBe('60')
+        ->and($correction->hatchConfigurations()->sole()->name)->toBe('Hatch original')
+        ->and($experience->fresh()->status)->toBe(Experience::STATUS_REJECTED);
+
+    $this->withSession(['my-experience-correction-revision' => $correction->id, '_flash.old' => ['my-experience-correction-revision']])
+        ->get($edit)->assertOk()->assertSee('data-correction-created', false)
+        ->assertSee('data-correction-photo-requirement', false)
+        ->assertSee('Cargá al menos una fotografía válida')
+        ->assertDontSee('data-new-version-notice', false);
+    $this->withSession(['my-experience-correction-revision' => $correction->id, '_flash.old' => ['my-experience-correction-revision']])
+        ->get(route('my-experiences.edit', ['experience' => $experience->id, 'revision' => $source->id]))
+        ->assertOk()->assertDontSee('data-correction-created', false)
+        ->assertDontSee('data-correction-photo-requirement', false);
+    $this->get($edit)->assertOk()->assertDontSee('data-correction-created', false)
+        ->assertSee('data-correction-photo-requirement', false)
+        ->assertSeeLivewire('experience-form.submission');
+    $assertPrivate();
+
+    $content = Livewire::actingAs($owner)->test('experience-form.revision-content', [
+        'experienceId' => $experience->id,
+        'revisionId' => $correction->id,
+    ]);
+    $content->set('material_id', '')->call('save')->assertHasErrors('material_id');
+    $content->set('material_id', (string) $source->material_id)
+        ->set('title', 'Título corregido')->set('material_color', 'Negro')
+        ->call('save')->assertHasNoErrors();
+    $editor = Livewire::withQueryParams(['revision' => (string) $correction->id])
+        ->actingAs($owner)->test('pages::experiences.edit', ['experience' => $experience->id])
+        ->assertStatus(200)
+        ->assertSet('revisionId', $correction->id);
+    $editor->set('parameters.0.value', '65')->call('saveParameters')->assertHasNoErrors();
+    $editor->set('configurations.0.name', 'Hatch corregido')->call('saveConfigurations')->assertHasNoErrors();
+
+    $submit = Livewire::actingAs($owner)->test('experience-form.submission', [
+        'experienceId' => $experience->id,
+        'revisionId' => $correction->id,
+        'isResubmission' => true,
+    ]);
+    $submit->call('submit')->assertHasErrors('photos')->assertNoRedirect();
+    expect($experience->fresh()->status)->toBe(Experience::STATUS_REJECTED)
+        ->and($correction->fresh()->submitted_at)->toBeNull();
+
+    Livewire::actingAs($owner)->test('experience-form.photos', [
+        'experienceId' => $experience->id,
+        'revisionId' => $correction->id,
+        'canEdit' => true,
+    ])->set('photos', [UploadedFile::fake()->image('corregida.jpg', 120, 80)])
+        ->call('uploadPhotos')->assertHasNoErrors();
+    $correctedPhoto = $correction->photos()->sole();
+    $disk->assertExists([$originalPath, $correctedPhoto->path]);
+
+    $detail = route('my-experiences.show', ['experience' => $experience->id, 'revision' => $correction->id]);
+    $submit->call('submit')->assertHasNoErrors()->assertRedirect($detail);
+    expect($experience->fresh()->status)->toBe(Experience::STATUS_PENDING)
+        ->and($correction->fresh()->submitted_at)->not->toBeNull()
+        ->and($correction->moderations()->count())->toBe(0)
+        ->and(session('my-experience-notice'))->toBe('resubmitted');
+    $this->get($detail)->assertOk()
+        ->assertSee('data-notice="resubmitted"', false)
+        ->assertSee('data-status="in_review"', false)
+        ->assertSee('data-revision-id="'.$source->id.'"', false)
+        ->assertDontSee('data-action="edit"', false)
+        ->assertDontSee('data-decision="rejected"', false)
+        ->assertDontSeeLivewire('experience-form.submission');
+    $this->get($edit)->assertOk()->assertDontSeeLivewire('experience-form.submission')
+        ->assertDontSee('data-correction-photo-requirement', false);
+    $assertPrivate();
+
+    $moderator = User::factory()->create();
+    $moderator->assignRole('administrador');
+    app(RejectExperienceRevision::class)->execute($moderator, $correction, 'Revisar de nuevo el resultado');
+    $secondRejection = $correction->moderations()->sole()->getAttributes();
+
+    $nextPage = scrum216ShowPage($owner, $experience, $correction->id);
+    expect($nextPage->html())->toContain('data-action="correct"', 'Revisar de nuevo el resultado');
+    $nextPage->call('createCorrection')->assertHasNoErrors();
+    $next = $experience->latestRevision()->sole();
+    $nextPage->assertRedirect(route('my-experiences.edit', ['experience' => $experience->id, 'revision' => $next->id]));
+
+    expect($next->version_number)->toBe(3)
+        ->and($next->submitted_at)->toBeNull()
+        ->and($next->photos()->count())->toBe(0)
+        ->and($next->moderations()->count())->toBe(0)
+        ->and($next->title)->toBe('Título corregido')
+        ->and($next->material_color)->toBe('Negro')
+        ->and($next->technicalParameters()->sole()->value)->toBe('65')
+        ->and($next->hatchConfigurations()->sole()->name)->toBe('Hatch corregido')
+        ->and($source->technicalParameters()->sole()->value)->toBe('60')
+        ->and($source->hatchConfigurations()->sole()->name)->toBe('Hatch original')
+        ->and([$source->fresh()->getAttributes(), $source->moderations()->sole()->getAttributes(), $photo->fresh()->getAttributes()])->toBe($history)
+        ->and($correction->moderations()->sole()->getAttributes())->toBe($secondRejection);
+    $disk->assertExists([$originalPath, $correctedPhoto->path]);
+    $assertPrivate();
+});
+
+it('conserva el origen ante un segundo intento desde una pantalla obsoleta', function (bool $explicitSelector) {
+    $owner = scrum216ShowAuthor();
+    [$experience, $source] = scrum217ShowRejected($owner);
+    $stalePage = scrum216ShowPage($owner, $experience, $explicitSelector ? $source->id : null);
+    scrum216ShowPage($owner, $experience)->call('createCorrection')->assertHasNoErrors();
+
+    $stalePage->call('createCorrection')->assertHasErrors('revision')->assertNoRedirect();
+
+    expect($stalePage->html())->toContain(
+        'data-correction-errors',
+        __('experiences.correction_requires_current_revision'),
+        'data-correction-latest-link',
+        'href="'.route('my-experiences.show', $experience).'"',
+    )->not->toContain('data-action="correct"');
+    expect($experience->revisions()->count())->toBe(2);
+})->with([false, true]);
+
+it('rechaza llamadas directas desde una histórica, un borrador de corrección o una experiencia pendiente', function () {
+    $owner = scrum216ShowAuthor();
+    [$experience, $source] = scrum216ShowCorrected($owner);
+    [$pending] = scrum216ShowDraft($owner);
+
+    foreach ([[$experience, $source->id, 'revision'], [$experience, null, 'revision'], [$pending, null, 'experience']] as [$target, $revision, $error]) {
+        $page = scrum216ShowPage($owner, $target, $revision);
+        expect($page->html())->not->toContain('data-action="correct"');
+        $page->call('createCorrection')->assertHasErrors($error)->assertNoRedirect();
+    }
+
+    expect($experience->revisions()->count())->toBe(2)
+        ->and($pending->revisions()->count())->toBe(1);
+});
+
+it('protege los identificadores de escritura con Locked', function (string $property) {
+    $owner = scrum216ShowAuthor();
+    [$experience] = scrum217ShowRejected($owner);
+    $page = scrum216ShowPage($owner, $experience);
+
+    expect(fn () => $page->set($property, 987654))->toThrow(CannotUpdateLockedPropertyException::class);
+    expect($experience->revisions()->count())->toBe(1);
+})->with(['experience', 'correctionSourceRevisionId']);
+
+it('impide reorientar una corrección mediante el selector público', function () {
+    $owner = scrum216ShowAuthor();
+    [$experience, $current] = scrum217ShowRejected($owner, withEarlierRevision: true);
+    $historical = $experience->revisions()->where('version_number', 1)->sole();
+    $page = scrum216ShowPage($owner, $experience, $historical->id)->set('revision', $current->id);
+    expect($page->html())->not->toContain('data-action="correct"');
+    $page->call('createCorrection')->assertNotFound();
+
+    expect($experience->revisions()->count())->toBe(2);
+});
+
+it('rechaza un selector que apunta a una revisión de otra experiencia', function () {
+    $owner = scrum216ShowAuthor();
+    [$experience] = scrum217ShowRejected($owner);
+    [, $otherRevision] = scrum217ShowRejected($owner);
+
+    scrum216ShowPage($owner, $experience)->set('revision', $otherRevision->id)->assertNotFound();
+    expect($experience->revisions()->count())->toBe(1);
+});
+
+it('revalida propiedad, existencia, verificación y permiso al confirmar la corrección', function (string $change, int $status) {
+    $owner = scrum216ShowAuthor();
+    [$experience] = scrum217ShowRejected($owner);
+    $page = scrum216ShowPage($owner, $experience);
+
+    match ($change) {
+        'ajena' => $this->actingAs(scrum216ShowAuthor()),
+        'eliminada' => $experience->delete(),
+        'sin permiso' => $owner->syncRoles([]),
+        'sin verificar' => $owner->forceFill(['email_verified_at' => null])->save(),
+    };
+
+    $page->call('createCorrection')->assertStatus($status);
+    expect($experience->revisions()->count())->toBe(1);
+})->with([
+    ['ajena', 404],
+    ['eliminada', 404],
+    ['sin permiso', 403],
+    ['sin verificar', 403],
+]);
 
 // --- Acceso ---
 

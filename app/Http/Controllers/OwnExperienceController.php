@@ -8,10 +8,8 @@ use App\Actions\Experiences\DeleteExperience;
 use App\Actions\Experiences\GetOwnExperienceDetail;
 use App\Actions\Experiences\ListOwnExperiences;
 use App\Actions\Experiences\ResubmitApprovedExperience;
-use App\Actions\Experiences\ResubmitRejectedExperience;
-use App\Actions\Experiences\SubmitExperienceRevision;
+use App\Actions\Experiences\SubmitOwnExperienceRevision;
 use App\Actions\Experiences\UpdateExperienceRevision;
-use App\Models\Experience;
 use App\Models\User;
 use App\Validators\ExperienceContentValidator;
 use App\Validators\ExperienceTechnicalDataValidator;
@@ -206,8 +204,7 @@ class OwnExperienceController extends Controller
 
     public function submit(
         Request $request,
-        SubmitExperienceRevision $submitAction,
-        ResubmitRejectedExperience $resubmitAction,
+        SubmitOwnExperienceRevision $action,
         int $experience,
         int $revision
     ): JsonResponse {
@@ -224,11 +221,7 @@ class OwnExperienceController extends Controller
             ->whereKey($revision)
             ->firstOrFail();
 
-        // Reutilizar el flujo de negocio correspondiente.
-        $submittedRevision =
-            $ownExperience->status === Experience::STATUS_REJECTED
-            ? $resubmitAction->execute($user, $ownRevision)
-            : $submitAction->execute($user, $ownRevision);
+        $submittedRevision = $action->execute($user, $ownRevision);
 
         return response()->json([
             'experience' => [

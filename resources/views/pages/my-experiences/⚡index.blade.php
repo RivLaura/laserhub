@@ -164,6 +164,8 @@ new #[Title('Mis experiencias')] class extends Component
                 @foreach ($experiences->items() as $experience)
                     @php
                         $revision = $experience['latest_revision'];
+                        $rejection = $experience['latest_rejection'];
+                        $rejectionUrl = $rejection === null ? null : route('my-experiences.show', ['experience' => $experience['id'], 'revision' => $rejection['revision_id']]);
                         $title = $revision['title'] ?? __('Sin título');
                     @endphp
 
@@ -194,9 +196,43 @@ new #[Title('Mis experiencias')] class extends Component
                                         <time datetime="{{ $isoDate($experience['updated_at']) }}">{{ $formatDate($experience['updated_at']) }}</time>
                                     </span>
                                 </div>
+
+                                @if ($experience['status'] === \App\Models\Experience::STATUS_REJECTED && $experience['can_edit'] && $rejection !== null && $revision !== null && $rejection['revision_id'] !== $revision['id'])
+                                    <p data-correction-in-progress class="text-sm font-semibold text-[#172554] dark:text-zinc-100">
+                                        {{ __('Corrección en preparación') }}
+                                    </p>
+                                @endif
+
+                                @if ($rejection !== null)
+                                    <div data-rejected-revision="{{ $rejection['revision_id'] }}" data-decision="{{ $rejection['decision'] }}" class="space-y-2 rounded-lg border border-slate-200 px-4 py-3 text-sm text-[#334155] [overflow-wrap:anywhere] dark:border-zinc-700 dark:text-zinc-300">
+                                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                            <a href="{{ $rejectionUrl }}" class="inline-flex min-h-11 items-center font-semibold text-[#3156A3] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd]">
+                                                {{ __('Versión :version rechazada', ['version' => $rejection['version_number']]) }}
+                                            </a>
+                                            <time datetime="{{ $isoDate($rejection['reviewed_at']) }}">{{ $formatDate($rejection['reviewed_at']) }}</time>
+                                        </div>
+
+                                        @if (filled($rejection['reason']) || filled($rejection['observation']))
+                                            <dl class="space-y-3">
+                                                @if (filled($rejection['reason']))
+                                                    <div data-rejection-reason>
+                                                        <dt class="font-semibold">{{ __('Motivo del rechazo') }}</dt>
+                                                        <dd class="whitespace-pre-wrap">{{ $rejection['reason'] }}</dd>
+                                                    </div>
+                                                @endif
+                                                @if (filled($rejection['observation']))
+                                                    <div data-rejection-observation>
+                                                        <dt class="font-semibold">{{ __('Observaciones de moderación') }}</dt>
+                                                        <dd class="whitespace-pre-wrap">{{ $rejection['observation'] }}</dd>
+                                                    </div>
+                                                @endif
+                                            </dl>
+                                        @endif
+                                    </div>
+                                @endif
                             </div>
 
-                            <div class="flex shrink-0 flex-col gap-3 sm:flex-row">
+                            <div class="flex shrink-0 flex-col gap-3 sm:flex-row sm:flex-wrap">
                                 <flux:button
                                     :href="route('my-experiences.show', ['experience' => $experience['id']])"
                                     wire:navigate
@@ -216,6 +252,16 @@ new #[Title('Mis experiencias')] class extends Component
                                         class="min-h-11 w-full sm:w-auto"
                                     >
                                         {{ __('Editar') }}<span class="sr-only">: {{ $title }}</span>
+                                    </flux:button>
+                                @endif
+
+                                @if ($experience['can_create_correction'] && $revision !== null && $rejection !== null && $rejection['revision_id'] === $revision['id'])
+                                    <flux:button
+                                        :href="$rejectionUrl.'#corregir'"
+                                        data-action="correct"
+                                        class="min-h-11 w-full sm:w-auto"
+                                    >
+                                        {{ __('Corregir') }}<span class="sr-only">: {{ $title }}</span>
                                     </flux:button>
                                 @endif
 

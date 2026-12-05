@@ -1,8 +1,11 @@
 <?php
 
+use App\Actions\Experiences\CreateRejectedExperienceCorrection;
 use App\Actions\Experiences\GetOwnExperienceDetail;
+use App\Models\Experience;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -23,14 +26,44 @@ new class extends Component
     #[Url(except: null)]
     public ?int $revision = null;
 
+    #[Locked]
+    public ?int $correctionSourceRevisionId = null;
+
     public function mount(int $experience): void
     {
         $this->experience = $experience;
     }
 
+    public function createCorrection(CreateRejectedExperienceCorrection $createCorrection): void
+    {
+        $this->resetErrorBag(['experience', 'revision']);
+
+        $user = $this->user();
+        $experience = $user->experiences()->whereKey($this->experience)->firstOrFail();
+        abort_if($this->revision !== null && $this->revision !== $this->correctionSourceRevisionId, 404);
+        $source = $experience->revisions()->whereKey($this->correctionSourceRevisionId)->firstOrFail();
+
+        try {
+            $correction = $createCorrection->execute($user, $source);
+        } catch (ValidationException $exception) {
+            $this->setErrorBag($exception->errors());
+            $this->modal('confirm-experience-correction')->close();
+            $this->dispatch('experience-correction-failed');
+
+            return;
+        }
+
+        session()->flash('my-experience-correction-revision', $correction->id);
+
+        $this->redirectRoute('my-experiences.edit', ['experience' => $experience->id, 'revision' => $correction->id], navigate: true);
+    }
+
     public function render()
     {
         $detail = app(GetOwnExperienceDetail::class)->execute($this->user(), $this->experience, $this->revision);
+
+        // Capture the first rendered revision for this page instance, including when the URL omits the selector.
+        $this->correctionSourceRevisionId ??= (int) $detail['revision']['id'];
 
         $history = collect($detail['revision_history']);
         $latest = $history->sortByDesc(static fn (array $item): int => (int) $item['version_number'])->first();
@@ -107,16 +140,19 @@ new class extends Component
         </div>
     </div>
 
-    @if (session('my-experience-notice') === 'submitted')
+    @php($submissionNotice = session('my-experience-notice'))
+    @if (in_array($submissionNotice, ['submitted', 'resubmitted'], true))
         <div
             role="status"
             tabindex="-1"
-            data-notice="submitted"
+            data-notice="{{ $submissionNotice }}"
             x-data
             x-init="$nextTick(() => $el.focus())"
             class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100"
         >
-            {{ __('La experiencia se envió a revisión. Te avisamos cuando tenga una decisión de moderación.') }}
+            {{ $submissionNotice === 'resubmitted'
+                ? __('La corrección se reenvió a revisión. Te avisamos cuando tenga una decisión de moderación.')
+                : __('La experiencia se envió a revisión. Te avisamos cuando tenga una decisión de moderación.') }}
         </div>
     @endif
 
@@ -134,6 +170,51 @@ new class extends Component
         </div>
     @endif
 
+    <div x-data x-on:experience-correction-failed.window="setTimeout(() => $refs.correctionErrors?.focus(), 0)">
+        @if ($errors->has('experience') || $errors->has('revision'))
+            <div role="alert" tabindex="-1" x-ref="correctionErrors" data-correction-errors class="mb-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-800 focus-visible:outline-2 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200">
+                <p class="font-semibold">{{ __('No se pudo crear la corrección.') }}</p>
+                <ul class="mt-2 list-disc space-y-1 ps-5">
+                    @foreach ($errors->get('experience') as $message)
+                        <li>{{ $message }}</li>
+                    @endforeach
+                    @foreach ($errors->get('revision') as $message)
+                        <li>{{ $message }}</li>
+                    @endforeach
+                </ul>
+                <a href="{{ route('my-experiences.show', ['experience' => $experience]) }}" data-correction-latest-link class="mt-2 inline-flex min-h-11 items-center font-semibold underline underline-offset-2">
+                    {{ __('Ir a la versión vigente') }}
+                </a>
+            </div>
+        @endif
+    </div>
+
+    @if ($detail['can_create_correction'] && $shown['id'] === $correctionSourceRevisionId)
+        <div id="corregir" class="mb-6 scroll-mt-6">
+            <flux:modal.trigger name="confirm-experience-correction">
+                <flux:button type="button" variant="primary" data-action="correct" class="min-h-11 w-full sm:w-auto">
+                    {{ __('Corregir') }}
+                </flux:button>
+            </flux:modal.trigger>
+            <flux:modal name="confirm-experience-correction" class="w-full max-w-md" data-correction-modal>
+                <div class="grid gap-4">
+                    <flux:heading size="lg">{{ __('¿Crear una corrección?') }}</flux:heading>
+                    <p class="text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
+                        {{ __('Se creará una nueva revisión editable de esta experiencia. La revisión rechazada conservará sus datos, moderaciones y fotografías. Tendrás que cargar al menos una fotografía válida en la nueva revisión antes de reenviarla.') }}
+                    </p>
+                    <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
+                        <flux:modal.close>
+                            <flux:button type="button" variant="ghost" class="min-h-11 w-full sm:w-auto">{{ __('Cancelar') }}</flux:button>
+                        </flux:modal.close>
+                        <flux:button type="button" variant="primary" wire:click="createCorrection" wire:loading.attr="disabled" wire:target="createCorrection" class="min-h-11 w-full sm:w-auto">
+                            {{ __('Confirmar corrección') }}
+                        </flux:button>
+                    </div>
+                </div>
+            </flux:modal>
+        </div>
+    @endif
+
     @if ($canEdit)
         <div class="mb-6 grid gap-4" data-actions>
             <div class="flex flex-col gap-3 sm:flex-row">
@@ -148,11 +229,11 @@ new class extends Component
                 </flux:button>
             </div>
 
-            {{-- Envío solo para pending: el reenvío de una rechazada corregida es de SCRUM-217 (ver ⚡submission). --}}
-            @if ($detail['experience']['status'] === \App\Models\Experience::STATUS_PENDING)
+            @if (in_array($detail['experience']['status'], [Experience::STATUS_PENDING, Experience::STATUS_REJECTED], true))
                 <livewire:experience-form.submission
                     :experience-id="$experience"
                     :revision-id="$shown['id']"
+                    :is-resubmission="$detail['experience']['status'] === Experience::STATUS_REJECTED"
                     :key="'revision-submission-'.$shown['id']"
                 />
             @endif

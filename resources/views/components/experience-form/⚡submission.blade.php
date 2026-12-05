@@ -1,26 +1,14 @@
 <?php
 
 use App\Actions\Experiences\ResolveEditableExperienceRevision;
-use App\Actions\Experiences\SubmitExperienceRevision;
+use App\Actions\Experiences\SubmitOwnExperienceRevision;
+use App\Models\Experience;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-/*
- * SCRUM-216 — Envío de la revisión editable a moderación (componente anidado en "Mis experiencias" y en
- * "Editar experiencia"), con confirmación en un modal de Flux.
- * Al confirmar: ResolveEditableExperienceRevision (404 si no existe o es ajena, 403 si ya no es editable) y después
- * SubmitExperienceRevision. La vista no decide nada: no mira la cantidad de fotos ni valida el contenido; si la
- * Action rechaza el envío, sus mensajes se muestran en un aviso con foco.
- *
- * Alcance: solo el primer envío de una experiencia "pending" (incluida la nueva versión de una aprobada, que ya
- * queda en pending). OwnExperienceController::submit usa ResubmitRejectedExperience cuando la experiencia está
- * "rejected" y SubmitExperienceRevision en los demás casos. El reenvío de una rechazada corregida es de SCRUM-217:
- * por eso las pantallas montan este componente solo con can_edit y estado pending.
- * Uso: <livewire:experience-form.submission :experience-id :revision-id />
- */
 new class extends Component
 {
     /** Claves que devuelve SubmitExperienceRevision, en el orden en que se muestran. */
@@ -32,17 +20,21 @@ new class extends Component
     #[Locked]
     public int $revisionId;
 
+    #[Locked]
+    public bool $isResubmission = false;
+
     public function submit(
         ResolveEditableExperienceRevision $resolveRevision,
-        SubmitExperienceRevision $submitRevision,
+        SubmitOwnExperienceRevision $submitRevision,
     ): void {
         $this->resetErrorBag();
 
         $user = $this->user();
         $revision = $resolveRevision->execute($user, $this->experienceId, $this->revisionId);
+        $wasRejected = $revision->experience?->status === Experience::STATUS_REJECTED;
 
         try {
-            $submitRevision->execute($user, $revision);
+            $submitted = $submitRevision->execute($user, $revision);
         } catch (ValidationException $exception) {
             $this->setErrorBag($exception->errors());
             $this->modal('confirm-revision-submission')->close();
@@ -51,9 +43,9 @@ new class extends Component
             return;
         }
 
-        session()->flash('my-experience-notice', 'submitted');
+        session()->flash('my-experience-notice', $wasRejected ? 'resubmitted' : 'submitted');
 
-        $this->redirectRoute('my-experiences.show', ['experience' => $this->experienceId, 'revision' => $this->revisionId], navigate: true);
+        $this->redirectRoute('my-experiences.show', ['experience' => $submitted->experience_id, 'revision' => $submitted->id], navigate: true);
     }
 
     public function render()
@@ -105,7 +97,7 @@ new class extends Component
             data-submission-errors
             class="scroll-mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200"
         >
-            <p class="font-semibold">{{ __('No se pudo enviar a revisión:') }}</p>
+            <p class="font-semibold">{{ $isResubmission ? __('No se pudo reenviar a revisión:') : __('No se pudo enviar a revisión:') }}</p>
 
             <ul class="mt-2 list-disc space-y-1 ps-5">
                 @foreach ($messages as $error)
@@ -128,18 +120,22 @@ new class extends Component
     <div class="flex flex-col gap-3 sm:flex-row">
         <flux:modal.trigger name="confirm-revision-submission">
             <flux:button type="button" variant="primary" icon="paper-airplane" data-submission-open class="min-h-11 w-full sm:w-auto">
-                {{ __('Enviar a revisión') }}
+                {{ $isResubmission ? __('Reenviar a revisión') : __('Enviar a revisión') }}
             </flux:button>
         </flux:modal.trigger>
     </div>
 
     <flux:modal name="confirm-revision-submission" class="w-full max-w-md" data-submission-modal>
         <div class="grid gap-4">
-            <flux:heading size="lg">{{ __('¿Enviar a revisión?') }}</flux:heading>
+            <flux:heading size="lg">{{ $isResubmission ? __('¿Reenviar a revisión?') : __('¿Enviar a revisión?') }}</flux:heading>
 
             <p class="text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
-                {{ __('Una vez enviada, no vas a poder editar esta versión hasta que se modere.') }}
-                {{ __('Se envía lo que ya está guardado; guardá antes tus cambios pendientes.') }}
+                @if ($isResubmission)
+                    {{ __('Se reenviarán los datos guardados. Guardá antes tus cambios pendientes. La revisión quedará bloqueada para edición al reenviarla.') }}
+                @else
+                    {{ __('Una vez enviada, no vas a poder editar esta versión hasta que se modere.') }}
+                    {{ __('Se envía lo que ya está guardado; guardá antes tus cambios pendientes.') }}
+                @endif
             </p>
 
             {{-- "Cancelar" va primero en el DOM: es el que recibe el foco al abrir (como en el borrado de fotos). --}}
@@ -157,7 +153,7 @@ new class extends Component
                     wire:loading.attr="disabled"
                     wire:target="submit"
                 >
-                    {{ __('Confirmar envío') }}
+                    {{ $isResubmission ? __('Confirmar reenvío') : __('Confirmar envío') }}
                 </flux:button>
             </div>
         </div>
