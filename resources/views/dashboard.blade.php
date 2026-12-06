@@ -1,4 +1,4 @@
-<x-layouts::app :title="__('Dashboard')">
+<x-layouts::app :title="__('Inicio de la comunidad')">
     <div class="mx-auto w-full max-w-[100rem] space-y-5 px-3 py-5 sm:px-6 sm:py-6">
         <div class="flex items-start gap-3 rounded-lg bg-[#E5EDFB] px-4 py-3 dark:bg-[#3156A3]/25">
             <flux:icon.user-group class="mt-0.5 size-6 shrink-0 text-[#3156A3] dark:text-blue-200" aria-hidden="true" />
