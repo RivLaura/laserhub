@@ -9,6 +9,7 @@
 @props([
     'revision',
     'showPhotos' => true,
+    'sideBySidePhotos' => false,
     'showTitle' => true,
     'showModerations' => true,
 ])
@@ -55,8 +56,15 @@
     ];
 @endphp
 
-<div {{ $attributes->class('space-y-6 [overflow-wrap:anywhere]') }} data-revision-detail="{{ $revision['id'] }}">
-    <section class="space-y-4" aria-labelledby="my-experience-general">
+<div {{ $attributes->class([
+    'grid min-w-0 gap-5 xl:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] [overflow-wrap:anywhere]' => isset($gallery) && ! $sideBySidePhotos,
+    'space-y-6 [overflow-wrap:anywhere]' => ! isset($gallery) && ! $sideBySidePhotos,
+    'grid min-w-0 grid-cols-1 items-start gap-5 [overflow-wrap:anywhere] @min-[36rem]/own-revision:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' => $sideBySidePhotos,
+]) }} data-revision-detail="{{ $revision['id'] }}">
+    <section @class([
+        'space-y-4',
+        'min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800' => isset($gallery) || $sideBySidePhotos,
+    ]) aria-labelledby="my-experience-general">
         <h2 id="my-experience-general" class="text-xl font-semibold text-[#172554] dark:text-zinc-100">
             {{ __('Información general') }}
         </h2>
@@ -71,31 +79,15 @@
         </dl>
     </section>
 
-    <section class="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-900" aria-labelledby="my-experience-technical">
-        <h2 id="my-experience-technical" class="text-xl font-semibold text-[#172554] dark:text-zinc-100">
-            {{ __('Información técnica') }}
-        </h2>
+    @isset($gallery)
+        {{ $gallery }}
+    @endisset
 
-        <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-            @foreach ($technicalGroups as $groupKey => [$groupLabel, $fields])
-                <div class="min-w-0 space-y-2" data-group="{{ $groupKey }}">
-                    <h3 class="font-semibold">{{ $groupLabel }}</h3>
-
-                    <dl class="space-y-2 text-sm">
-                        @foreach ($fields as $label => $value)
-                            <div>
-                                <dt class="text-slate-600 dark:text-zinc-300">{{ $label }}</dt>
-                                <dd>{{ filled($value) ? $value : __('Sin especificar') }}</dd>
-                            </div>
-                        @endforeach
-                    </dl>
-                </div>
-            @endforeach
-        </div>
-    </section>
-
-    @if ($showPhotos)
-        <section class="space-y-4" aria-labelledby="my-experience-photos">
+    @if ($showPhotos && ! isset($gallery))
+        <section @class([
+            'min-w-0 space-y-4',
+            '@container/own-photos rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800' => $sideBySidePhotos,
+        ]) aria-labelledby="my-experience-photos">
             <h2 id="my-experience-photos" class="text-xl font-semibold text-[#172554] dark:text-zinc-100">
                 {{ __('Fotografías') }}
             </h2>
@@ -103,7 +95,11 @@
             @if (count($revision['photos'] ?? []) === 0)
                 <p data-photos-empty class="text-[#334155] dark:text-zinc-300">{{ __('Esta versión no tiene fotografías.') }}</p>
             @else
-                <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <ul @class([
+                    'grid gap-4',
+                    'sm:grid-cols-2 lg:grid-cols-3' => ! $sideBySidePhotos,
+                    '@min-[24rem]/own-photos:grid-cols-2' => $sideBySidePhotos,
+                ])>
                     @foreach ($revision['photos'] as $photo)
                         <li wire:key="my-experience-photo-{{ $photo['id'] }}" data-photo-id="{{ $photo['id'] }}">
                             <figure x-data="{ unavailable: false }" class="grid aspect-[4/3] place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900">
@@ -128,8 +124,40 @@
         </section>
     @endif
 
+    <section @class([
+        'space-y-4 rounded-xl border border-slate-200',
+        '@min-[36rem]/own-revision:col-span-full' => $sideBySidePhotos,
+        'bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800' => isset($gallery),
+        'xl:col-span-2' => isset($gallery) && ! $sideBySidePhotos,
+        'bg-slate-50 p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-900' => ! isset($gallery),
+    ]) aria-labelledby="my-experience-technical">
+        <h2 id="my-experience-technical" class="text-xl font-semibold text-[#172554] dark:text-zinc-100">
+            {{ __('Información técnica') }}
+        </h2>
+
+        <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            @foreach ($technicalGroups as $groupKey => [$groupLabel, $fields])
+                <div class="min-w-0 space-y-2" data-group="{{ $groupKey }}">
+                    <h3 class="font-semibold">{{ $groupLabel }}</h3>
+
+                    <dl class="space-y-2 text-sm">
+                        @foreach ($fields as $label => $value)
+                            <div>
+                                <dt class="text-slate-600 dark:text-zinc-300">{{ $label }}</dt>
+                                <dd>{{ filled($value) ? $value : __('Sin especificar') }}</dd>
+                            </div>
+                        @endforeach
+                    </dl>
+                </div>
+            @endforeach
+        </div>
+    </section>
+
     @if ($showModerations)
-        <section class="space-y-3" aria-labelledby="my-experience-moderations">
+        <section @class([
+            'space-y-3',
+            '@min-[36rem]/own-revision:col-span-full' => $sideBySidePhotos,
+        ]) aria-labelledby="my-experience-moderations">
             <h2 id="my-experience-moderations" class="text-xl font-semibold text-[#172554] dark:text-zinc-100">
                 {{ __('Moderación') }}
             </h2>

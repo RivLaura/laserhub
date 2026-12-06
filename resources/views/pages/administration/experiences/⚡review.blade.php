@@ -170,7 +170,7 @@ new class extends Component
 };
 ?>
 
-<section class="mx-auto w-full min-w-0 max-w-5xl space-y-6 px-4 py-6 sm:px-6 [overflow-wrap:anywhere]">
+<section class="w-full min-w-0 space-y-6 [overflow-wrap:anywhere]">
     <a
         href="{{ route('administration.experiences.pending') }}"
         wire:navigate
@@ -181,12 +181,24 @@ new class extends Component
     </a>
 
     @if ($detail !== null)
-        @php($revision = $detail['revision'])
+        @php
+            $revision = $detail['revision'];
+        @endphp
 
-        <header class="space-y-3">
-            <h1 class="text-3xl font-bold tracking-tight text-[#172554] dark:text-zinc-100">{{ $revision['title'] }}</h1>
+        <header class="space-y-4">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <h1 class="min-w-0 text-3xl font-bold tracking-tight text-[#172554] dark:text-zinc-100">{{ $revision['title'] }}</h1>
 
-            <dl class="grid gap-3 text-sm text-[#334155] sm:grid-cols-2 lg:grid-cols-4 dark:text-zinc-300">
+                @can('viewAdminList', \App\Models\Experience::class)
+                    <flux:button
+                        :href="route('administration.experiences.history', ['experience' => $this->experienceId])"
+                        wire:navigate
+                        class="min-h-11 w-full shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] sm:w-auto dark:focus-visible:outline-[#C4B5FD]"
+                    >{{ __('Ver trazabilidad') }}</flux:button>
+                @endcan
+            </div>
+
+            <dl class="grid gap-3 text-sm text-[#334155] sm:grid-cols-2 lg:max-w-5xl lg:grid-cols-4 dark:text-zinc-300">
                 <div>
                     <dt class="font-semibold">{{ __('administration.experiences.author') }}</dt>
                     <dd>{{ $detail['experience']['author']['name'] }}</dd>
@@ -196,7 +208,7 @@ new class extends Component
                     <dd>{{ $revision['version_number'] }}</dd>
                 </div>
                 <div>
-                    <dt class="font-semibold">{{ __('Estado') }}</dt>
+                    <dt class="font-semibold">{{ __('Estado de la revisión') }}</dt>
                     <dd><x-experience-status-badge :status="$detail['experience']['status']" :submitted="true" /></dd>
                 </div>
                 <div>
@@ -206,20 +218,87 @@ new class extends Component
             </dl>
         </header>
 
-        <x-my-experiences.revision-detail :revision="$revision" :show-moderations="false" :show-title="false" />
+        <x-my-experiences.revision-detail :revision="$revision" :show-moderations="false" :show-title="false">
+            <x-slot:gallery>
+                <section class="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="moderation-photos-heading">
+                    <h2 id="moderation-photos-heading" class="text-xl font-semibold text-[#172554] dark:text-zinc-100">{{ __('Fotografías') }}</h2>
+
+                    @if ($revision['photos'] === [])
+                        <p data-photos-empty class="text-sm text-[#334155] dark:text-zinc-300">{{ __('Esta versión no tiene fotografías.') }}</p>
+                    @else
+                        @php
+                            $photos = array_map(static fn (array $photo): array => [
+                                'url' => $photo['url'],
+                                'alt' => filled($photo['alt_text'] ?? null) ? $photo['alt_text'] : __('Fotografía de').' '.$revision['title'],
+                            ], $revision['photos']);
+                        @endphp
+
+                        <div
+                            wire:key="moderation-gallery-{{ $revision['id'] }}"
+                            x-data="{ photos: @js($photos), selected: 0, unavailable: false }"
+                            class="space-y-3"
+                        >
+                            <figure
+                                id="moderation-selected-photo"
+                                class="relative grid aspect-video place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900"
+                            >
+                                <img
+                                    src="{{ $photos[0]['url'] }}"
+                                    alt="{{ $photos[0]['alt'] }}"
+                                    x-bind:src="photos[selected].url"
+                                    x-bind:alt="photos[selected].alt"
+                                    x-init="$nextTick(() => { if ($el.complete && ! $el.naturalWidth) unavailable = true })"
+                                    x-on:load="unavailable = false"
+                                    x-on:error="unavailable = true"
+                                    x-show="!unavailable"
+                                    class="absolute inset-0 h-full w-full object-contain"
+                                />
+                                <span x-show="unavailable" style="display: none" role="status" class="px-4 text-center text-sm text-[#334155] dark:text-zinc-300">
+                                    {{ __('Fotografía no disponible') }}
+                                </span>
+                            </figure>
+
+                            @if (count($photos) > 1)
+                                <ul class="flex flex-wrap gap-2" aria-label="{{ __('Seleccionar fotografía') }}">
+                                    @foreach ($photos as $index => $photo)
+                                        <li>
+                                            <button
+                                                type="button"
+                                                aria-controls="moderation-selected-photo"
+                                                aria-label="{{ __('Ver fotografía :number', ['number' => $loop->iteration]) }}: {{ $photo['alt'] }}"
+                                                aria-pressed="{{ $loop->first ? 'true' : 'false' }}"
+                                                x-bind:aria-pressed="selected === {{ $index }} ? 'true' : 'false'"
+                                                x-on:click="if (selected !== {{ $index }}) { unavailable = false; selected = {{ $index }} }"
+                                                class="relative grid h-14 w-20 place-items-center overflow-hidden rounded-md border border-slate-300 bg-slate-50 text-sm font-semibold text-[#334155] aria-pressed:border-[#8050C7] aria-pressed:ring-2 aria-pressed:ring-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-300 dark:aria-pressed:ring-[#C4B5FD] dark:focus-visible:outline-[#C4B5FD]"
+                                            >
+                                                <span aria-hidden="true">{{ $loop->iteration }}</span>
+                                                <img src="{{ $photo['url'] }}" alt="" loading="lazy" x-on:error="$el.hidden = true" class="absolute inset-0 h-full w-full object-cover" />
+                                            </button>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            @endif
+                        </div>
+                    @endif
+                </section>
+            </x-slot:gallery>
+        </x-my-experiences.revision-detail>
         <x-my-experiences.revision-parameters
             :technical-parameters="$revision['technical_parameters']"
             :hatch-configurations="$revision['hatch_configurations']"
         />
 
-        <div class="flex flex-wrap gap-3">
-            <flux:modal.trigger name="approve-revision">
-                <flux:button variant="primary" class="min-h-11">{{ __('administration.experiences.review.approve') }}</flux:button>
-            </flux:modal.trigger>
-            <flux:modal.trigger name="reject-revision">
-                <flux:button variant="danger" class="min-h-11">{{ __('administration.experiences.review.reject') }}</flux:button>
-            </flux:modal.trigger>
-        </div>
+        <section class="space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="moderation-decision-heading">
+            <h2 id="moderation-decision-heading" class="text-xl font-semibold text-[#172554] dark:text-zinc-100">{{ __('Decisión de moderación') }}</h2>
+            <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <flux:modal.trigger name="approve-revision">
+                    <flux:button variant="primary" class="min-h-11 w-full [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] sm:w-auto dark:focus-visible:outline-[#C4B5FD]">{{ __('administration.experiences.review.approve') }}</flux:button>
+                </flux:modal.trigger>
+                <flux:modal.trigger name="reject-revision">
+                    <flux:button variant="danger" class="min-h-11 w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] sm:w-auto dark:focus-visible:outline-[#C4B5FD]">{{ __('administration.experiences.review.reject') }}</flux:button>
+                </flux:modal.trigger>
+            </div>
+        </section>
 
         <flux:modal name="approve-revision" @close="resetApproval" :dismissible="false" :closable="false" class="w-[calc(100%-2rem)] min-w-0 max-w-lg">
             <form

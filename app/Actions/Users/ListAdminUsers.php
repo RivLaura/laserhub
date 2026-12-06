@@ -12,9 +12,11 @@ use Illuminate\Validation\Rule;
 
 class ListAdminUsers
 {
+    public const array SORT_COLUMNS = ['created_at', 'name', 'last_name', 'id'];
+
     /**
      * @param  array<string, mixed>  $filters
-     * @return LengthAwarePaginator<int, array{id: int, name: string, last_name: string, is_verified: bool, created_at: string|null}>
+     * @return LengthAwarePaginator<int, array{id: int, name: string, last_name: string, email: string, roles: list<string>, is_verified: bool, created_at: string|null}>
      */
     public function execute(User $actor, array $filters = []): LengthAwarePaginator
     {
@@ -23,13 +25,15 @@ class ListAdminUsers
         $validated = Validator::make($filters, [
             'search' => ['nullable', 'string', 'max:100'],
             'verified' => ['sometimes', 'required', 'boolean'],
-            'sort_by' => ['sometimes', 'required', 'string', Rule::in(['created_at', 'name', 'last_name', 'id'])],
+            'sort_by' => ['sometimes', 'required', 'string', Rule::in(self::SORT_COLUMNS)],
             'sort_direction' => ['sometimes', 'required', 'string', Rule::in(['asc', 'desc'])],
             'page' => ['sometimes', 'required', 'integer', 'between:1,'.AdminPagination::MAX_PAGE],
             'per_page' => ['sometimes', 'required', 'integer', 'between:1,100'],
         ])->validate();
 
-        $query = User::query()->select(['id', 'name', 'last_name', 'email_verified_at', 'created_at']);
+        $query = User::query()
+            ->select(['id', 'name', 'last_name', 'email', 'email_verified_at', 'created_at'])
+            ->with('roles:id,name');
 
         if (array_key_exists('verified', $validated)) {
             $query->whereNull('email_verified_at', not: (bool) $validated['verified']);
@@ -60,8 +64,32 @@ class ListAdminUsers
                 'id' => $user->id,
                 'name' => $user->name,
                 'last_name' => $user->last_name,
+                'email' => $user->email,
+                'roles' => array_values(array_map(
+                    static fn (mixed $roleName): string => (string) $roleName,
+                    $user->getRoleNames()->sort(SORT_STRING)->all(),
+                )),
                 'is_verified' => $user->hasVerifiedEmail(),
                 'created_at' => $user->created_at?->toISOString(),
             ]);
+    }
+
+    /** @return array{registered: int, verified: int, unverified: int} */
+    public function totals(User $actor): array
+    {
+        Gate::forUser($actor)->authorize('viewAdminList', User::class);
+
+        $counts = User::query()->toBase()
+            ->selectRaw('COUNT(*) AS registered, COUNT(email_verified_at) AS verified')
+            ->firstOrFail();
+
+        $registered = (int) $counts->registered;
+        $verified = (int) $counts->verified;
+
+        return [
+            'registered' => $registered,
+            'verified' => $verified,
+            'unverified' => $registered - $verified,
+        ];
     }
 }

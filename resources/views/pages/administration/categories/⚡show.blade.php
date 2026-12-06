@@ -249,7 +249,7 @@ new class extends Component
 };
 ?>
 
-<div class="mx-auto w-full max-w-4xl space-y-6">
+<div class="w-full min-w-0 space-y-6">
     <a href="{{ route('administration.categories.index') }}" wire:navigate class="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#3156A3] hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-blue-300">
         <flux:icon.arrow-left class="size-4" aria-hidden="true" />
         {{ __('category-management.back') }}
@@ -277,18 +277,25 @@ new class extends Component
         <header class="space-y-4">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <h1 class="min-w-0 text-3xl font-bold tracking-tight text-[#172554] [overflow-wrap:anywhere] sm:text-4xl dark:text-zinc-100">{{ $category['name'] }}</h1>
-                <div class="flex flex-wrap gap-2">
-                    <flux:button wire:click="openEdit" icon="pencil-square" class="min-h-11">{{ __('category-management.edit') }}</flux:button>
-                    <flux:button wire:click="confirmStatus({{ $category['active'] ? 'false' : 'true' }})" class="min-h-11">{{ __('category-management.'.($category['active'] ? 'deactivate' : 'activate')) }}</flux:button>
-                </div>
+                @can('updateAny', \App\Models\Category::class)
+                    <div class="flex flex-wrap gap-2">
+                        <flux:button wire:click="openEdit" icon="pencil-square" class="min-h-11">{{ __('category-management.edit') }}</flux:button>
+                        <flux:button wire:click="confirmStatus({{ $category['active'] ? 'false' : 'true' }})" class="min-h-11">{{ __('category-management.'.($category['active'] ? 'deactivate' : 'activate')) }}</flux:button>
+                    </div>
+                @endcan
             </div>
             @error('active')
                 <p role="alert" class="text-sm text-red-700 dark:text-red-300">{{ $message }}</p>
             @enderror
         </header>
 
-        <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-zinc-700 dark:bg-zinc-900">
+        <section aria-labelledby="category-general-information" class="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800">
+            <h2 id="category-general-information" class="text-lg font-bold text-[#172554] dark:text-zinc-100">{{ __('category-management.general_information') }}</h2>
             <dl class="grid gap-4 text-sm sm:grid-cols-2">
+                <div class="sm:col-span-2">
+                    <dt class="font-semibold">{{ __('category-management.name') }}</dt>
+                    <dd class="mt-1 [overflow-wrap:anywhere]">{{ $category['name'] }}</dd>
+                </div>
                 <div>
                     <dt class="font-semibold">{{ __('category-management.type') }}</dt>
                     <dd class="mt-1">
@@ -309,13 +316,13 @@ new class extends Component
                 </div>
                 <div class="sm:col-span-2">
                     <dt class="font-semibold">{{ __('category-management.description') }}</dt>
-                    <dd class="mt-1 whitespace-pre-wrap text-[#334155] [overflow-wrap:anywhere] dark:text-zinc-300">{{ $category['description'] ?? __('category-management.no_description') }}</dd>
+                    <dd class="mt-1 whitespace-pre-wrap text-[#334155] [overflow-wrap:anywhere] dark:text-zinc-300">{{ filled($category['description']) ? $category['description'] : __('category-management.no_description') }}</dd>
                 </div>
             </dl>
         </section>
 
-        <section aria-labelledby="existing-associations" class="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-zinc-700 dark:bg-zinc-900">
-            <h2 id="existing-associations" class="text-lg font-bold text-[#172554] dark:text-zinc-100">{{ __('category-management.associations') }}</h2>
+        <section aria-labelledby="existing-associations" class="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800">
+            <h2 id="existing-associations" class="text-lg font-bold text-[#172554] dark:text-zinc-100">{{ __('category-management.existing_associations') }}</h2>
             @if ($associations === [])
                 <p class="text-sm text-[#334155] dark:text-zinc-300">{{ __('category-management.no_associations') }}</p>
             @else
@@ -332,8 +339,8 @@ new class extends Component
             @endif
         </section>
 
-        <section aria-labelledby="available-associations" class="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-zinc-700 dark:bg-zinc-900">
-            <h2 id="available-associations" class="text-lg font-bold text-[#172554] dark:text-zinc-100">{{ __('category-management.candidate_title') }}</h2>
+        <section aria-labelledby="available-associations" class="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800">
+            <h2 id="available-associations" class="text-lg font-bold text-[#172554] dark:text-zinc-100">{{ __('category-management.add_associations') }}</h2>
             <div role="alert" class="space-y-1">
                 @foreach ($errors->getMessages() as $key => $messages)
                     @if ($key === 'category' || $key === 'associationOperation' || str($key)->startsWith(['material_ids', 'work_type_ids']))
@@ -367,7 +374,7 @@ new class extends Component
                         @if ($selectedCount > 0)
                             <flux:button type="button" wire:click="clearSelection" class="min-h-11">{{ __('category-management.clear_selection') }}</flux:button>
                         @endif
-                        <flux:button type="submit" variant="primary" :disabled="$selectedCount === 0 || $selectedCount > 100" wire:loading.attr="disabled" wire:target="addAssociations,selectedIds" class="min-h-11">{{ __('category-management.add') }}</flux:button>
+                        <flux:button type="submit" variant="primary" :disabled="$selectedCount === 0 || $selectedCount > 100" wire:loading.attr="disabled" wire:target="addAssociations,selectedIds" class="min-h-11 [--color-accent:#3156A3] [--color-accent-foreground:white]">{{ __('category-management.add') }}</flux:button>
                     </div>
                 </form>
                 @if ($candidates->isEmpty() && $candidates->currentPage() > 1)

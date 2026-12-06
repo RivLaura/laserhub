@@ -26,6 +26,9 @@ new class extends Component
     #[Locked]
     public ?int $returnWorkTypeId = null;
 
+    #[Locked]
+    public bool $returnToDashboard = false;
+
     public function boot(): void
     {
         Gate::authorize('viewAny', Experience::class);
@@ -54,6 +57,7 @@ new class extends Component
 
         $this->returnMaterialId = $this->returnFilterId($request->query()['material_id'] ?? null);
         $this->returnWorkTypeId = $this->returnFilterId($request->query()['work_type_id'] ?? null);
+        $this->returnToDashboard = $request->query('from') === 'dashboard';
     }
 
     private function returnFilterId(mixed $value): ?int
@@ -84,7 +88,7 @@ new class extends Component
 
         return $this->view([
             'revision' => $revision,
-            'returnUrl' => route('community.experiences.index', $returnQuery),
+            'returnUrl' => route($this->returnToDashboard ? 'dashboard' : 'community.experiences.index', $returnQuery),
         ])->title($revision['title'] ?? 'Detalle de experiencia');
     }
 };

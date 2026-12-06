@@ -24,13 +24,29 @@ class ListPendingModerationRevisions
             Experience::class
         );
 
-        return ExperienceRevision::query()
+        return $this->eligibleRevisions()
             ->with([
                 'experience.user',
                 'material',
                 'workType',
                 'photos',
             ])
+            ->orderBy('submitted_at')
+            ->orderBy('id')
+            ->paginate(max(1, min($perPage, 100)));
+    }
+
+    public function countEligible(User $moderator): int
+    {
+        Gate::forUser($moderator)->authorize('viewModerationQueue', Experience::class);
+
+        return $this->eligibleRevisions()->count();
+    }
+
+    /** @return Builder<ExperienceRevision> */
+    private function eligibleRevisions(): Builder
+    {
+        return ExperienceRevision::query()
             ->whereHas('experience', function (Builder $query): void {
                 $query->where(
                     'status',
@@ -68,9 +84,6 @@ class ListPendingModerationRevisions
                         '>',
                         'experience_revisions.version_number'
                     );
-            })
-            ->orderBy('submitted_at')
-            ->orderBy('id')
-            ->paginate(max(1, min($perPage, 100)));
+            });
     }
 }

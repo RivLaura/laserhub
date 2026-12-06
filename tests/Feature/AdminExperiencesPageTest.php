@@ -8,6 +8,7 @@ use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -51,7 +52,7 @@ function adminExperiencesPageSnapshot(string $html): array
 }
 
 it('autoriza la ruta visual antes de ejecutar la Action', function (string $profile, int $status) {
-    $this->mock(ListAdminExperiences::class)->shouldNotReceive('execute');
+    $this->mock(ListAdminExperiences::class)->shouldNotReceive('execute', 'statusTotals');
 
     $actor = match ($profile) {
         'visitante' => null,
@@ -110,7 +111,7 @@ function assertAdminExperienceRow(string $html, Experience $experience, array $e
     $submissionLabel = __('administration.experiences.submission');
     $decisionLabel = __('administration.experiences.decision');
     $fields = [
-        __('administration.id') => [(string) $experience->id, null],
+        'ID' => [(string) $experience->id, null],
         __('administration.experiences.current_title') => [$expected['title'], null],
         __('administration.experiences.author') => ['Ana Paz', null],
         __('administration.experiences.status') => [$expected['status'], null],
@@ -123,16 +124,20 @@ function assertAdminExperienceRow(string $html, Experience $experience, array $e
             $expected['decision'],
             $expected['reviewedAt'] === null ? null : 'Fecha de decisión: '.$expected['reviewedAt'],
         ],
+        __('administration.experiences.created_at') => [$experience->created_at?->copy()->timezone(config('app.timezone'))->format('d/m/Y') ?? __('administration.date_unavailable'), null],
+        __('administration.experiences.updated_at') => [$experience->updated_at?->copy()->timezone(config('app.timezone'))->format('d/m/Y') ?? __('administration.date_unavailable'), null],
         __('administration.experiences.history.column') => [__('administration.experiences.history.action'), null],
     ];
     $cardLabels = [
-        __('administration.id'),
+        'ID',
         __('administration.experiences.status'),
         __('administration.experiences.current_title'),
         __('administration.experiences.author'),
         __('administration.experiences.version'),
         $submissionLabel,
         $decisionLabel,
+        __('administration.experiences.created_at'),
+        __('administration.experiences.updated_at'),
     ];
 
     $text = static fn (string $markup): string => trim(html_entity_decode(strip_tags($markup), ENT_QUOTES, 'UTF-8'));
@@ -221,7 +226,7 @@ it('muestra el estado general y los datos vigentes de cada experiencia', functio
         'title' => 'Pendiente en borrador',
         'status' => 'Pendiente',
         'version' => '1',
-        'submission' => 'Sin enviar',
+        'submission' => 'Borrador · Sin enviar',
         'submittedAt' => null,
         'decision' => 'Sin decisión registrada',
         'reviewedAt' => null,
@@ -257,7 +262,7 @@ it('muestra el estado general y los datos vigentes de cada experiencia', functio
         'title' => 'Corrección vigente',
         'status' => 'Rechazada',
         'version' => '12',
-        'submission' => 'Sin enviar',
+        'submission' => 'Borrador · Sin enviar',
         'submittedAt' => null,
         'decision' => 'Sin decisión registrada',
         'reviewedAt' => null,
@@ -297,14 +302,14 @@ it('limita el snapshot y ambas respuestas a los datos autorizados', function () 
 
     $response = $this->actingAs($actor)->get(route('administration.experiences.index'))->assertOk();
     $snapshot = adminExperiencesPageSnapshot($response->getContent());
-    expect($snapshot['data'])->toEqual(['search' => '', 'status' => '', 'submitted' => '', 'page' => 1]);
+    expect($snapshot['data'])->toEqual(['search' => '', 'status' => '', 'submitted' => '', 'page' => 1, 'sortColumn' => 'created_at', 'sortDirection' => 'desc']);
 
     $update = $this->postJson(Livewire::getUpdateUri(), [
         'components' => [['snapshot' => $snapshot['raw'], 'updates' => ['search' => 'vigente'], 'calls' => []]],
     ], ['X-Livewire' => 'true'])->assertOk();
 
     $updatedSnapshot = json_decode($update->json('components.0.snapshot'), true, flags: JSON_THROW_ON_ERROR);
-    expect($updatedSnapshot['data'])->toEqual(['search' => 'vigente', 'status' => '', 'submitted' => '', 'page' => 1]);
+    expect($updatedSnapshot['data'])->toEqual(['search' => 'vigente', 'status' => '', 'submitted' => '', 'page' => 1, 'sortColumn' => 'created_at', 'sortDirection' => 'desc']);
 
     $moderation = $revision->moderations()->firstOrFail();
     foreach ([$owner->email, $owner->password, $owner->remember_token, $revision->description, $revision->result, $moderation->reason, $moderation->observation] as $privateValue) {
@@ -394,7 +399,7 @@ it('restaura los criterios de la URL y permite recuperar una página válida sin
         ->assertSeeText(__('administration.first'))
         ->assertDontSeeText($user->name);
 
-    expect(adminExperiencesPageSnapshot($response->getContent())['data'])->toEqual($query);
+    expect(adminExperiencesPageSnapshot($response->getContent())['data'])->toEqual($query + ['sortColumn' => 'created_at', 'sortDirection' => 'desc']);
 
     Livewire::actingAs($actor)->withQueryParams($query)->test('pages::administration.experiences.index')
         ->call('goToPage', 1)
@@ -413,6 +418,8 @@ it('rechaza filtros de URL inválidos antes de consultar el listado', function (
         ->assertSeeText(__('administration.invalid_filters'));
 })->with([
     'búsqueda estructurada' => [['search' => ['Ana']]],
+    'columna de orden no admitida' => [['sort_by' => 'title']],
+    'dirección de orden no admitida' => [['sort_direction' => 'invalid']],
     'estado desconocido' => [['status' => 'draft']],
     'estado estructurado' => [['status' => ['pending']]],
     'envío desconocido' => [['submitted' => 'true']],
@@ -429,8 +436,8 @@ it('deshabilita avanzar al alcanzar el máximo aunque existan más resultados', 
     $maximum = AdminPagination::MAX_PAGE;
     $pageSize = 15;
     $rows = [['id' => 888, 'status' => 'pending', 'author' => ['name' => 'Ana', 'last_name' => 'Paz'], 'latest_revision' => null]];
-    $this->mock(ListAdminExperiences::class)->shouldReceive('execute')
-        ->once()->with($actor, ['search' => '', 'page' => (string) $maximum])
+    $this->partialMock(ListAdminExperiences::class)->shouldReceive('execute')
+        ->once()->with($actor, ['search' => '', 'page' => (string) $maximum, 'sort_by' => 'created_at', 'sort_direction' => 'desc'])
         ->andReturn(new LengthAwarePaginator($rows, ($maximum + 1) * $pageSize, $pageSize, $maximum));
 
     $html = $this->actingAs($actor)->get(route('administration.experiences.index', ['page' => $maximum]))
@@ -475,6 +482,8 @@ it('rechaza actualizaciones inválidas y recupera el listado al limpiar', functi
 })->with([
     'búsqueda booleana' => ['search', true],
     'búsqueda larga' => ['search', str_repeat('a', 101)],
+    'columna de orden no admitida' => ['sortColumn', 'title'],
+    'dirección de orden no admitida' => ['sortDirection', 'invalid'],
     'estado desconocido' => ['status', 'draft'],
     'estado nulo' => ['status', null],
     'estado estructurado' => ['status', ['pending']],
@@ -519,7 +528,7 @@ it('reporta un fallo de consulta y permite reintentar con los mismos criterios',
     $actor = adminExperiencesPageActor();
     $failure = new QueryException('testing', 'select detalle_interno from experiences', [], new RuntimeException('fallo simulado'));
     $query = ['search' => 'Muestra', 'status' => 'pending', 'submitted' => '0', 'page' => '2'];
-    $filters = ['search' => 'Muestra', 'page' => '2', 'status' => 'pending', 'submitted' => '0'];
+    $filters = ['search' => 'Muestra', 'page' => '2', 'sort_by' => 'created_at', 'sort_direction' => 'desc', 'status' => 'pending', 'submitted' => '0'];
     $rows = [[
         'id' => 887,
         'status' => 'pending',
@@ -531,7 +540,7 @@ it('reporta un fallo de consulta y permite reintentar con los mismos criterios',
             'moderation' => null,
         ],
     ]];
-    $action = $this->mock(ListAdminExperiences::class);
+    $action = $this->partialMock(ListAdminExperiences::class);
     $action->shouldReceive('execute')->once()->with($actor, $filters)->ordered()->andThrow($failure);
     $action->shouldReceive('execute')->once()->with($actor, $filters)->ordered()
         ->andReturn(new LengthAwarePaginator($rows, 16, 15, 2));
@@ -568,7 +577,7 @@ it('deniega la actualización HTTP con la sesión original tras revocar el acces
     };
 
     $this->app['auth']->forgetGuards();
-    $this->mock(ListAdminExperiences::class)->shouldNotReceive('execute');
+    $this->mock(ListAdminExperiences::class)->shouldNotReceive('execute', 'statusTotals');
 
     $this->withCredentials()
         ->withCookie($sessionCookie->getName(), $sessionCookie->getValue())
@@ -599,7 +608,7 @@ it('bloquea una petición HTTP real de actualización tras perder la sesión', f
     session()->forget($sessionKey);
     session()->save();
     $this->app['auth']->forgetGuards();
-    $this->mock(ListAdminExperiences::class)->shouldNotReceive('execute');
+    $this->mock(ListAdminExperiences::class)->shouldNotReceive('execute', 'statusTotals');
 
     $this->withCredentials()
         ->withCookie($sessionCookie->getName(), $sessionCookie->getValue())
@@ -613,4 +622,53 @@ it('bloquea una petición HTTP real de actualización tras perder la sesión', f
         ->assertUnauthorized()
         ->assertJsonMissingPath('components')
         ->assertDontSee($owner->name);
+});
+
+it('ordena por los campos admitidos, conserva filtros y reinicia la página con desempate por ID', function () {
+    $actor = adminExperiencesPageActor();
+    $owner = User::factory()->create();
+    $first = $owner->experiences()->create(['status' => Experience::STATUS_PENDING]);
+    $second = $owner->experiences()->create(['status' => Experience::STATUS_PENDING]);
+    $third = $owner->experiences()->create(['status' => Experience::STATUS_PENDING]);
+    $older = now()->subDay();
+    $newer = now();
+    foreach ([$first, $second, $third] as $experience) {
+        $experience->forceFill([
+            'created_at' => $older,
+            'updated_at' => $experience->is($third) ? $newer : $older,
+        ])->save();
+        adminExperiencesPageRevision($experience, 'Lote orden '.$experience->id);
+    }
+
+    $page = Livewire::actingAs($actor)->withQueryParams([
+        'search' => 'Lote orden', 'status' => 'pending', 'submitted' => '0', 'page' => 2,
+    ])->test('pages::administration.experiences.index');
+
+    $firstRow = 'wire:key="experience-row-'.$first->id.'"';
+    $secondRow = 'wire:key="experience-row-'.$second->id.'"';
+    $thirdRow = 'wire:key="experience-row-'.$third->id.'"';
+
+    $page->call('sortBy', 'updated_at')
+        ->assertSet('page', 1)
+        ->assertSet('search', 'Lote orden')
+        ->assertSet('status', 'pending')
+        ->assertSet('submitted', '0')
+        ->assertSet('sortDirection', 'asc')
+        ->assertSeeHtml('aria-sort="ascending"')
+        ->assertSeeHtmlInOrder([$secondRow, $firstRow, $thirdRow]);
+
+    $page->call('sortBy', 'updated_at')
+        ->assertSet('sortDirection', 'desc')
+        ->assertSeeHtml('aria-sort="descending"')
+        ->assertSeeHtmlInOrder([$thirdRow, $secondRow, $firstRow]);
+
+    $page->call('sortBy', 'id')->assertSeeHtmlInOrder([$firstRow, $secondRow, $thirdRow]);
+});
+
+it('deniega el conteo por estado a un actor sin autorización administrativa sobre experiencias', function () {
+    $actor = adminExperiencesPageActor();
+    Role::findByName('administrador')->revokePermissionTo('experiences.moderate');
+
+    expect(fn () => app(ListAdminExperiences::class)->statusTotals($actor))
+        ->toThrow(AuthorizationException::class);
 });

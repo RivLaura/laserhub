@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Experiences\ListAdminExperiences;
+use App\Actions\Moderations\ListPendingModerationRevisions;
 use App\Http\Responses\AdminPagination;
 use App\Models\Experience;
 use App\Models\User;
@@ -21,6 +22,10 @@ new class extends Component
 
     public mixed $page = 1;
 
+    public mixed $sortColumn = 'created_at';
+
+    public mixed $sortDirection = 'desc';
+
     public function boot(): void
     {
         Gate::authorize('viewAdminList', Experience::class);
@@ -28,23 +33,32 @@ new class extends Component
 
     public function mount(Request $request): void
     {
-        $query = $request->query() + ['search' => '', 'status' => '', 'submitted' => '', 'page' => 1];
+        $query = $request->query() + ['search' => '', 'status' => '', 'submitted' => '', 'page' => 1, 'sort_by' => 'created_at', 'sort_direction' => 'desc'];
         $this->search = $query['search'];
         $this->status = $query['status'];
         $this->submitted = $query['submitted'];
         $this->page = $query['page'];
+        $this->sortColumn = $query['sort_by'];
+        $this->sortDirection = $query['sort_direction'];
     }
 
     public function updated(string $property): void
     {
-        if (in_array(explode('.', $property)[0], ['search', 'status', 'submitted'], true)) {
+        if (in_array(explode('.', $property)[0], ['search', 'status', 'submitted', 'sortColumn', 'sortDirection'], true)) {
             $this->page = 1;
         }
     }
 
     public function clearFilters(): void
     {
-        $this->reset('search', 'status', 'submitted', 'page');
+        $this->reset('search', 'status', 'submitted', 'page', 'sortColumn', 'sortDirection');
+    }
+
+    public function sortBy(mixed $column): void
+    {
+        $this->sortDirection = $column === $this->sortColumn && $this->sortDirection === 'asc' ? 'desc' : 'asc';
+        $this->sortColumn = $column;
+        $this->page = 1;
     }
 
     public function goToPage(mixed $page): void
@@ -56,6 +70,7 @@ new class extends Component
     {
         $experiences = null;
         $queryError = null;
+        $totals = null;
 
         $actor = auth()->user();
         abort_unless($actor instanceof User, 403);
@@ -69,7 +84,12 @@ new class extends Component
                 throw ValidationException::withMessages(['page' => __('administration.invalid_filters')]);
             }
 
-            $filters = ['search' => $this->search, 'page' => $this->page];
+            $filters = [
+                'search' => $this->search,
+                'page' => $this->page,
+                'sort_by' => $this->sortColumn,
+                'sort_direction' => $this->sortDirection,
+            ];
 
             if ($hasStatusFilter) {
                 $filters['status'] = $this->status;
@@ -79,7 +99,12 @@ new class extends Component
                 $filters['submitted'] = $this->submitted;
             }
 
-            $experiences = app(ListAdminExperiences::class)->execute($actor, $filters);
+            $action = app(ListAdminExperiences::class);
+            $experiences = $action->execute($actor, $filters);
+            $totals = [
+                'pending' => app(ListPendingModerationRevisions::class)->countEligible($actor),
+                ...$action->statusTotals($actor),
+            ];
         } catch (ValidationException) {
             $queryError = 'invalid_filters';
         } catch (QueryException $exception) {
@@ -95,6 +120,7 @@ new class extends Component
 
         return $this->view([
             'experiences' => $experiences,
+            'totals' => $totals,
             'queryError' => $queryError,
             'emptyMessage' => $emptyMessage,
             'maxPage' => AdminPagination::MAX_PAGE,
@@ -103,21 +129,16 @@ new class extends Component
 };
 ?>
 
-<div class="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-    <a href="{{ route('administration.index') }}" wire:navigate class="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#3156A3] hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-blue-300">
-        <flux:icon.arrow-left class="size-4" aria-hidden="true" />
-        {{ __('administration.back') }}
-    </a>
+<div class="w-full min-w-0 space-y-6">
+    @include('pages.administration.experiences.navigation-and-totals', ['activeRoute' => 'administration.experiences.index'])
 
-    <header class="space-y-2">
-        <h1 class="text-3xl font-bold tracking-tight text-[#172554] sm:text-4xl dark:text-zinc-100">{{ __('administration.experiences.title') }}</h1>
-        <p class="text-sm text-[#334155] dark:text-zinc-300">{{ __('administration.experiences.description') }}</p>
-    </header>
-
-    <flux:navbar :aria-label="__('administration.experiences.navigation')" class="flex-wrap gap-y-3">
-        <flux:navbar.item :href="route('administration.experiences.pending')" wire:navigate class="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#c4b5fd]">{{ __('administration.experiences.review_queue.title') }}</flux:navbar.item>
-        <flux:navbar.item :href="route('administration.experiences.index')" :current="true" aria-current="page" wire:navigate class="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#c4b5fd]">{{ __('administration.experiences.all_experiences') }}</flux:navbar.item>
-    </flux:navbar>
+    @php
+        $sortLabels = [
+            'id' => __('administration.id'),
+            'created_at' => __('administration.experiences.created_at'),
+            'updated_at' => __('administration.experiences.updated_at'),
+        ];
+    @endphp
 
     <flux:card class="space-y-4">
         <div class="grid grid-cols-1 items-end gap-3 [&>*]:min-w-0 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.25fr)_auto]">
@@ -134,6 +155,19 @@ new class extends Component
                 <flux:select.option value="0">{{ __('administration.experiences.unsubmitted') }}</flux:select.option>
             </flux:select>
             <flux:button wire:click="clearFilters" wire:loading.attr="disabled" class="min-h-11">{{ __('administration.clear') }}</flux:button>
+        </div>
+
+        <div class="grid min-w-0 gap-3 sm:grid-cols-2 xl:hidden">
+            <flux:select wire:model.live="sortColumn" :label="__('administration.sort_by')">
+                @foreach (\App\Actions\Experiences\ListAdminExperiences::SORT_COLUMNS as $column)
+                    <flux:select.option :value="$column">{{ $sortLabels[$column] }}</flux:select.option>
+                @endforeach
+            </flux:select>
+
+            <flux:select wire:model.live="sortDirection" :label="__('administration.sort_direction')">
+                <flux:select.option value="asc">{{ __('administration.sort_ascending') }}</flux:select.option>
+                <flux:select.option value="desc">{{ __('administration.sort_descending') }}</flux:select.option>
+            </flux:select>
         </div>
 
         <div role="status" aria-live="polite">
@@ -155,28 +189,21 @@ new class extends Component
         @else
             @php
                 $labels = [
-                    'id' => __('administration.id'),
+                    'id' => 'ID',
                     'title' => __('administration.experiences.current_title'),
                     'author' => __('administration.experiences.author'),
                     'status' => __('administration.experiences.status'),
                     'version' => __('administration.experiences.version'),
                     'submission' => __('administration.experiences.submission'),
                     'decision' => __('administration.experiences.decision'),
+                    'created_at' => $sortLabels['created_at'],
+                    'updated_at' => $sortLabels['updated_at'],
                 ];
 
                 $formatDate = static fn (string $date): string => \Illuminate\Support\Carbon::parse($date)
                     ->timezone(config('app.timezone'))->format('d/m/Y');
 
                 $statusColors = ['pending' => 'amber', 'approved' => 'emerald', 'rejected' => 'red'];
-                $columnWidths = [
-                    'id' => 'w-[7%]',
-                    'author' => 'w-[14%]',
-                    'status' => 'w-[13%]',
-                    'version' => 'w-[9%]',
-                    'submission' => 'w-[13%]',
-                    'decision' => 'w-[14%]',
-                ];
-
                 $historyLinkClasses = 'inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-[#3156A3] underline underline-offset-2 hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-blue-300 dark:focus-visible:outline-[#c4b5fd]';
 
                 $rows = $experiences->getCollection()->map(static function (array $experience) use ($formatDate, $statusColors): array {
@@ -196,6 +223,7 @@ new class extends Component
                         'version' => [$revision['version_number'] ?? $notApplicable],
                         'submission' => match (true) {
                             $revision === null => [$notApplicable],
+                            $submittedAt === null && $moderation === null => [__('administration.experiences.draft_submission')],
                             $submittedAt === null => [__('administration.experiences.unsubmitted')],
                             default => [
                                 __('administration.experiences.submitted'),
@@ -210,54 +238,83 @@ new class extends Component
                                 __('administration.experiences.reviewed_at').': '.$formatDate($moderation['reviewed_at']),
                             ],
                         },
+                        'created_at' => [isset($experience['created_at']) ? $formatDate($experience['created_at']) : __('administration.date_unavailable')],
+                        'updated_at' => [isset($experience['updated_at']) ? $formatDate($experience['updated_at']) : __('administration.date_unavailable')],
                     ];
                 });
             @endphp
 
-            <table class="hidden w-full table-fixed text-left text-sm lg:table">
-                <caption class="sr-only">{{ __('administration.experiences.title') }}</caption>
-                <thead class="border-b border-slate-200 text-[#172554] dark:border-zinc-700 dark:text-zinc-100">
-                    <tr>
-                        @foreach ($labels as $field => $label)
-                            <th scope="col" class="pb-3 pe-2 align-bottom [overflow-wrap:anywhere] {{ $columnWidths[$field] ?? '' }}">{{ $label }}</th>
-                        @endforeach
-                        <th scope="col" class="w-[12%] pb-3 align-top">{{ __('administration.experiences.history.column') }}</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-200 dark:divide-zinc-700">
-                    @foreach ($rows as $row)
-                        <tr wire:key="experience-row-{{ $row['id'][0] }}">
-                            @foreach ($row as $field => $lines)
-                                <td @class([
-                                    'py-3 pe-2 align-top [overflow-wrap:anywhere]',
-                                    'font-semibold text-[#172554] dark:text-zinc-100' => $field === 'title',
-                                    'tabular-nums' => in_array($field, ['id', 'version'], true),
-                                ])>
-                                    @if ($field === 'status')
-                                        <flux:badge size="sm" :color="$lines[1]" class="max-w-full whitespace-normal">{{ $lines[0] }}</flux:badge>
+            <div class="hidden min-w-0 overflow-x-auto xl:block">
+                <table class="w-full text-center text-sm">
+                    <caption class="sr-only">{{ __('administration.experiences.title') }}</caption>
+                    <thead class="border-b border-slate-200 text-[#172554] dark:border-zinc-700 dark:text-zinc-100">
+                        <tr>
+                            @foreach ($labels as $field => $label)
+                                @php
+                                    $sortable = in_array($field, \App\Actions\Experiences\ListAdminExperiences::SORT_COLUMNS, true);
+                                    $active = $sortable && $sortColumn === $field;
+                                @endphp
+                                <th scope="col" @class([
+                                    'px-1 pb-3 align-middle',
+                                    'min-w-12 whitespace-nowrap' => $field === 'id',
+                                    '[overflow-wrap:anywhere]' => $field !== 'id',
+                                ])
+                                    @if ($active) aria-sort="{{ $sortDirection === 'asc' ? 'ascending' : 'descending' }}" @endif
+                                >
+                                    @if ($sortable)
+                                        <button
+                                            type="button"
+                                            wire:click="sortBy('{{ $field }}')"
+                                            wire:loading.attr="disabled"
+                                            aria-label="{{ __('administration.sort_column', ['column' => $label]) }}"
+                                            class="inline-flex min-h-11 items-center justify-center gap-1 rounded-sm text-center hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:hover:text-blue-200 dark:focus-visible:outline-[#C4B5FD]"
+                                        >
+                                            {{ $label }}
+                                            <flux:icon :name="$active ? ($sortDirection === 'asc' ? 'chevron-up' : 'chevron-down') : 'arrows-up-down'" class="size-4 shrink-0 text-[#475569] dark:text-zinc-300" aria-hidden="true" />
+                                        </button>
                                     @else
-                                        {{ $lines[0] }}
-                                        @isset($lines[1])
-                                            <span class="mt-0.5 block text-xs text-[#334155] dark:text-zinc-300">{{ $lines[1] }}</span>
-                                        @endisset
+                                        {{ $label }}
                                     @endif
-                                </td>
+                                </th>
                             @endforeach
-                            <td class="py-3 align-top [overflow-wrap:anywhere]">
-                                <a href="{{ route('administration.experiences.history', ['experience' => $row['id'][0]]) }}" wire:navigate class="{{ $historyLinkClasses }}">
-                                    {{ __('administration.experiences.history.action') }}
-                                </a>
-                            </td>
+                            <th scope="col" class="w-[12%] px-1 pb-3 align-middle [overflow-wrap:anywhere]">{{ __('administration.experiences.history.column') }}</th>
                         </tr>
-                    @endforeach
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 dark:divide-zinc-700">
+                        @foreach ($rows as $row)
+                            <tr wire:key="experience-row-{{ $row['id'][0] }}">
+                                @foreach ($row as $field => $lines)
+                                    <td @class([
+                                        'px-1 py-3 align-middle [overflow-wrap:anywhere]',
+                                        'font-semibold text-[#172554] dark:text-zinc-100' => $field === 'title',
+                                        'tabular-nums' => in_array($field, ['id', 'version'], true),
+                                    ])>
+                                        @if ($field === 'status')
+                                            <flux:badge size="sm" :color="$lines[1]" class="max-w-full whitespace-normal">{{ $lines[0] }}</flux:badge>
+                                        @else
+                                            {{ $lines[0] }}
+                                            @isset($lines[1])
+                                                <span class="mt-0.5 block text-xs text-[#334155] dark:text-zinc-300">{{ $lines[1] }}</span>
+                                            @endisset
+                                        @endif
+                                    </td>
+                                @endforeach
+                                <td class="px-1 py-3 align-middle [overflow-wrap:anywhere]">
+                                    <a href="{{ route('administration.experiences.history', ['experience' => $row['id'][0]]) }}" wire:navigate class="{{ $historyLinkClasses }}">
+                                        {{ __('administration.experiences.history.action') }}
+                                    </a>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
 
-            <ul class="space-y-3 lg:hidden">
+            <ul class="space-y-3 xl:hidden">
                 @foreach ($rows as $row)
                     <li wire:key="experience-card-{{ $row['id'][0] }}" class="rounded-lg border border-slate-200 p-3 dark:border-zinc-700">
                         <dl class="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-3 gap-y-2 text-sm [overflow-wrap:anywhere]">
-                            @foreach (['id', 'status', 'title', 'author', 'version', 'submission', 'decision'] as $field)
+                            @foreach (['id', 'status', 'title', 'author', 'version', 'submission', 'decision', 'created_at', 'updated_at'] as $field)
                                 @php($lines = $row[$field])
                                 <div @class([
                                     'min-w-0',

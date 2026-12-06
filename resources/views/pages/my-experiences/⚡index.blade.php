@@ -80,31 +80,35 @@ new #[Title('Mis experiencias')] class extends Component
     }
 }; ?>
 
-<div class="mx-auto w-full max-w-4xl lg:px-3">
+<div class="w-full min-w-0">
     @php
         $formatDate = static fn (mixed $date): string => \Illuminate\Support\Carbon::parse($date)
             ->timezone(config('app.timezone'))->format('d/m/Y');
         $isoDate = static fn (mixed $date): string => \Illuminate\Support\Carbon::parse($date)->toIso8601String();
     @endphp
 
-    <div class="mb-8">
-        <a
-            href="{{ route('dashboard') }}"
-            wire:navigate
-            class="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#3156A3] hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd] dark:hover:text-[#c4b5fd]"
-        >
-            <flux:icon.arrow-left class="size-4" aria-hidden="true" />
-            {{ __('Volver al inicio') }}
-        </a>
+    <header class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div class="min-w-0 space-y-2">
+            <h1 class="text-[1.75rem] font-bold leading-tight tracking-tight text-[#172554] sm:text-[2rem] dark:text-zinc-100">
+                {{ __('Mis experiencias') }}
+            </h1>
+            <p class="text-base leading-relaxed text-[#334155] dark:text-zinc-300">
+                {{ __('Tus experiencias, con su estado y la versión vigente.') }}
+            </p>
+        </div>
 
-        <h1 class="mt-2 text-3xl font-bold leading-tight tracking-tight text-[#172554] sm:text-4xl dark:text-zinc-100">
-            {{ __('Mis experiencias') }}
-        </h1>
-
-        <p class="mt-3 max-w-2xl text-base leading-relaxed text-[#334155] dark:text-zinc-300">
-            {{ __('Tus experiencias, con su estado y la versión vigente.') }}
-        </p>
-    </div>
+        @can('create', \App\Models\Experience::class)
+            <flux:button
+                :href="route('my-experiences.create')"
+                wire:navigate
+                icon="plus"
+                variant="primary"
+                class="min-h-11 w-full shrink-0 sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+            >
+                {{ __('Publicar experiencia') }}
+            </flux:button>
+        @endcan
+    </header>
 
     @if (session('my-experience-notice') === 'deleted')
         <div
@@ -117,14 +121,7 @@ new #[Title('Mis experiencias')] class extends Component
         </div>
     @endif
 
-    <div class="mb-6 grid gap-4 sm:grid-cols-2" data-filters>
-        <flux:select wire:model.live="status" :label="__('Estado')">
-            <flux:select.option value="">{{ __('Todos') }}</flux:select.option>
-            <flux:select.option value="pending">{{ __('Pendiente (borrador o en revisión)') }}</flux:select.option>
-            <flux:select.option value="approved">{{ __('Aprobada') }}</flux:select.option>
-            <flux:select.option value="rejected">{{ __('Rechazada') }}</flux:select.option>
-        </flux:select>
-
+    <div class="mb-6 grid min-w-0 items-end gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" data-filters>
         <flux:input
             wire:model.live.debounce.350ms="search"
             :label="__('Buscar por título')"
@@ -132,6 +129,13 @@ new #[Title('Mis experiencias')] class extends Component
             icon="magnifying-glass"
             maxlength="100"
         />
+
+        <flux:select wire:model.live="status" :label="__('Estado')">
+            <flux:select.option value="">{{ __('Todos') }}</flux:select.option>
+            <flux:select.option value="pending">{{ __('Pendiente (borrador o en revisión)') }}</flux:select.option>
+            <flux:select.option value="approved">{{ __('Aprobada') }}</flux:select.option>
+            <flux:select.option value="rejected">{{ __('Rechazada') }}</flux:select.option>
+        </flux:select>
     </div>
 
     <p wire:loading.delay role="status" class="mb-4 text-sm text-[#475569] dark:text-zinc-300">
@@ -141,7 +145,7 @@ new #[Title('Mis experiencias')] class extends Component
     @if ($experiences !== null)
         @if ($experiences->total() === 0)
             @if ($hasFilters)
-                <div data-empty-filtered class="rounded-xl border border-dashed border-slate-300 px-5 py-8 text-center dark:border-zinc-600">
+                <div data-empty-filtered class="rounded-xl border border-slate-200 bg-white px-5 py-7 text-center dark:border-zinc-700 dark:bg-zinc-800">
                     <p class="text-[#334155] dark:text-zinc-300">{{ __('No hay experiencias que coincidan con los filtros.') }}</p>
 
                     <flux:button wire:click="clearFilters" wire:loading.attr="disabled" class="mt-4 min-h-11 w-full sm:w-auto">
@@ -149,11 +153,11 @@ new #[Title('Mis experiencias')] class extends Component
                     </flux:button>
                 </div>
             @else
-                <div data-empty class="rounded-xl border border-dashed border-slate-300 px-5 py-8 text-center dark:border-zinc-600">
+                <div data-empty class="rounded-xl border border-slate-200 bg-white px-5 py-7 text-center dark:border-zinc-700 dark:bg-zinc-800">
                     <p class="text-[#334155] dark:text-zinc-300">{{ __('Todavía no tenés experiencias.') }}</p>
 
                     @can('create', \App\Models\Experience::class)
-                        <flux:button :href="route('my-experiences.create')" wire:navigate variant="primary" class="mt-4 min-h-11 w-full sm:w-auto">
+                        <flux:button :href="route('my-experiences.create')" wire:navigate class="mt-4 min-h-11 w-full sm:w-auto">
                             {{ __('Publicar experiencia') }}
                         </flux:button>
                     @endcan
@@ -170,9 +174,9 @@ new #[Title('Mis experiencias')] class extends Component
                     @endphp
 
                     <li wire:key="my-experience-{{ $experience['id'] }}" data-experience-id="{{ $experience['id'] }}">
-                        <article class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-start sm:justify-between dark:border-zinc-700 dark:bg-zinc-800">
-                            <div class="min-w-0 flex-1 space-y-2">
-                                <h2 class="break-words text-lg font-bold leading-snug text-[#172554] dark:text-zinc-100">
+                        <article class="grid min-w-0 gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start dark:border-zinc-700 dark:bg-zinc-800">
+                            <div class="min-w-0 space-y-2">
+                                <h2 class="text-lg font-bold leading-snug text-[#172554] [overflow-wrap:anywhere] dark:text-zinc-100">
                                     {{ $title }}
                                 </h2>
 
@@ -183,7 +187,7 @@ new #[Title('Mis experiencias')] class extends Component
                                     />
 
                                     @if ($revision !== null)
-                                        <span data-version="{{ $revision['version_number'] }}">{{ __('Versión') }} {{ $revision['version_number'] }}</span>
+                                        <span data-version="{{ $revision['version_number'] }}">{{ __('Versión') }} {{ $revision['version_number'] }} · {{ __('vigente') }}</span>
                                     @endif
 
                                     <span>
@@ -232,7 +236,7 @@ new #[Title('Mis experiencias')] class extends Component
                                 @endif
                             </div>
 
-                            <div class="flex shrink-0 flex-col gap-3 sm:flex-row sm:flex-wrap">
+                            <div class="flex min-w-0 flex-col gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:flex-wrap lg:max-w-72 lg:justify-end lg:border-t-0 lg:pt-0 dark:border-zinc-700">
                                 <flux:button
                                     :href="route('my-experiences.show', ['experience' => $experience['id']])"
                                     wire:navigate

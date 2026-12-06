@@ -12,6 +12,7 @@ use App\Models\Photo;
 use App\Models\User;
 use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -72,11 +73,12 @@ it('permite navegar entre las dos vistas administrativas', function () {
 
     $this->get(route('administration.experiences.index'))
         ->assertOk()
-        ->assertSee('href="'.route('administration.experiences.pending').'"', false);
+        ->assertSee('href="'.route('administration.experiences.pending').'"', false)
+        ->assertDontSee('href="'.route('administration.index').'"', false);
 });
 
 it('deniega la bandeja antes de consultar a perfiles sin acceso', function (string $profile, int $status) {
-    $this->mock(ListPendingModerationRevisions::class)->shouldNotReceive('execute');
+    $this->mock(ListPendingModerationRevisions::class)->shouldNotReceive('execute', 'countEligible');
 
     $actor = match ($profile) {
         'visitante' => null,
@@ -130,7 +132,7 @@ it('deniega la actualización real tras revocar el acceso de una sesión existen
     };
 
     $this->app['auth']->forgetGuards();
-    $this->mock(ListPendingModerationRevisions::class)->shouldNotReceive('execute');
+    $this->mock(ListPendingModerationRevisions::class)->shouldNotReceive('execute', 'countEligible');
 
     $this->withCredentials()
         ->withCookie($sessionCookie->getName(), $sessionCookie->getValue())
@@ -174,6 +176,35 @@ it('proyecta solo la revisión elegible y elige su portada por orden e identific
         'reviewed_at' => now(),
     ]);
 
+    $ineligible = moderationQueuePageRevision('Enviada sin foto admitida');
+    moderationQueuePagePhoto($ineligible)->update(['file_size' => 0]);
+    $approved = $actor->experiences()->create(['status' => Experience::STATUS_APPROVED]);
+    $actor->experiences()->create(['status' => Experience::STATUS_REJECTED]);
+    $actor->experiences()->create(['status' => Experience::STATUS_APPROVED])->delete();
+    $actor->experiences()->create(['status' => Experience::STATUS_REJECTED])->delete();
+
+    $eligible = app(ListPendingModerationRevisions::class)->execute($actor);
+    expect($eligible->total())->toBe(1)
+        ->and($eligible->items()[0]->id)->toBe($revision->id);
+
+    foreach (['administration.experiences.pending', 'administration.experiences.index'] as $route) {
+        $html = $this->actingAs($actor)->get(route($route))->assertOk()->getContent();
+        assertModerationTotals($html, ['pending' => '1', 'approved' => '1', 'rejected' => '1']);
+
+        $dom = new DOMDocument;
+        @$dom->loadHTML($html);
+        $xpath = new DOMXPath($dom);
+        $tabs = '//nav[@aria-label="'.__('administration.experiences.navigation').'"]';
+        expect($xpath->query($tabs.'//a[@aria-current="page"]')->length)->toBe(1)
+            ->and($xpath->query($tabs.'//a[@href="'.route($route).'" and @aria-current="page"]')->length)->toBe(1);
+    }
+
+    $filtered = $this->get(route('administration.experiences.index', [
+        'status' => 'approved', 'search' => 'Sin coincidencias', 'submitted' => '1', 'sort_by' => 'id', 'page' => 2,
+    ]))->assertOk()->getContent();
+    assertModerationTotals($filtered, ['pending' => '1', 'approved' => '1', 'rejected' => '1']);
+    expect($filtered)->not->toContain('wire:key="experience-row-'.$approved->id.'"');
+
     $this->actingAs($actor)->get(route('administration.experiences.pending'))
         ->assertOk()
         ->assertSeeText($revision->title)
@@ -190,7 +221,7 @@ it('proyecta solo la revisión elegible y elige su portada por orden e identific
         ->assertSee('alt="Foto de portada"', false)
         ->assertSee('<dd>2</dd>', false)
         ->assertSee('<dd>3</dd>', false)
-        ->assertDontSeeText([$historical->title, $draft->title, $deleted->title, $moderated->title])
+        ->assertDontSeeText([$historical->title, $draft->title, $deleted->title, $moderated->title, $ineligible->title])
         ->assertDontSee([
             route('experience-photos.show', $historicalPhoto),
             route('experience-photos.show', $orderedLater),
@@ -200,6 +231,20 @@ it('proyecta solo la revisión elegible y elige su portada por orden e identific
         ])
         ->assertDontSeeHtml('<enviada>');
 });
+
+/**
+ * @param  array{pending: string, approved: string, rejected: string}  $expected
+ */
+function assertModerationTotals(string $html, array $expected): void
+{
+    $dom = new DOMDocument;
+    @$dom->loadHTML($html);
+    $xpath = new DOMXPath($dom);
+
+    foreach ($expected as $key => $total) {
+        expect($xpath->evaluate('normalize-space(//dd[@data-experience-total="'.$key.'"])'))->toBe($total);
+    }
+}
 
 it('pagina quince revisiones por fecha e identificador y recupera la primera página si se achica la bandeja', function () {
     $date = now()->subDay();
@@ -216,11 +261,16 @@ it('pagina quince revisiones por fecha e identificador y recupera la primera pá
         ->test('pages::administration.experiences.pending')
         ->assertSeeHtmlInOrder(['Envío más antiguo', 'Envío igual 1.', 'Envío igual 2.', 'Envío igual 14.'])
         ->assertDontSeeText('Envío igual 15.')
-        ->assertSeeText('Página 1 de 2')
-        ->call('nextPage')
+        ->assertSeeText('Página 1 de 2');
+
+    assertModerationTotals($page->html(), ['pending' => '16', 'approved' => '0', 'rejected' => '0']);
+
+    $page->call('nextPage')
         ->assertSeeText('Envío igual 15.')
         ->assertDontSeeText('Envío más antiguo')
         ->assertSeeText('Página 2 de 2');
+
+    assertModerationTotals($page->html(), ['pending' => '16', 'approved' => '0', 'rejected' => '0']);
 
     $oldest->experience->delete();
 
@@ -277,4 +327,11 @@ it('incorpora solo la corrección reenviada y la retira después de su moderaci�
     $page->call('$refresh')
         ->assertDontSeeText('Corrección reenviada')
         ->assertSeeText(__('administration.experiences.review_queue.empty'));
+});
+
+it('deniega el conteo de elegibles a un actor sin autorización para moderar', function () {
+    $actor = User::factory()->create()->assignRole('usuario');
+
+    expect(fn () => app(ListPendingModerationRevisions::class)->countEligible($actor))
+        ->toThrow(AuthorizationException::class);
 });

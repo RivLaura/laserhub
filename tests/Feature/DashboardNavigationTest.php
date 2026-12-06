@@ -22,9 +22,21 @@ it('muestra el aviso de verificación y el formulario de reenvío al no verifica
     $this->actingAs($user)
         ->get(route('dashboard'))
         ->assertOk()
-        ->assertSee(route('verification.send'), false)
-        ->assertSee('verificar', false);
+        ->assertSee('method="POST" action="'.route('verification.send').'"', false)
+        ->assertSee('name="_token"', false)
+        ->assertSeeText('Reenviar correo de verificación');
 });
+
+it('muestra el resultado del reenvío de verificación en el dashboard', function (string $status, string $message) {
+    $this->actingAs(User::factory()->unverified()->create())
+        ->withSession(['status' => $status])
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSeeText($message);
+})->with([
+    'enviado' => ['verification-link-sent', 'Enviamos un nuevo enlace de verificación a tu correo electrónico.'],
+    'fallido' => [User::VERIFICATION_MAIL_FAILED, 'No pudimos enviar el correo de verificación.'],
+]);
 
 it('presenta como no disponibles las opciones restringidas al no verificado', function () {
     $user = User::factory()->unverified()->create();
@@ -40,7 +52,7 @@ it('no ofrece al no verificado enlaces a rutas de experiencias propias ni asiste
     expect($html)
         ->not->toContain('href="'.route('experiences.own.index').'"')
         ->not->toContain('href="'.route('experiences.own.store').'"')
-        ->not->toContain('aria-label="Asistente IA: próximamente"');
+        ->not->toContain('id="assistant-widget"');
 });
 
 it('permite al usuario verificado entrar al dashboard', function () {
@@ -56,30 +68,53 @@ it('no muestra el aviso ni el formulario de reenvío al verificado', function ()
         ->assertDontSee(route('verification.send'), false);
 });
 
-it('conserva las tres tarjetas placeholder y el estado vacío', function () {
-    $user = User::factory()->create();
-    $html = $this->actingAs($user)
+it('monta un solo explorador y muestra el estado vacío si no hay experiencias publicadas', function () {
+    $html = $this->actingAs(User::factory()->create())
         ->get(route('dashboard'))
         ->assertOk()
+        ->assertSeeLivewire('pages::experiences.index')
+        ->assertSeeText('Todavía no hay experiencias publicadas por la comunidad.')
         ->getContent();
 
-    expect(substr_count($html, 'border-dashed'))
-        ->toBe(3)
-        ->and($html)
-        ->toContain('Próximamente')
-        ->and($html)
-        ->toContain('Todavía no hay experiencias para mostrar.');
+    expect(substr_count($html, 'id="community-experiences-heading"'))->toBe(1)
+        ->and($html)->not->toContain('Próximamente');
 });
 
-it('ofrece los cuatro accesos a experiencias comunitarias al usuario no verificado', function () {
-    $user = User::factory()->unverified()->create();
+it('muestra experiencias publicadas reales y conserva el contexto al abrir el detalle', function () {
+    $author = User::factory()->create();
+    $material = Material::firstOrCreate(['name' => 'MDF'], ['active' => true]);
+    $workType = WorkType::firstOrCreate(['name' => 'Grabado'], ['active' => true]);
+    $experience = $author->experiences()->create(['status' => Experience::STATUS_APPROVED]);
+    $revision = $experience->revisions()->create([
+        'version_number' => 1,
+        'material_id' => $material->id,
+        'work_type_id' => $workType->id,
+        'title' => 'Grabado comunitario del dashboard',
+        'description' => 'Descripción',
+        'result' => 'Resultado',
+    ]);
+    $revision->moderations()->create([
+        'moderator_id' => $author->id,
+        'decision' => Experience::STATUS_APPROVED,
+        'reviewed_at' => now(),
+    ]);
 
-    $html = $this->actingAs($user)->get(route('dashboard'))->assertOk()->getContent();
+    $context = ['search' => 'Grabado comunitario', 'material_id' => $material->id, 'work_type_id' => $workType->id];
+    $detail = route('community.experiences.show', ['experience' => $experience, 'page' => 1] + $context + ['from' => 'dashboard']);
 
-    expect(substr_count($html, 'href="'.route('community.experiences.index').'"'))
-        ->toBe(4);
+    $this->actingAs(User::factory()->unverified()->create())
+        ->get(route('dashboard', $context))
+        ->assertOk()
+        ->assertSeeLivewire('pages::experiences.index')
+        ->assertSeeText($revision->title)
+        ->assertSee('href="'.e($detail).'" wire:navigate', false);
+});
 
-    expect($html)->toContain('Explorar experiencias', 'Ver todas');
+it('marca el explorador como la ubicación actual desde el dashboard de un usuario no verificado', function () {
+    $html = $this->actingAs(User::factory()->unverified()->create())
+        ->get(route('dashboard'))->assertOk()->getContent();
+
+    expect(dashboardMenuLinkCount($html, 'community.experiences.index', 'location'))->toBe(2);
 });
 
 it('cambia el dashboard cuando el usuario pasa de no verificado a verificado', function () {
@@ -101,16 +136,16 @@ it('no trata a un usuario común como administrador', function () {
     expect(strtolower($html))->not->toContain('administración');
 });
 
-it('muestra Mis experiencias y Publicar experiencia como no disponibles al no verificado', function () {
-    $user = User::factory()->unverified()->create();
-    $html = $this->actingAs($user)->get(route('dashboard'))->assertOk()->getContent();
+it('explica las limitaciones de participación sin enlazar acciones restringidas al no verificado', function () {
+    $this->seed(RolePermissionSeeder::class);
+    $user = User::factory()->unverified()->create()->assignRole('usuario');
 
-    expect($html)
-        ->toContain('Mis experiencias')
-        ->toContain('Publicar experiencia')
-        ->toContain('aria-disabled="true"')
-        ->toContain('title="Requiere verificación"')
-        ->not->toContain('href="'.route('experiences.own.index').'"');
+    $html = $this->actingAs($user)->get(route('dashboard'))->assertOk()
+        ->assertSeeText('Requiere verificación para publicar y gestionar tus experiencias.')
+        ->getContent();
+
+    expect(dashboardMenuLinkCount($html, 'my-experiences.index'))->toBe(0)
+        ->and(dashboardMenuLinkCount($html, 'my-experiences.create'))->toBe(0);
 });
 
 it('no muestra Requiere verificación al usuario verificado', function () {
@@ -150,8 +185,7 @@ it('ofrece Publicar experiencia al verificado con permiso de creación', functio
     $html = $this->actingAs($user)->get(route('dashboard'))->assertOk()->getContent();
 
     expect($html)
-        ->toContain('href="'.route('my-experiences.create').'"')
-        ->toContain('Disponible');
+        ->toContain('href="'.route('my-experiences.create').'"');
 });
 
 it('oculta el enlace administrativo cuando falta algún requisito del área', function (string $profile) {
@@ -170,41 +204,84 @@ it('oculta el enlace administrativo cuando falta algún requisito del área', fu
         }
     }
 
-    $this->actingAs($actor)->get(route('dashboard'))
+    $html = $this->actingAs($actor)->get(route('dashboard'))
         ->assertOk()
-        ->assertDontSee('href="'.route('administration.index').'"', false)
-        ->assertDontSeeText(__('administration.navigation'));
+        ->assertDontSeeText(__('Administración'))
+        ->getContent();
+
+    foreach (['administration.index', 'administration.users.index', 'administration.experiences.pending', 'administration.categories.index'] as $destination) {
+        expect(dashboardMenuLinkCount($html, $destination))->toBe(0);
+    }
 })->with(['administrador sin verificar', 'administrador sin área', 'permiso sin rol']);
 
-it('muestra un acceso administrativo por menú con la ubicación activa correspondiente', function (string $routeName, ?string $current) {
+it('marca el destino administrativo activo en ambas variantes de navegación', function (string $page, string $destination, string $current) {
     $this->seed(RolePermissionSeeder::class);
     $actor = User::factory()->create()->assignRole('administrador');
-    $html = $this->actingAs($actor)->get(route($routeName))->assertOk()->getContent();
-    $headerCount = preg_match_all('~<header\b[^>]*>.*?</header>~is', $html, $headers);
-    expect($headerCount)->toBeGreaterThanOrEqual(2);
+    $html = $this->actingAs($actor)->get(route($page))->assertOk()->getContent();
 
-    $href = preg_quote(route('administration.index'), '~');
+    expect(dashboardMenuLinkCount($html, $destination, $current))->toBe(2)
+        ->and(dashboardMenuLinkCount($html, 'administration.index'))->toBe(0);
+})->with([
+    'listado de usuarios' => ['administration.users.index', 'administration.users.index', 'page'],
+    'gestión de categorías' => ['administration.categories.index', 'administration.categories.index', 'page'],
+    'bandeja de revisión' => ['administration.experiences.pending', 'administration.experiences.pending', 'page'],
+    'listado de experiencias' => ['administration.experiences.index', 'administration.experiences.pending', 'location'],
+]);
 
-    foreach (array_slice($headers[0], 0, 2) as $header) {
-        $linkCount = preg_match_all('~<a\b[^>]*\bhref="'.$href.'"[^>]*>~i', $header, $links);
-        expect($linkCount)->toBe(1)
-            ->and($header)->toContain('href="'.route('dashboard').'"')
-            ->and($header)->toContain('href="'.route('community.experiences.index').'"')
-            ->and($header)->toContain('href="'.route('my-experiences.create').'"');
+it('permite el acceso directo al panel general y solo ofrece los módulos administrativos autorizados', function (?string $permission) {
+    $this->seed(RolePermissionSeeder::class);
+    $modules = [
+        'users.view' => 'administration.users.index',
+        'experiences.moderate' => 'administration.experiences.pending',
+        'categories.manage' => 'administration.categories.index',
+    ];
+    $role = Role::findByName('administrador');
+    if ($permission !== null) {
+        $role->syncPermissions(['admin.access', $permission]);
+    }
 
-        if ($current === null) {
-            expect($links[0][0])->not->toContain('aria-current=');
-        } else {
-            expect($links[0][0])->toContain('aria-current="'.$current.'"');
-        }
+    $actor = User::factory()->create()->assignRole($role);
+    $html = $this->actingAs($actor)->get(route('dashboard'))->assertOk()->getContent();
+
+    expect(dashboardMenuLinkCount($html, 'administration.index'))->toBe(0);
+    $this->get(route('administration.index'))->assertOk();
+
+    foreach ($modules as $requiredPermission => $destination) {
+        $allowed = $permission === null || $requiredPermission === $permission;
+        expect(dashboardMenuLinkCount($html, $destination))->toBe($allowed ? 2 : 0);
+        $this->get(route($destination))->assertStatus($allowed ? 200 : 403);
     }
 })->with([
-    'inicio comunitario' => ['dashboard', null],
-    'panel administrativo' => ['administration.index', 'page'],
-    'listado de usuarios' => ['administration.users.index', 'location'],
-    'gestión de categorías' => ['administration.categories.index', 'location'],
-    'listado de experiencias' => ['administration.experiences.index', 'location'],
+    'completo' => [null],
+    'solo usuarios' => ['users.view'],
+    'solo revisión' => ['experiences.moderate'],
+    'solo categorías' => ['categories.manage'],
 ]);
+
+it('oculta el grupo Administración al administrador con acceso al panel pero sin permisos de módulo', function () {
+    $this->seed(RolePermissionSeeder::class);
+
+    $role = Role::findByName('administrador');
+    $role->syncPermissions(['admin.access']);
+    $actor = User::factory()->create()->assignRole($role);
+
+    $html = $this->actingAs($actor)->get(route('dashboard'))->assertOk()->getContent();
+    $dom = new DOMDocument;
+    @$dom->loadHTML($html);
+    $xpath = new DOMXPath($dom);
+    $navigation = '//nav[@aria-label="Navegación principal"]';
+
+    expect($xpath->query($navigation)->length)->toBe(2)
+        ->and($xpath->query($navigation.'//p[normalize-space(.)="Administración"]')->length)->toBe(0)
+        ->and(dashboardMenuLinkCount($html, 'administration.index'))->toBe(0);
+
+    $this->get(route('administration.index'))->assertOk();
+
+    foreach (['administration.users.index', 'administration.experiences.pending', 'administration.categories.index'] as $destination) {
+        expect(dashboardMenuLinkCount($html, $destination))->toBe(0);
+        $this->get(route($destination))->assertForbidden();
+    }
+});
 
 it('no ofrece Publicar experiencia al no verificado aunque tenga el rol', function () {
     $this->seed(RolePermissionSeeder::class);
@@ -236,37 +313,31 @@ it('ofrece Publicar experiencia al administrador verificado', function () {
     $html = $this->actingAs($admin)->get(route('dashboard'))->assertOk()->getContent();
 
     expect($html)
-        ->toContain('href="'.route('my-experiences.create').'"')
-        ->toContain('Disponible');
+        ->toContain('href="'.route('my-experiences.create').'"');
 });
 
-// SCRUM-244: acceso a "Mis experiencias" según la habilidad viewOwnList (SCRUM-242).
-// El 403 de la ruta al verificado sin permiso ya está en MyExperiencesIndexPageTest ('responde 403 al verificado sin experiences.update-own').
-
-/** @return list<string> Los dos encabezados del layout: escritorio y móvil. */
-function scrum244Headers(string $html): array
+function dashboardMenuLinkCount(string $html, string $destination, ?string $current = null): int
 {
-    preg_match_all('~<header\b[^>]*>.*?</header>~is', $html, $headers);
+    $dom = new DOMDocument;
+    @$dom->loadHTML($html);
 
-    return array_slice($headers[0], 0, 2);
+    $xpath = new DOMXPath($dom);
+    $query = '//nav[@aria-label="Navegación principal"]//a[@href="'.route($destination).'"]';
+    if ($current !== null) {
+        $query .= '[@aria-current="'.$current.'"]';
+    }
+
+    return $xpath->query($query)->length;
 }
 
-it('ofrece Mis experiencias en el dashboard y en los dos menús al verificado con permiso', function () {
+it('ofrece Mis experiencias en las dos variantes de navegación al verificado con permiso', function () {
     $this->seed(RolePermissionSeeder::class);
     $user = User::factory()->create()->assignRole('usuario');
 
     $html = $this->actingAs($user)->get(route('dashboard'))->assertOk()->getContent();
-    $href = 'href="'.route('my-experiences.index').'"';
 
-    expect(substr_count($html, $href))->toBe(3)
-        ->and($html)->toMatch('~data-dashboard-card="my-experiences"[^>]*>.*?'.preg_quote($href, '~').'~s');
-
-    $headers = scrum244Headers($html);
-    expect($headers)->toHaveCount(2);
-
-    foreach ($headers as $header) {
-        expect(substr_count($header, $href))->toBe(1);
-    }
+    expect(dashboardMenuLinkCount($html, 'my-experiences.index'))->toBe(2)
+        ->and(dashboardMenuLinkCount($html, 'my-experiences.create'))->toBe(2);
 });
 
 it('no ofrece el enlace a Mis experiencias sin la habilidad viewOwnList', function (string $profile) {
@@ -278,9 +349,7 @@ it('no ofrece el enlace a Mis experiencias sin la habilidad viewOwnList', functi
 
     $html = $this->actingAs($user)->get(route('dashboard'))->assertOk()->getContent();
 
-    expect($html)->not->toContain('href="'.route('my-experiences.index').'"')
-        ->and($html)->not->toContain('data-dashboard-card="my-experiences"')
-        ->and($html)->toMatch('~<span\s+aria-disabled="true"[^>]*>\s*'.preg_quote(__('Mis experiencias'), '~').'\s*</span>~');
+    expect(dashboardMenuLinkCount($html, 'my-experiences.index'))->toBe(0);
 })->with(['no verificado con rol', 'verificado sin permiso']);
 
 it('marca Mis experiencias como activo en el listado, el detalle y la edición, pero no en Publicar', function (string $page, ?string $current) {
@@ -303,16 +372,14 @@ it('marca Mis experiencias como activo en el listado, el detalle y la edición, 
     };
 
     $html = $this->actingAs($user)->get($url)->assertOk()->getContent();
-    $href = preg_quote(route('my-experiences.index'), '~');
-
-    foreach (scrum244Headers($html) as $header) {
-        expect(preg_match_all('~<a\b[^>]*\bhref="'.$href.'"[^>]*>~i', $header, $links))->toBe(1);
-
-        if ($current === null) {
-            expect($links[0][0])->not->toContain('aria-current=');
-        } else {
-            expect($links[0][0])->toContain('aria-current="'.$current.'"');
-        }
+    expect(dashboardMenuLinkCount($html, 'my-experiences.index'))->toBe(2);
+    if ($current === null) {
+        expect(dashboardMenuLinkCount($html, 'my-experiences.index', 'page'))->toBe(0)
+            ->and(dashboardMenuLinkCount($html, 'my-experiences.index', 'location'))->toBe(0)
+            ->and(dashboardMenuLinkCount($html, 'my-experiences.create', 'page'))->toBe(2);
+    } else {
+        expect(dashboardMenuLinkCount($html, 'my-experiences.index', $current))->toBe(2)
+            ->and(dashboardMenuLinkCount($html, 'my-experiences.create', 'page'))->toBe(0);
     }
 })->with([
     'listado' => ['index', 'page'],

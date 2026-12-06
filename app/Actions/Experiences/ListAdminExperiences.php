@@ -19,6 +19,8 @@ use Illuminate\Validation\Rule;
  */
 class ListAdminExperiences
 {
+    public const array SORT_COLUMNS = ['created_at', 'updated_at', 'id'];
+
     public function __construct(private AdminExperienceSummary $summary) {}
 
     /**
@@ -39,7 +41,7 @@ class ListAdminExperiences
             ])],
             'submitted' => ['sometimes', 'required', 'boolean'],
             'search' => ['nullable', 'string', 'max:100'],
-            'sort_by' => ['sometimes', 'required', 'string', Rule::in(['created_at', 'updated_at', 'id'])],
+            'sort_by' => ['sometimes', 'required', 'string', Rule::in(self::SORT_COLUMNS)],
             'sort_direction' => ['sometimes', 'required', 'string', Rule::in(['asc', 'desc'])],
             'page' => ['sometimes', 'required', 'integer', 'between:1,'.AdminPagination::MAX_PAGE],
             'per_page' => ['sometimes', 'required', 'integer', 'between:1,100'],
@@ -84,5 +86,20 @@ class ListAdminExperiences
                 'updated_at' => $experience->updated_at?->toISOString(),
                 'latest_revision' => $this->summary->revision($experience),
             ]));
+    }
+
+    /** @return array{approved: int, rejected: int} */
+    public function statusTotals(User $actor): array
+    {
+        Gate::forUser($actor)->authorize('viewAdminList', Experience::class);
+
+        $counts = Experience::query()->toBase()
+            ->selectRaw('COUNT(CASE WHEN status = ? THEN 1 END) AS approved, COUNT(CASE WHEN status = ? THEN 1 END) AS rejected', [
+                Experience::STATUS_APPROVED,
+                Experience::STATUS_REJECTED,
+            ])
+            ->firstOrFail();
+
+        return ['approved' => (int) $counts->approved, 'rejected' => (int) $counts->rejected];
     }
 }

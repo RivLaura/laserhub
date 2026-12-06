@@ -49,4 +49,19 @@ class ListAdminCategories
             ->appends($validated)
             ->through(static fn (Category $category): array => $category->only($fields));
     }
+
+    /** @return array{total: int, active: int, inactive: int} */
+    public function totals(User $actor): array
+    {
+        Gate::forUser($actor)->authorize('viewAny', Category::class);
+
+        $counts = Category::query()->toBase()
+            ->selectRaw('COUNT(*) AS total, COUNT(CASE WHEN active = ? THEN 1 END) AS active', [true])
+            ->firstOrFail();
+
+        $total = (int) $counts->total;
+        $active = (int) $counts->active;
+
+        return ['total' => $total, 'active' => $active, 'inactive' => $total - $active];
+    }
 }

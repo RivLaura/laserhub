@@ -14,7 +14,7 @@ test('administrator can filter and paginate users with a stable order and a mini
     $administrator = User::factory()->create()->assignRole('administrador');
     $attributes = ['name' => 'Ana', 'last_name' => 'Láser', 'created_at' => now()->subDay()];
     $first = User::factory()->create($attributes);
-    $second = User::factory()->create($attributes);
+    $second = User::factory()->create($attributes)->assignRole('usuario', 'administrador');
     $unverified = User::factory()->unverified()->create($attributes);
     User::factory()->create(['name' => 'Otro', 'last_name' => 'Nombre']);
     $filters = ['search' => 'Láser', 'verified' => '1', 'sort_by' => 'name', 'sort_direction' => 'asc', 'per_page' => 1];
@@ -30,13 +30,24 @@ test('administrator can filter and paginate users with a stable order and a mini
             'id' => $second->id,
             'name' => $second->name,
             'last_name' => $second->last_name,
+            'email' => $second->email,
+            'roles' => ['administrador', 'usuario'],
             'is_verified' => true,
             'created_at' => $second->created_at->toISOString(),
-        ]]);
+        ]])
+        ->assertJsonMissingPath('totals');
 
     $this->getJson($response->json('next_page_url'))
         ->assertOk()
-        ->assertJsonPath('data.0.id', $first->id)
+        ->assertJsonPath('data', [[
+            'id' => $first->id,
+            'name' => $first->name,
+            'last_name' => $first->last_name,
+            'email' => $first->email,
+            'roles' => [],
+            'is_verified' => true,
+            'created_at' => $first->created_at->toISOString(),
+        ]])
         ->assertJsonPath('current_page', 2)
         ->assertJsonPath('total', 2)
         ->assertJsonPath('next_page_url', null);
@@ -95,6 +106,8 @@ test('user listing denies each unauthorized actor over HTTP and through the acti
     $this->actingAs($authorizedSession);
 
     expect(fn () => app(ListAdminUsers::class)->execute($actor))
+        ->toThrow(AuthorizationException::class);
+    expect(fn () => app(ListAdminUsers::class)->totals($actor))
         ->toThrow(AuthorizationException::class);
 })->with(['unverified', 'regular', 'missing-area', 'missing-specific', 'isolated']);
 

@@ -105,6 +105,7 @@ new class extends Component
     public function render()
     {
         $categories = null;
+        $totals = null;
         $queryErrors = [];
 
         try {
@@ -115,7 +116,10 @@ new class extends Component
             if ($this->active !== '') {
                 $filters['active'] = $this->active;
             }
-            $categories = app(ListAdminCategories::class)->execute($this->actor(), $filters);
+            $actor = $this->actor();
+            $action = app(ListAdminCategories::class);
+            $categories = $action->execute($actor, $filters);
+            $totals = $action->totals($actor);
         } catch (ValidationException $exception) {
             $queryErrors = $exception->validator->errors()->all();
         } catch (QueryException $exception) {
@@ -134,6 +138,7 @@ new class extends Component
 
         return $this->view([
             'categories' => $categories,
+            'totals' => $totals,
             'queryErrors' => $queryErrors,
             'canClearFilters' => $this->search !== '' || $hasFilters,
             'emptyMessage' => $emptyMessage,
@@ -151,13 +156,17 @@ new class extends Component
 };
 ?>
 
-<div class="mx-auto w-full max-w-6xl space-y-6">
+<div class="w-full min-w-0 space-y-6">
     <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
             <h1 class="text-3xl font-bold tracking-tight text-[#172554] sm:text-4xl dark:text-zinc-100">{{ __('category-management.title') }}</h1>
-            <p class="mt-3 text-sm text-[#334155] dark:text-zinc-300">{{ __('category-management.intro') }}</p>
+            <p class="mt-2 text-base text-[#334155] dark:text-zinc-300">{{ __('category-management.intro') }}</p>
         </div>
-        <flux:button variant="primary" icon="plus" wire:click="openCreate" class="min-h-11 w-full sm:w-auto">{{ __('category-management.new') }}</flux:button>
+        @can('create', \App\Models\Category::class)
+            <flux:button variant="primary" icon="plus" wire:click="openCreate" class="min-h-11 w-full shrink-0 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] sm:w-auto dark:focus-visible:outline-[#C4B5FD]">
+                {{ __('category-management.new') }}
+            </flux:button>
+        @endcan
     </header>
 
     <div role="status" aria-live="polite">
@@ -169,15 +178,44 @@ new class extends Component
         <p wire:loading>{{ __('category-management.loading') }}</p>
     </div>
 
-    <section class="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-zinc-700 dark:bg-zinc-900">
-        <div class="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]">
+    @if ($totals !== null)
+        <dl aria-label="{{ __('category-management.totals') }}" class="grid gap-4 sm:grid-cols-3">
+            @foreach ([
+                'total' => ['total_categories', 'tag', 'bg-blue-50 text-[#3156A3] dark:bg-blue-950 dark:text-blue-200'],
+                'active' => ['active_filter', 'check', 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'],
+                'inactive' => ['inactive_filter', 'minus-circle', 'bg-violet-50 text-[#5B3293] dark:bg-violet-950 dark:text-violet-200'],
+            ] as $key => [$label, $icon, $colors])
+                <div class="flex min-w-0 items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800">
+                    <span class="grid size-12 shrink-0 place-items-center rounded-lg {{ $colors }}">
+                        <flux:icon :name="$icon" class="size-6" aria-hidden="true" />
+                    </span>
+                    <div class="min-w-0 [overflow-wrap:anywhere]">
+                        <dt class="text-sm font-semibold">{{ __('category-management.'.$label) }}</dt>
+                        <dd data-category-total="{{ $key }}" class="text-3xl font-bold tabular-nums">{{ $totals[$key] }}</dd>
+                    </div>
+                </div>
+            @endforeach
+        </dl>
+    @endif
+
+    <div role="group" aria-label="{{ __('category-management.type_filters') }}" class="flex flex-wrap gap-x-5 border-b border-slate-200 dark:border-zinc-700">
+        @foreach (['' => 'all_types', 'material' => 'materials_tab', 'work_type' => 'work_types_tab'] as $value => $label)
+            <button
+                type="button"
+                wire:click="$set('filterType', '{{ $value }}')"
+                aria-pressed="{{ $filterType === $value ? 'true' : 'false' }}"
+                @class([
+                    'inline-flex min-h-11 items-center border-b-2 px-2 py-2 text-sm focus-visible:outline-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]',
+                    'border-[#8050C7] font-bold text-[#172554] dark:border-[#C4B5FD] dark:text-zinc-100' => $filterType === $value,
+                    'border-transparent font-medium text-[#475569] hover:text-[#3156A3] dark:text-zinc-300 dark:hover:text-blue-200' => $filterType !== $value,
+                ])
+            >{{ __('category-management.'.$label) }}</button>
+        @endforeach
+    </div>
+
+    <section class="min-w-0 space-y-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800">
+        <div class="grid items-end gap-3 [&>*]:min-w-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
             <flux:input wire:model.live.debounce.350ms="search" :label="__('category-management.search')" :placeholder="__('category-management.search_placeholder')" icon="magnifying-glass" maxlength="100" type="search" />
-            <flux:select wire:model.live="filterType" :label="__('category-management.type')">
-                <flux:select.option value="">{{ __('category-management.all') }}</flux:select.option>
-                @foreach (__('category-management.types') as $value => $label)
-                    <flux:select.option :value="$value">{{ $label }}</flux:select.option>
-                @endforeach
-            </flux:select>
             <flux:select wire:model.live="active" :label="__('category-management.state')">
                 <flux:select.option value="">{{ __('category-management.all') }}</flux:select.option>
                 <flux:select.option value="1">{{ __('category-management.active_filter') }}</flux:select.option>
@@ -204,10 +242,11 @@ new class extends Component
                 <flux:button wire:click="goToPage(1)">{{ __('category-management.first') }}</flux:button>
             @endif
         @else
-            <table class="hidden w-full table-fixed text-left text-sm md:table">
+            <table class="hidden w-full table-fixed text-left text-sm lg:table">
                 <thead class="text-[#172554] dark:text-zinc-100">
                     <tr>
-                        <th scope="col" class="w-1/3 pb-3">{{ __('category-management.name') }}</th>
+                        <th scope="col" class="w-1/5 pb-3">{{ __('category-management.name') }}</th>
+                        <th scope="col" class="w-1/3 pb-3">{{ __('category-management.description') }}</th>
                         <th scope="col" class="pb-3">{{ __('category-management.type') }}</th>
                         <th scope="col" class="pb-3">{{ __('category-management.state') }}</th>
                         <th scope="col" class="pb-3 text-right">{{ __('category-management.actions') }}</th>
@@ -217,6 +256,7 @@ new class extends Component
                     @foreach ($categories as $category)
                         <tr wire:key="category-row-{{ $category['id'] }}">
                             <th scope="row" class="py-3 pr-3 font-semibold [overflow-wrap:anywhere]">{{ $category['name'] }}</th>
+                            <td class="py-3 pe-3 align-top whitespace-pre-wrap text-[#334155] [overflow-wrap:anywhere] dark:text-zinc-300">{{ filled($category['description']) ? $category['description'] : __('category-management.no_description') }}</td>
                             <td class="py-3">
                                 <span @class([
                                     'inline-flex rounded-md px-2 py-1 font-medium text-[#172554] dark:text-zinc-100',
@@ -236,10 +276,11 @@ new class extends Component
                     @endforeach
                 </tbody>
             </table>
-            <ul class="divide-y divide-slate-200 md:hidden dark:divide-zinc-700">
+            <ul class="divide-y divide-slate-200 lg:hidden dark:divide-zinc-700">
                 @foreach ($categories as $category)
                     <li wire:key="category-card-{{ $category['id'] }}" class="space-y-2 py-3">
                         <p class="font-semibold [overflow-wrap:anywhere]">{{ $category['name'] }}</p>
+                        <p class="whitespace-pre-wrap text-sm text-[#334155] [overflow-wrap:anywhere] dark:text-zinc-300">{{ filled($category['description']) ? $category['description'] : __('category-management.no_description') }}</p>
                         <div class="flex flex-wrap items-center gap-2 text-sm">
                             <span @class([
                                 'inline-flex rounded-md px-2 py-1 font-medium text-[#172554] dark:text-zinc-100',

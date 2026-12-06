@@ -9,6 +9,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -49,7 +50,7 @@ function adminUsersPageSnapshot(string $html): array
 }
 
 it('autoriza la ruta visual antes de ejecutar la Action', function (string $profile, int $status) {
-    $this->mock(ListAdminUsers::class)->shouldNotReceive('execute');
+    $this->mock(ListAdminUsers::class)->shouldNotReceive('execute', 'totals');
 
     $actor = match ($profile) {
         'visitante' => null,
@@ -91,9 +92,9 @@ it('renderiza la proyección del listado y mantiene los registros fuera del snap
         'name' => 'Muestra Clara',
         'last_name' => 'Muestra Varela',
         'created_at' => '2024-01-19 12:00:00',
-        'email' => 'privado-listado@example.test',
+        'email' => 'cuenta-listado@example.test',
         'remember_token' => 'token-de-prueba-privado',
-    ]);
+    ])->assignRole('usuario', 'administrador');
     $withoutDate = User::factory()->unverified()->create(['name' => 'Cuenta sin fecha']);
     $withoutDate->timestamps = false;
     $withoutDate->forceFill(['created_at' => null])->save();
@@ -102,18 +103,23 @@ it('renderiza la proyección del listado y mantiene los registros fuera del snap
         ->get(route('administration.users.index'))
         ->assertOk()
         ->assertSeeText(__('administration.users'))
-        ->assertSeeText(__('administration.back'))
-        ->assertSee('<td class="py-3 pe-2">'.$registered->id.'</td>', false)
+        ->assertDontSeeText(__('administration.back'))
+        ->assertSee('wire:key="user-row-'.$registered->id.'"', false)
+        ->assertSeeText($registered->email)
+        ->assertSeeText('administrador, usuario')
+        ->assertSeeText(__('administration.no_roles'))
         ->assertSeeText($registered->name)
         ->assertSeeText($registered->last_name)
         ->assertSeeText('19/01/2024')
-        ->assertSee('<td class="py-3 pe-2">'.__('administration.verified').'</td>', false)
+        ->assertSeeText(__('administration.verified'))
         ->assertSeeText($withoutDate->name)
         ->assertSeeText(__('administration.date_unavailable'))
-        ->assertSee('<td class="py-3 pe-2">'.__('administration.unverified').'</td>', false);
+        ->assertSeeText(__('administration.unverified'));
 
     $snapshot = adminUsersPageSnapshot($response->getContent());
-    expect($snapshot['data'])->toEqual(['search' => '', 'verified' => '', 'page' => 1]);
+    $defaults = ['search' => '', 'verified' => '', 'page' => 1, 'sortColumn' => 'created_at', 'sortDirection' => 'desc'];
+    expect($snapshot['data'])->toEqual($defaults)
+        ->and($snapshot['raw'])->not->toContain($registered->email, $registered->last_name, 'administrador, usuario');
 
     $update = $this->postJson(Livewire::getUpdateUri(), [
         'components' => [[
@@ -124,10 +130,11 @@ it('renderiza la proyección del listado y mantiene los registros fuera del snap
     ], ['X-Livewire' => 'true'])->assertOk();
 
     $updatedSnapshot = json_decode($update->json('components.0.snapshot'), true, flags: JSON_THROW_ON_ERROR);
-    expect($updatedSnapshot['data'])->toEqual(['search' => 'Muestra Clara', 'verified' => '', 'page' => 1])
-        ->and($update->json('components.0.effects.html'))->toContain($registered->last_name);
+    expect($updatedSnapshot['data'])->toEqual(['search' => 'Muestra Clara', ...array_diff_key($defaults, ['search' => true])])
+        ->and($update->json('components.0.snapshot'))->not->toContain($registered->email, $registered->last_name, 'administrador, usuario')
+        ->and($update->json('components.0.effects.html'))->toContain($registered->last_name, $registered->email, 'administrador, usuario');
 
-    foreach ([$registered->email, $registered->password, $registered->remember_token] as $privateValue) {
+    foreach ([$registered->password, $registered->remember_token, 'users.view', 'admin.access'] as $privateValue) {
         expect($privateValue)->not->toBeEmpty()
             ->and($response->getContent())->not->toContain($privateValue)
             ->and($update->getContent())->not->toContain($privateValue)
@@ -199,7 +206,7 @@ it('restaura los criterios de la URL y permite recuperar una página válida sin
         ->assertSeeText(__('administration.first'))
         ->assertDontSeeText($user->name);
 
-    expect(adminUsersPageSnapshot($response->getContent())['data'])->toEqual($query);
+    expect(adminUsersPageSnapshot($response->getContent())['data'])->toEqual($query + ['sortColumn' => 'created_at', 'sortDirection' => 'desc']);
 
     Livewire::actingAs($actor)->withQueryParams($query)->test('pages::administration.users.index')
         ->call('goToPage', 1)
@@ -218,6 +225,8 @@ it('rechaza filtros de URL inválidos antes de consultar el listado', function (
         ->assertSeeText(__('administration.invalid_filters'));
 })->with([
     'búsqueda estructurada' => [['search' => ['Ana']]],
+    'campo de orden sensible' => [['sort_by' => 'password']],
+    'dirección de orden inválida' => [['sort_direction' => 'invalid']],
     'verificación desconocida' => [['verified' => 'true']],
     'página decimal' => [['page' => '1.5']],
     'página por encima del máximo' => [['page' => AdminPagination::MAX_PAGE + 1]],
@@ -227,9 +236,9 @@ it('deshabilita avanzar al alcanzar el máximo aunque existan más resultados', 
     $actor = adminUsersPageActor();
     $maximum = AdminPagination::MAX_PAGE;
     $pageSize = 15;
-    $rows = [['id' => 888, 'name' => 'Última página permitida', 'last_name' => 'Varela', 'is_verified' => true, 'created_at' => null]];
-    $this->mock(ListAdminUsers::class)->shouldReceive('execute')
-        ->once()->with($actor, ['search' => '', 'page' => (string) $maximum])
+    $rows = [['id' => 888, 'name' => 'Última página permitida', 'last_name' => 'Varela', 'email' => 'muestra@example.test', 'roles' => [], 'is_verified' => true, 'created_at' => null]];
+    $this->partialMock(ListAdminUsers::class)->shouldReceive('execute')
+        ->once()->with($actor, ['search' => '', 'page' => (string) $maximum, 'sort_by' => 'created_at', 'sort_direction' => 'desc'])
         ->andReturn(new LengthAwarePaginator($rows, ($maximum + 1) * $pageSize, $pageSize, $maximum));
 
     $html = $this->actingAs($actor)->get(route('administration.users.index', ['page' => $maximum]))
@@ -274,6 +283,9 @@ it('rechaza actualizaciones inválidas y recupera el listado al limpiar', functi
     'búsqueda larga' => ['search', str_repeat('a', 101)],
     'verificación estructurada' => ['verified', ['0']],
     'verificación decimal' => ['verified', 0.5],
+    'campo de orden sensible' => ['sortColumn', 'password'],
+    'campo de orden estructurado' => ['sortColumn', ['name']],
+    'dirección de orden inválida' => ['sortDirection', 'invalid'],
     'página booleana' => ['page', true],
     'página decimal' => ['page', 1.5],
     'página estructurada' => ['page', [1]],
@@ -289,8 +301,8 @@ it('distingue la ausencia general de usuarios de un filtro sin coincidencias', f
         ->assertSee(__('administration.filtered_empty'))
         ->assertDontSee(__('administration.empty'));
 
-    $this->mock(ListAdminUsers::class)->shouldReceive('execute')
-        ->once()->with($actor, ['search' => '', 'page' => 1])
+    $this->partialMock(ListAdminUsers::class)->shouldReceive('execute')
+        ->once()->with($actor, ['search' => '', 'page' => 1, 'sort_by' => 'created_at', 'sort_direction' => 'desc'])
         ->andReturn(new LengthAwarePaginator([], 0, 15, 1));
 
     Livewire::actingAs($actor)->test('pages::administration.users.index')
@@ -303,9 +315,9 @@ it('reporta un fallo de consulta y permite reintentar con los mismos criterios',
     $actor = adminUsersPageActor();
     $failure = new QueryException('testing', 'select detalle_interno from users', [], new RuntimeException('fallo simulado'));
     $query = ['search' => 'Muestra', 'verified' => '0'];
-    $filters = ['search' => 'Muestra', 'page' => 1, 'verified' => '0'];
-    $rows = [['id' => 887, 'name' => 'Muestra recuperada', 'last_name' => 'Varela', 'is_verified' => false, 'created_at' => null]];
-    $action = $this->mock(ListAdminUsers::class);
+    $filters = ['search' => 'Muestra', 'page' => 1, 'sort_by' => 'created_at', 'sort_direction' => 'desc', 'verified' => '0'];
+    $rows = [['id' => 887, 'name' => 'Muestra recuperada', 'last_name' => 'Varela', 'email' => 'muestra@example.test', 'roles' => [], 'is_verified' => false, 'created_at' => null]];
+    $action = $this->partialMock(ListAdminUsers::class);
     $action->shouldReceive('execute')->once()->with($actor, $filters)->ordered()->andThrow($failure);
     $action->shouldReceive('execute')->once()->with($actor, $filters)->ordered()
         ->andReturn(new LengthAwarePaginator($rows, 1, 15, 1));
@@ -331,7 +343,7 @@ it('bloquea la actualización antes de ejecutar la Action tras perder autorizaci
         default => Role::findByName('administrador')->revokePermissionTo($loss),
     };
 
-    $this->mock(ListAdminUsers::class)->shouldNotReceive('execute');
+    $this->mock(ListAdminUsers::class)->shouldNotReceive('execute', 'totals');
     Livewire::actingAs($actor->fresh());
     $page->call('$refresh')->assertForbidden();
 })->with(['admin.access', 'users.view', 'rol', 'verificación']);
@@ -355,7 +367,7 @@ it('deniega la actualización HTTP con la sesión original tras revocar el acces
     };
 
     $this->app['auth']->forgetGuards();
-    $this->mock(ListAdminUsers::class)->shouldNotReceive('execute');
+    $this->mock(ListAdminUsers::class)->shouldNotReceive('execute', 'totals');
 
     $this->withCredentials()
         ->withCookie($sessionCookie->getName(), $sessionCookie->getValue())
@@ -369,7 +381,8 @@ it('deniega la actualización HTTP con la sesión original tras revocar el acces
         ->assertForbidden()
         ->assertSessionHas($sessionKey, $actor->id)
         ->assertJsonMissingPath('components')
-        ->assertDontSee($record->name);
+        ->assertDontSee($record->name)
+        ->assertDontSee($record->email);
 })->with(['admin.access', 'users.view', 'rol', 'verificación']);
 
 it('bloquea una petición HTTP real de actualización tras perder la sesión', function () {
@@ -381,7 +394,7 @@ it('bloquea una petición HTTP real de actualización tras perder la sesión', f
 
     $this->flushSession();
     $this->app['auth']->forgetGuards();
-    $this->mock(ListAdminUsers::class)->shouldNotReceive('execute');
+    $this->mock(ListAdminUsers::class)->shouldNotReceive('execute', 'totals');
 
     $this->postJson(Livewire::getUpdateUri(), [
         'components' => [[
@@ -390,4 +403,55 @@ it('bloquea una petición HTTP real de actualización tras perder la sesión', f
             'calls' => [],
         ]],
     ], ['X-Livewire' => 'true'])->assertUnauthorized();
+});
+
+it('muestra totales globales independientes de la búsqueda, verificación, orden y página', function () {
+    $actor = adminUsersPageActor();
+    $matching = User::factory()->count(16)->unverified()->create(['last_name' => 'Lote global']);
+    $outside = User::factory()->create(['name' => 'Fuera del lote']);
+
+    $page = Livewire::actingAs($actor)->test('pages::administration.users.index');
+
+    $assertTotals = function (Testable $page): void {
+        $dom = new DOMDocument;
+        @$dom->loadHTML($page->html());
+        $xpath = new DOMXPath($dom);
+
+        foreach (['registered' => '18', 'verified' => '2', 'unverified' => '16'] as $key => $count) {
+            expect($xpath->evaluate('normalize-space(//dd[@data-user-total="'.$key.'"])'))->toBe($count);
+        }
+    };
+
+    $assertTotals($page);
+    $page->set('search', 'Lote global')
+        ->set('verified', '0')
+        ->call('sortBy', 'id')
+        ->call('goToPage', 2)
+        ->assertSeeHtml('wire:key="user-row-'.$matching->last()->id.'"')
+        ->assertDontSee($outside->email);
+    $assertTotals($page);
+});
+
+it('alterna el orden accesible, reinicia la página y conserva los filtros y el desempate por ID', function () {
+    $actor = adminUsersPageActor();
+    $first = User::factory()->create(['name' => 'Ana', 'last_name' => 'Lote ordenar']);
+    $second = User::factory()->create(['name' => 'Ana', 'last_name' => 'Lote ordenar']);
+    $last = User::factory()->create(['name' => 'Zoe', 'last_name' => 'Lote ordenar']);
+
+    $page = Livewire::actingAs($actor)->withQueryParams([
+        'search' => 'Lote ordenar', 'verified' => '1', 'page' => 2,
+    ])->test('pages::administration.users.index');
+
+    $page->call('sortBy', 'name')
+        ->assertSet('page', 1)
+        ->assertSet('search', 'Lote ordenar')
+        ->assertSet('verified', '1')
+        ->assertSet('sortDirection', 'asc')
+        ->assertSeeHtml('aria-sort="ascending"')
+        ->assertSeeHtmlInOrder(['wire:key="user-row-'.$second->id.'"', 'wire:key="user-row-'.$first->id.'"', 'wire:key="user-row-'.$last->id.'"']);
+
+    $page->call('sortBy', 'name')
+        ->assertSet('sortDirection', 'desc')
+        ->assertSeeHtml('aria-sort="descending"')
+        ->assertSeeHtmlInOrder(['wire:key="user-row-'.$last->id.'"', 'wire:key="user-row-'.$second->id.'"', 'wire:key="user-row-'.$first->id.'"']);
 });

@@ -122,38 +122,40 @@ new #[Title('Editar experiencia')] class extends Component
     }
 }; ?>
 
-<div class="mx-auto w-full max-w-4xl lg:px-3">
-    <div class="mb-8">
-        <a
-            href="{{ route('dashboard') }}"
-            wire:navigate
-            class="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#3156A3] hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd] dark:hover:text-[#c4b5fd]"
-        >
-            <flux:icon.arrow-left class="size-4" aria-hidden="true" />
-            {{ __('Volver al inicio') }}
-        </a>
+<div class="w-full min-w-0 max-w-5xl">
+    <header class="mb-5 space-y-2">
+        <nav aria-label="{{ __('Regresar') }}" class="flex flex-wrap gap-x-4">
+            <a
+                href="{{ route('dashboard') }}"
+                wire:navigate
+                class="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#3156A3] hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd] dark:hover:text-[#c4b5fd]"
+            >
+                <flux:icon.arrow-left class="size-4" aria-hidden="true" />
+                {{ __('Volver al inicio') }}
+            </a>
 
-        {{-- SCRUM-216: enlace al detalle propio. --}}
-        <a
-            href="{{ route('my-experiences.show', ['experience' => $experienceId, 'revision' => $revisionId]) }}"
-            wire:navigate
-            data-back-to-experience
-            class="ms-4 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#3156A3] hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd] dark:hover:text-[#c4b5fd]"
-        >
-            {{ __('Volver a la experiencia') }}
-        </a>
+            {{-- SCRUM-216: enlace al detalle propio. --}}
+            <a
+                href="{{ route('my-experiences.show', ['experience' => $experienceId, 'revision' => $revisionId]) }}"
+                wire:navigate
+                data-back-to-experience
+                class="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#3156A3] hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd] dark:hover:text-[#c4b5fd]"
+            >
+                {{ __('Volver a la experiencia') }}
+            </a>
+        </nav>
 
-        <h1 class="mt-2 text-3xl font-bold leading-tight tracking-tight text-[#172554] sm:text-4xl dark:text-zinc-100">
+        <h1 class="text-[1.75rem] font-bold leading-tight tracking-tight text-[#172554] sm:text-[2rem] dark:text-zinc-100">
             {{ __('Editar experiencia') }}
         </h1>
 
-        <p class="mt-3 max-w-2xl break-words text-base leading-relaxed text-[#334155] dark:text-zinc-300">
+        <p class="max-w-2xl break-words text-base leading-relaxed text-[#334155] dark:text-zinc-300">
             {{ $experienceTitle }}
         </p>
-    </div>
+    </header>
 
     @if ($canEdit && session('my-experience-correction-revision') === $revisionId)
-        <div role="status" tabindex="-1" x-data x-init="$nextTick(() => $el.focus())" data-correction-created class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-900 focus-visible:outline-2 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100">
+        <div role="status" tabindex="-1" x-data x-init="$nextTick(() => $el.focus())" data-correction-created class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 focus-visible:outline-2 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100">
             <p>{{ __('Se creó una revisión editable de esta misma experiencia con los datos descriptivos, técnicos, parámetros y Hatch de la versión rechazada.') }}</p>
             <p class="mt-2">{{ __('La nueva revisión empieza sin fotografías propias.') }}</p>
             <a href="#fotografias" class="mt-2 inline-flex min-h-11 items-center font-semibold underline">{{ __('Ir a Fotografías') }}</a>
@@ -162,7 +164,7 @@ new #[Title('Editar experiencia')] class extends Component
 
     @php($newVersion = session('my-experience-new-version'))
     @if ($canEdit && ($newVersion['revision_id'] ?? null) === $revisionId)
-        <div role="status" tabindex="0" data-new-version-notice class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-900 focus-visible:outline-2 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100">
+        <div role="status" tabindex="0" data-new-version-notice class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 focus-visible:outline-2 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100">
             <p>{{ __('Versión :version creada como borrador pendiente de completar. La experiencia queda fuera de la comunidad y del asistente hasta que se apruebe nuevamente.', ['version' => $newVersion['version_number']]) }}</p>
             <a href="#fotografias" class="mt-2 inline-flex min-h-11 items-center font-semibold underline">
                 {{ ($newVersion['has_photos'] ?? false)
@@ -179,7 +181,7 @@ new #[Title('Editar experiencia')] class extends Component
             :key="'revision-content-'.$revisionId"
         />
     @else
-        <div role="note" class="rounded-xl border border-slate-200 bg-slate-50 px-5 py-4 text-sm leading-relaxed text-[#334155] dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-300">
+        <div role="note" class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm leading-relaxed text-[#334155] dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-300">
             {{ __('Esta revisión ya no se puede editar: fue enviada a revisión o ya tiene una decisión de moderación.') }}
         </div>
     @endif
@@ -187,7 +189,7 @@ new #[Title('Editar experiencia')] class extends Component
     <x-experience-form.section
         :title="__('Parámetros técnicos')"
         :description="__('Agregá los parámetros que usaste (potencia, velocidad, frecuencia, etc.). Al guardar se reemplaza la lista completa.')"
-        class="mt-6"
+        class="mt-5"
     >
         @if ($canEdit)
             <form wire:submit="saveParameters" novalidate class="grid gap-5">
@@ -212,7 +214,7 @@ new #[Title('Editar experiencia')] class extends Component
                 />
 
                 <div class="flex justify-end">
-                    <flux:button type="submit" variant="primary" class="min-h-11">
+                    <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]">
                         {{ __('Guardar parámetros') }}
                     </flux:button>
                 </div>
@@ -222,7 +224,7 @@ new #[Title('Editar experiencia')] class extends Component
         @else
             <dl class="grid gap-2 text-sm">
                 @foreach ($parameters as $parameter)
-                    <div class="flex flex-wrap gap-x-2">
+                    <div class="flex min-w-0 flex-wrap gap-x-2 [overflow-wrap:anywhere]">
                         <dt class="font-semibold text-[#172554] dark:text-zinc-100">{{ $parameter['name'] }}:</dt>
                         <dd class="text-[#334155] dark:text-zinc-300">
                             @if ($parameter['value_type'] === 'boolean')
@@ -240,7 +242,7 @@ new #[Title('Editar experiencia')] class extends Component
     <x-experience-form.section
         :title="__('Configuraciones Hatch')"
         :description="__('Cada configuración agrupa los parámetros de un relleno (por ejemplo, ángulo, interlineado o potencia). Al guardar se reemplazan todas las configuraciones.')"
-        class="mt-6"
+        class="mt-5"
     >
         @if ($canEdit)
             <form wire:submit="saveConfigurations" novalidate class="grid gap-5">
@@ -263,7 +265,7 @@ new #[Title('Editar experiencia')] class extends Component
                 />
 
                 <div class="flex justify-end">
-                    <flux:button type="submit" variant="primary" class="min-h-11">
+                    <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]">
                         {{ __('Guardar configuraciones Hatch') }}
                     </flux:button>
                 </div>
@@ -271,9 +273,9 @@ new #[Title('Editar experiencia')] class extends Component
         @elseif ($configurations === [])
             <p class="text-sm text-[#64748b] dark:text-zinc-400">{{ __('Sin configuraciones Hatch registradas.') }}</p>
         @else
-            <div class="grid gap-4">
+            <div class="grid gap-4 md:grid-cols-2">
                 @foreach ($configurations as $configuration)
-                    <section class="rounded-lg border border-slate-200 p-4 dark:border-zinc-700">
+                    <section class="min-w-0 rounded-lg border border-slate-200 p-4 [overflow-wrap:anywhere] dark:border-zinc-700">
                         {{-- h2: la página solo tiene el h1 y el título de la sección es un <legend>. --}}
                         <h2 class="text-sm font-semibold text-[#172554] dark:text-zinc-100">
                             {{ $configuration['name'] !== '' ? $configuration['name'] : __('Configuración').' '.$loop->iteration }}
@@ -288,7 +290,7 @@ new #[Title('Editar experiencia')] class extends Component
                         @else
                             <dl class="mt-2 grid gap-2 text-sm">
                                 @foreach ($configuration['parameters'] as $parameter)
-                                    <div class="flex flex-wrap gap-x-2">
+                                    <div class="flex min-w-0 flex-wrap gap-x-2 [overflow-wrap:anywhere]">
                                         <dt class="font-semibold text-[#172554] dark:text-zinc-100">{{ $parameter['name'] }}:</dt>
                                         <dd class="text-[#334155] dark:text-zinc-300">
                                             @if ($parameter['value_type'] === 'boolean')
@@ -311,7 +313,7 @@ new #[Title('Editar experiencia')] class extends Component
         id="fotografias"
         :title="__('Fotografías')"
         :description="__('Subí fotografías del resultado final. Cada foto se guarda en la revisión al subirla.')"
-        class="mt-6 scroll-mt-6"
+        class="mt-5 scroll-mt-6 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)]"
     >
         @if ($canEdit && $experienceStatus === Experience::STATUS_REJECTED)
             <p data-correction-photo-requirement class="mb-4 text-sm text-[#334155] dark:text-zinc-300">
@@ -332,7 +334,7 @@ new #[Title('Editar experiencia')] class extends Component
 
     @if ($canEdit && in_array($experienceStatus, [Experience::STATUS_PENDING, Experience::STATUS_REJECTED], true))
         @php($isResubmission = $experienceStatus === Experience::STATUS_REJECTED)
-        <x-experience-form.section :title="$isResubmission ? __('Reenviar a revisión') : __('Enviar a revisión')" class="mt-6">
+        <x-experience-form.section :title="$isResubmission ? __('Reenviar a revisión') : __('Enviar a revisión')" class="mt-5">
             <livewire:experience-form.submission
                 :experience-id="$experienceId"
                 :revision-id="$revisionId"

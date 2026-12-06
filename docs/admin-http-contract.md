@@ -42,7 +42,7 @@ resultados devuelve `200` con `data: []` y los metadatos de paginación.
 ```json
 {
   "data": [
-    {"id": 12, "name": "Ana", "last_name": "Paz", "is_verified": true, "created_at": "2026-11-20T12:00:00.000000Z"}
+    {"id": 12, "name": "Ana", "last_name": "Paz", "email": "ana@example.test", "roles": ["administrador", "usuario"], "is_verified": true, "created_at": "2026-11-20T12:00:00.000000Z"}
   ],
   "current_page": 1,
   "per_page": 15,
@@ -55,7 +55,11 @@ resultados devuelve `200` con `data: []` y los metadatos de paginación.
 }
 ```
 
-La proyección se limita a los cinco campos del ejemplo.
+La proyección se limita a los siete campos del ejemplo. `email` es el correo de
+la cuenta y `roles` es una lista ordenada por nombre de todos sus roles asignados.
+Si la cuenta no tiene roles, se devuelve `roles: []`. La respuesta excluye
+permisos internos y datos de autenticación. El `total` corresponde al listado
+filtrado. Los indicadores globales pertenecen exclusivamente a la página Livewire.
 
 ## Listado de experiencias
 
