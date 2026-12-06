@@ -26,6 +26,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
+Route::view('/creditos', 'creditos')->name('creditos');
 
 // RF04: el dashboard exige autenticación, no verificación.
 Route::middleware(['auth'])->group(function () {
