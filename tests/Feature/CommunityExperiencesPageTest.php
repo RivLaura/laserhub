@@ -83,8 +83,8 @@ test('allows every authenticated member to browse the community', function (stri
     $html = $this->actingAs($user)
         ->get(route('community.experiences.index'))
         ->assertOk()
-        ->assertSee('Explorar experiencias')
-        ->assertSee('Descubrí los trabajos compartidos por la comunidad.')
+        ->assertSee('Explorador de experiencias')
+        ->assertSee('Consultá experiencias compartidas por la comunidad.')
         ->assertSee('Todavía no hay experiencias publicadas por la comunidad.')
         ->getContent();
 

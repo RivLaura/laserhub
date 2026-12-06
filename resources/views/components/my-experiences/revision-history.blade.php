@@ -27,7 +27,7 @@
         {{ __('Historial de versiones') }}
     </h2>
 
-    <ol data-revision-history class="grid gap-2">
+    <ol data-revision-history class="grid gap-3">
         @foreach ($ordered as $revision)
             @php
                 $isCurrent = (int) $revision['id'] === (int) $currentRevisionId;
@@ -44,11 +44,19 @@
                 <a
                     href="{{ $baseUrl }}?revision={{ $revision['id'] }}"
                     @if ($isCurrent) aria-current="page" @endif
-                    class="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-4 py-2 text-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] {{ $isCurrent ? 'border-[#8050C7] bg-[#F0E9FA] text-[#172554] dark:border-[#c4b5fd] dark:bg-[#8050C7]/20 dark:text-zinc-100' : 'border-slate-200 bg-white text-[#334155] hover:border-[#8050C7] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' }}"
+                    class="grid min-h-11 min-w-0 gap-2 rounded-lg border px-4 py-3 text-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] {{ $isCurrent ? 'border-[#8050C7] bg-[#F0E9FA] text-[#172554] dark:border-[#c4b5fd] dark:bg-[#8050C7]/20 dark:text-zinc-100' : 'border-slate-200 bg-white text-[#334155] hover:border-[#8050C7] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' }}"
                 >
-                    <span class="font-semibold">{{ __('Versión') }} {{ $revision['version_number'] }}</span>
+                    <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span class="font-semibold">{{ __('Versión') }} {{ $revision['version_number'] }}</span>
 
-                    <span class="min-w-0 flex-1">{{ $revision['title'] }}</span>
+                        @if ($isLatest)
+                            <span data-latest-badge class="rounded-full bg-[#3156A3] px-2.5 py-0.5 text-xs font-semibold text-white">
+                                {{ __('Vigente') }}
+                            </span>
+                        @endif
+                    </span>
+
+                    <span class="min-w-0">{{ $revision['title'] }}</span>
 
                     @if ($revision['submitted_at'] === null)
                         <span class="text-[#475569] dark:text-zinc-400">{{ __('Sin enviar') }}</span>
@@ -56,12 +64,6 @@
                         <span class="text-[#475569] dark:text-zinc-400">
                             {{ __('Enviada el') }}
                             <time datetime="{{ $isoDate($revision['submitted_at']) }}">{{ $formatDate($revision['submitted_at']) }}</time>
-                        </span>
-                    @endif
-
-                    @if ($isLatest)
-                        <span data-latest-badge class="rounded-full bg-[#3156A3] px-2.5 py-0.5 text-xs font-semibold text-white">
-                            {{ __('Vigente') }}
                         </span>
                     @endif
                 </a>

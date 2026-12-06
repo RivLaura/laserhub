@@ -90,7 +90,7 @@ new class extends Component
 }; ?>
 
 <div
-    class="mx-auto w-full max-w-4xl lg:px-3"
+    class="@container w-full min-w-0"
     @if ($detail['can_start_new_revision'])
         x-data="{
             versionDrafts: {},
@@ -106,7 +106,7 @@ new class extends Component
         x-on:experience-version-drafts="versionDrafts[$event.detail.group] = $event.detail.entries"
     @endif
 >
-    <div class="mb-8">
+    <header class="mb-5 space-y-2">
         <a
             href="{{ route('my-experiences.index') }}"
             wire:navigate
@@ -116,11 +116,11 @@ new class extends Component
             {{ __('Volver a mis experiencias') }}
         </a>
 
-        <h1 class="mt-2 break-words text-3xl font-bold leading-tight tracking-tight text-[#172554] sm:text-4xl dark:text-zinc-100">
+        <h1 class="[overflow-wrap:anywhere] text-[1.75rem] font-bold leading-tight tracking-tight text-[#172554] sm:text-[2rem] dark:text-zinc-100">
             {{ $shown['title'] }}
         </h1>
 
-        <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[#475569] dark:text-zinc-400">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[#475569] dark:text-zinc-400">
             {{-- El estado general usa el envío de la revisión vigente. --}}
             <span data-experience-status-label class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span>{{ __('Estado de la experiencia:') }}</span>
@@ -138,7 +138,7 @@ new class extends Component
                 @endif
             </span>
         </div>
-    </div>
+    </header>
 
     @php($submissionNotice = session('my-experience-notice'))
     @if (in_array($submissionNotice, ['submitted', 'resubmitted'], true))
@@ -148,7 +148,7 @@ new class extends Component
             data-notice="{{ $submissionNotice }}"
             x-data
             x-init="$nextTick(() => $el.focus())"
-            class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100"
+            class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100"
         >
             {{ $submissionNotice === 'resubmitted'
                 ? __('La corrección se reenvió a revisión. Te avisamos cuando tenga una decisión de moderación.')
@@ -157,7 +157,7 @@ new class extends Component
     @endif
 
     @if (! $isLatest)
-        <div role="note" data-historical class="mb-6 rounded-xl border border-slate-200 bg-slate-50 px-5 py-4 text-sm leading-relaxed text-[#334155] dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-300">
+        <div role="note" data-historical class="mb-4 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm leading-relaxed text-[#334155] dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-300">
             <p>{{ __('Estás viendo una versión anterior. Es de solo lectura.') }}</p>
 
             <a
@@ -172,7 +172,7 @@ new class extends Component
 
     <div x-data x-on:experience-correction-failed.window="setTimeout(() => $refs.correctionErrors?.focus(), 0)">
         @if ($errors->has('experience') || $errors->has('revision'))
-            <div role="alert" tabindex="-1" x-ref="correctionErrors" data-correction-errors class="mb-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-800 focus-visible:outline-2 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200">
+            <div role="alert" tabindex="-1" x-ref="correctionErrors" data-correction-errors class="mb-4 rounded-lg border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-800 focus-visible:outline-2 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200">
                 <p class="font-semibold">{{ __('No se pudo crear la corrección.') }}</p>
                 <ul class="mt-2 list-disc space-y-1 ps-5">
                     @foreach ($errors->get('experience') as $message)
@@ -189,120 +189,131 @@ new class extends Component
         @endif
     </div>
 
-    @if ($detail['can_create_correction'] && $shown['id'] === $correctionSourceRevisionId)
-        <div id="corregir" class="mb-6 scroll-mt-6">
-            <flux:modal.trigger name="confirm-experience-correction">
-                <flux:button type="button" variant="primary" data-action="correct" class="min-h-11 w-full sm:w-auto">
-                    {{ __('Corregir') }}
-                </flux:button>
-            </flux:modal.trigger>
-            <flux:modal name="confirm-experience-correction" class="w-full max-w-md" data-correction-modal>
-                <div class="grid gap-4">
-                    <flux:heading size="lg">{{ __('¿Crear una corrección?') }}</flux:heading>
-                    <p class="text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
-                        {{ __('Se creará una nueva revisión editable de esta experiencia. La revisión rechazada conservará sus datos, moderaciones y fotografías. Tendrás que cargar al menos una fotografía válida en la nueva revisión antes de reenviarla.') }}
-                    </p>
-                    <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
-                        <flux:modal.close>
-                            <flux:button type="button" variant="ghost" class="min-h-11 w-full sm:w-auto">{{ __('Cancelar') }}</flux:button>
-                        </flux:modal.close>
-                        <flux:button type="button" variant="primary" wire:click="createCorrection" wire:loading.attr="disabled" wire:target="createCorrection" class="min-h-11 w-full sm:w-auto">
-                            {{ __('Confirmar corrección') }}
-                        </flux:button>
+    <div class="flex min-w-0 flex-wrap items-start gap-2.5 [&:has([data-action])]:mb-5">
+        @if ($detail['can_create_correction'] && $shown['id'] === $correctionSourceRevisionId)
+            <div id="corregir" class="scroll-mt-6 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)]">
+                <flux:modal.trigger name="confirm-experience-correction">
+                    <flux:button type="button" variant="primary" data-action="correct" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]">
+                        {{ __('Corregir') }}
+                    </flux:button>
+                </flux:modal.trigger>
+                <flux:modal name="confirm-experience-correction" class="w-full max-w-md" data-correction-modal>
+                    <div class="grid gap-4">
+                        <flux:heading size="lg">{{ __('¿Crear una corrección?') }}</flux:heading>
+                        <p class="text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
+                            {{ __('Se creará una nueva revisión editable de esta experiencia. La revisión rechazada conservará sus datos, moderaciones y fotografías. Tendrás que cargar al menos una fotografía válida en la nueva revisión antes de reenviarla.') }}
+                        </p>
+                        <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
+                            <flux:modal.close>
+                                <flux:button type="button" variant="ghost" class="min-h-11 w-full sm:w-auto">{{ __('Cancelar') }}</flux:button>
+                            </flux:modal.close>
+                            <flux:button type="button" variant="primary" wire:click="createCorrection" wire:loading.attr="disabled" wire:target="createCorrection" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]">
+                                {{ __('Confirmar corrección') }}
+                            </flux:button>
+                        </div>
                     </div>
-                </div>
-            </flux:modal>
-        </div>
-    @endif
+                </flux:modal>
+            </div>
+        @endif
 
-    @if ($canEdit)
-        <div class="mb-6 grid gap-4" data-actions>
-            <div class="flex flex-col gap-3 sm:flex-row">
+        @if ($canEdit)
+            <div class="contents" data-actions>
                 <flux:button
                     :href="route('my-experiences.edit', ['experience' => $experience, 'revision' => $shown['id']])"
                     wire:navigate
+                    variant="outline"
                     icon="pencil-square"
                     data-action="edit"
-                    class="min-h-11 w-full sm:w-auto"
+                    class="min-h-11"
                 >
                     {{ __('Editar') }}<span class="sr-only">: {{ $shown['title'] }}</span>
                 </flux:button>
-            </div>
 
-            @if (in_array($detail['experience']['status'], [Experience::STATUS_PENDING, Experience::STATUS_REJECTED], true))
-                <livewire:experience-form.submission
+                @if (in_array($detail['experience']['status'], [Experience::STATUS_PENDING, Experience::STATUS_REJECTED], true))
+                    <div class="[--color-accent:#3156A3] [--color-accent-foreground:white]">
+                        <livewire:experience-form.submission
+                            :experience-id="$experience"
+                            :revision-id="$shown['id']"
+                            :is-resubmission="$detail['experience']['status'] === Experience::STATUS_REJECTED"
+                            :key="'revision-submission-'.$shown['id']"
+                        />
+                    </div>
+                @endif
+            </div>
+        @endif
+
+        @if ($detail['can_start_new_revision'])
+            <div>
+                <flux:button href="#nueva-version" data-action="version" class="min-h-11">
+                    {{ __('Generar nueva versión') }}
+                </flux:button>
+            </div>
+        @endif
+
+        @if ($isLatest && $detail['can_delete'])
+            <div>
+                <livewire:my-experiences.delete-experience
+                    :experience-id="$experience"
+                    :key="'experience-delete-'.$experience"
+                />
+            </div>
+        @endif
+    </div>
+
+    <div class="grid min-w-0 items-start gap-5 @min-[60rem]:grid-cols-[minmax(0,1fr)_clamp(360px,35%,420px)] @min-[60rem]:gap-6">
+        <div class="@container/own-revision min-w-0 space-y-5">
+            <x-my-experiences.revision-detail :revision="$shown" :show-photos="!$detail['can_start_new_revision']" :side-by-side-photos="true">
+                @if ($detail['can_start_new_revision'])
+                    <x-slot:gallery>
+                        <x-experience-form.section id="fotografias" :title="__('Fotografías')" class="@container/own-photos min-w-0 scroll-mt-6 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)] [&_[data-stored-photos]]:grid-cols-1 @min-[30rem]/own-photos:[&_[data-stored-photos]]:grid-cols-2">
+                            <livewire:experience-form.photos
+                                :experience-id="$experience"
+                                :revision-id="$shown['id']"
+                                :can-edit="false"
+                                :versioning="true"
+                                :key="'approved-photos-'.$shown['id']"
+                            />
+                        </x-experience-form.section>
+                    </x-slot:gallery>
+                @endif
+            </x-my-experiences.revision-detail>
+
+            @unless ($detail['can_start_new_revision'])
+                <x-my-experiences.revision-parameters
+                    :technical-parameters="$shown['technical_parameters']"
+                    :hatch-configurations="$shown['hatch_configurations']"
+                />
+            @endunless
+
+            @if ($detail['can_start_new_revision'])
+                <x-experience-form.section
+                    id="nueva-version"
+                    :title="__('Preparar cambios para una nueva versión')"
+                    class="scroll-mt-6 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)]"
+                >
+                    <livewire:experience-form.revision-content
+                        :experience-id="$experience"
+                        :revision-id="$shown['id']"
+                        :versioning="true"
+                        :key="'approved-version-'.$shown['id']"
+                    />
+                </x-experience-form.section>
+
+                <livewire:experience-form.version-collections
                     :experience-id="$experience"
                     :revision-id="$shown['id']"
-                    :is-resubmission="$detail['experience']['status'] === Experience::STATUS_REJECTED"
-                    :key="'revision-submission-'.$shown['id']"
+                    :key="'approved-collections-'.$shown['id']"
                 />
             @endif
         </div>
-    @endif
 
-    @if ($isLatest && $detail['can_delete'])
-        <div class="mb-6">
-            <livewire:my-experiences.delete-experience
-                :experience-id="$experience"
-                :key="'experience-delete-'.$experience"
+        <div class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800">
+            <x-my-experiences.revision-history
+                :revisions="$detail['revision_history']"
+                :current-revision-id="$shown['id']"
+                :latest-revision-id="$latestRevisionId"
+                :base-url="route('my-experiences.show', ['experience' => $experience])"
             />
         </div>
-    @endif
-
-    @if ($detail['can_start_new_revision'])
-        <div class="mb-6">
-            <flux:button href="#nueva-version" data-action="version" class="min-h-11 w-full sm:w-auto">
-                {{ __('Generar nueva versión') }}
-            </flux:button>
-        </div>
-    @endif
-
-    <div class="space-y-8">
-        <x-my-experiences.revision-detail :revision="$shown" :show-photos="!$detail['can_start_new_revision']" />
-
-        @unless ($detail['can_start_new_revision'])
-            <x-my-experiences.revision-parameters
-                :technical-parameters="$shown['technical_parameters']"
-                :hatch-configurations="$shown['hatch_configurations']"
-            />
-        @endunless
-
-        @if ($detail['can_start_new_revision'])
-            <x-experience-form.section
-                id="nueva-version"
-                :title="__('Preparar cambios para una nueva versión')"
-                class="scroll-mt-6"
-            >
-                <livewire:experience-form.revision-content
-                    :experience-id="$experience"
-                    :revision-id="$shown['id']"
-                    :versioning="true"
-                    :key="'approved-version-'.$shown['id']"
-                />
-            </x-experience-form.section>
-
-            <livewire:experience-form.version-collections
-                :experience-id="$experience"
-                :revision-id="$shown['id']"
-                :key="'approved-collections-'.$shown['id']"
-            />
-
-            <x-experience-form.section id="fotografias" :title="__('Fotografías')">
-                <livewire:experience-form.photos
-                    :experience-id="$experience"
-                    :revision-id="$shown['id']"
-                    :can-edit="false"
-                    :versioning="true"
-                    :key="'approved-photos-'.$shown['id']"
-                />
-            </x-experience-form.section>
-        @endif
-
-        <x-my-experiences.revision-history
-            :revisions="$detail['revision_history']"
-            :current-revision-id="$shown['id']"
-            :latest-revision-id="$latestRevisionId"
-            :base-url="route('my-experiences.show', ['experience' => $experience])"
-        />
     </div>
 </div>

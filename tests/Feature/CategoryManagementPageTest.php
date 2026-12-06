@@ -12,6 +12,7 @@ use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
@@ -140,6 +141,72 @@ it('pagina con los límites de la Action y vuelve a la primera página al cambia
         ->assertSee(__('category-management.retry'))
         ->call('clearFilters')
         ->assertSee('Registro 01');
+});
+
+it('mantiene los indicadores globales al filtrar por pestaña, búsqueda, estado y página', function () {
+    $admin = categoryManagementAdmin();
+
+    foreach (range(1, 16) as $number) {
+        categoryManagementRecord(['name' => sprintf('Lote material %02d', $number)]);
+    }
+    $work = categoryManagementRecord([
+        'name' => 'Lote trabajo activo',
+        'type' => 'work_type',
+        'description' => 'Descripción del trabajo de prueba',
+    ]);
+    $inactive = categoryManagementRecord(['name' => 'Lote trabajo inactivo', 'type' => 'work_type', 'active' => false]);
+    categoryManagementRecord(['name' => 'Fuera de la búsqueda']);
+
+    $assertListing = static function (Testable $page, string $activeLabel): void {
+        $dom = new DOMDocument;
+        @$dom->loadHTML('<meta charset="UTF-8">'.$page->html());
+        $xpath = new DOMXPath($dom);
+        $tabs = '//div[@role="group" and @aria-label="'.__('category-management.type_filters').'"]';
+        expect($xpath->query($tabs.'/button')->length)->toBe(3)
+            ->and($xpath->query($tabs.'/button[@aria-pressed="true"]')->length)->toBe(1)
+            ->and($xpath->evaluate('normalize-space('.$tabs.'/button[@aria-pressed="true"])'))->toBe($activeLabel);
+
+        foreach (['total' => '19', 'active' => '18', 'inactive' => '1'] as $key => $count) {
+            expect($xpath->evaluate('normalize-space(//dd[@data-category-total="'.$key.'"])'))->toBe($count);
+        }
+    };
+
+    $page = Livewire::actingAs($admin)->test('pages::administration.categories.index');
+    $assertListing($page, __('category-management.all_types'));
+
+    $page->set('search', 'Lote')->set('active', '1')->set('filterType', 'material')
+        ->call('goToPage', 2)
+        ->assertSee('Lote material 16')
+        ->assertDontSee('Lote material 01');
+    $assertListing($page, __('category-management.materials_tab'));
+
+    $page->set('filterType', 'work_type')
+        ->assertSet('page', 1)
+        ->assertSet('search', 'Lote')
+        ->assertSet('active', '1')
+        ->assertSee($work->name)
+        ->assertDontSee($inactive->name)
+        ->assertDontSee('Lote material 16');
+    $assertListing($page, __('category-management.work_types_tab'));
+
+    $dom = new DOMDocument;
+    @$dom->loadHTML('<meta charset="UTF-8">'.$page->html());
+    $xpath = new DOMXPath($dom);
+    foreach (['tr[@*[name()="wire:key" and .="category-row-'.$work->id.'"]]', 'li[@*[name()="wire:key" and .="category-card-'.$work->id.'"]]'] as $row) {
+        expect($xpath->evaluate('normalize-space(//'.$row.')'))->toContain($work->description);
+    }
+
+    $page->set('active', '0')->assertSee($inactive->name)
+        ->assertSee(__('category-management.no_description'))
+        ->assertDontSee($work->name);
+    $assertListing($page, __('category-management.work_types_tab'));
+});
+
+it('deniega el agregado de categorías a un actor sin permisos de gestión', function () {
+    $actor = User::factory()->create()->assignRole('usuario');
+
+    expect(fn () => app(ListAdminCategories::class)->totals($actor))
+        ->toThrow(AuthorizationException::class);
 });
 
 it('maneja parámetros de URL inválidos sin consultar una página fuera del rango', function (array $query) {
@@ -539,7 +606,11 @@ it('rechaza :dataset al perder la sesión', function (
     }
 
     foreach ($protectedActions as $action) {
-        $this->mock($action)->shouldNotReceive('execute');
+        $mock = $this->mock($action);
+        $mock->shouldNotReceive('execute');
+        if ($action === ListAdminCategories::class) {
+            $mock->shouldNotReceive('totals');
+        }
     }
 
     [$response, $queries] = categoryManagementQueries(
@@ -639,6 +710,8 @@ it('reporta un fallo del listado y reintenta con los mismos filtros', function (
     $action->shouldReceive('execute')->once()->with($admin, $filters)->ordered()->andThrow($failure);
     $action->shouldReceive('execute')->once()->with($admin, $filters)->ordered()
         ->andReturnUsing($realAction->execute(...));
+    $action->shouldReceive('totals')->once()->with($admin)->ordered()
+        ->andReturnUsing($realAction->totals(...));
 
     $page = categoryManagementWithoutWrites(
         fn () => Livewire::actingAs($admin)->withQueryParams($query)->test('pages::administration.categories.index'),
@@ -656,6 +729,7 @@ it('reporta un fallo del listado y reintenta con los mismos filtros', function (
     expect(categoryManagementPersistedState())->toBe($before);
 
     categoryManagementWithoutWrites(fn () => $page->call('$refresh'))->assertSee($category->name)
+        ->assertSeeHtml('data-category-total="total"')
         ->assertDontSee(__('category-management.read_error'))->assertDontSee(__('category-management.retry'))
         ->assertSet('search', 'Muestra RF16')->assertSet('filterType', 'material')
         ->assertSet('active', '1')->assertSet('page', '2');

@@ -165,28 +165,19 @@ new #[Title('Publicar experiencia')] class extends Component
     }
 }; ?>
 
-<div class="mx-auto w-full max-w-4xl lg:px-3">
-    <div class="mb-8">
-        <a
-            href="{{ route('dashboard') }}"
-            wire:navigate
-            class="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#3156A3] hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd] dark:hover:text-[#c4b5fd]"
-        >
-            <flux:icon.arrow-left class="size-4" aria-hidden="true" />
-            {{ __('Volver al inicio') }}
-        </a>
-
-        <h1 class="mt-2 text-3xl font-bold leading-tight tracking-tight text-[#172554] sm:text-4xl dark:text-zinc-100">
+<div class="w-full min-w-0">
+    <header class="mb-6 space-y-2">
+        <h1 class="text-[1.75rem] font-bold leading-tight tracking-tight text-[#172554] sm:text-[2rem] dark:text-zinc-100">
             {{ __('Publicar experiencia') }}
         </h1>
 
-        <p class="mt-3 max-w-2xl text-base leading-relaxed text-[#334155] dark:text-zinc-300">
-            {{ __('Documentá un nuevo trabajo de grabado láser. Primero se guarda como borrador; después lo completás y lo enviás a revisión desde la edición.') }}
+        <p class="max-w-2xl text-base leading-relaxed text-[#334155] dark:text-zinc-300">
+            {{ __('Guardá el borrador, completá los datos desde la edición y enviá la experiencia a revisión.') }}
         </p>
-    </div>
+    </header>
 
     @if ($savedExperienceId)
-        <div role="status" data-saved-notice class="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-5 text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100">
+        <div role="status" data-saved-notice class="max-w-4xl rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-5 text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100">
             <p class="text-lg font-semibold">
                 {{ __('Experiencia guardada como borrador') }}
             </p>
@@ -199,13 +190,13 @@ new #[Title('Publicar experiencia')] class extends Component
                 {{ __('Se guardó como borrador. Las fotografías se cargan y el envío a revisión se hace desde la edición de la experiencia, donde también podés agregar los parámetros técnicos y las configuraciones Hatch.') }}
             </p>
 
-            <div class="mt-4 flex flex-col gap-3 sm:flex-row">
+            <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <flux:button
                     :href="route('my-experiences.edit', $savedExperienceId)"
                     wire:navigate
                     data-saved-edit-link
                     variant="primary"
-                    class="min-h-11"
+                    class="min-h-11 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
                 >
                     {{ __('Completar la experiencia') }}
                 </flux:button>
@@ -223,7 +214,7 @@ new #[Title('Publicar experiencia')] class extends Component
         <form
             wire:submit="save"
             novalidate
-            class="grid gap-6"
+            class="grid w-full min-w-0 max-w-4xl gap-5"
             x-data
             x-on:experience-form-invalid.window="
                 const alert = $el.querySelector('#experience-form-errors');
@@ -242,7 +233,7 @@ new #[Title('Publicar experiencia')] class extends Component
                     id="experience-form-errors"
                     tabindex="-1"
                     role="alert"
-                    class="scroll-mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 focus:outline-2 focus:outline-offset-2 focus:outline-[#8050C7] dark:border-red-700/60 dark:bg-red-950/40 dark:text-red-200"
+                    class="scroll-mt-6 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)] rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 focus:outline-2 focus:outline-offset-2 focus:outline-[#8050C7] dark:border-red-700/60 dark:bg-red-950/40 dark:text-red-200"
                 >
                     {{ __('No pudimos guardar el borrador. Revisá los campos marcados.') }}
                 </div>
@@ -265,8 +256,8 @@ new #[Title('Publicar experiencia')] class extends Component
             </x-experience-form.section>
 
             {{-- SCRUM-216: el envío a revisión se hace desde la edición (las fotos se cargan después de guardar). --}}
-            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end" data-create-actions>
-                <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto">
+            <div class="flex justify-end" data-create-actions>
+                <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]">
                     {{ __('Guardar borrador') }}
                 </flux:button>
             </div>

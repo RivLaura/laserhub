@@ -146,7 +146,9 @@ test('excludes experiences that lack a current approved publication', function (
         $experience->delete();
     }
 
-    $this->actingAs(User::factory()->create())->get(route('community.experiences.show', $experience))->assertNotFound();
+    $this->actingAs(User::factory()->create())
+        ->get(route('community.experiences.show', ['experience' => $experience, 'from' => 'dashboard']))
+        ->assertNotFound();
 })->with(['pending', 'rejected', 'deleted', 'no revisions', 'new unapproved revision']);
 
 test('grants no community publication exception to an owner or moderator', function (string $member) {
@@ -177,15 +179,15 @@ test('blocks client changes to the experience ID and the return context', functi
     $experience = detailPageExperience();
     detailPageRevision($experience);
     $page = Livewire::actingAs(User::factory()->create())
-        ->withQueryParams(['page' => '3', 'search' => 'madera', 'material_id' => '11', 'work_type_id' => '22'])
+        ->withQueryParams(['page' => '3', 'search' => 'madera', 'material_id' => '11', 'work_type_id' => '22', 'from' => 'dashboard'])
         ->test('pages::experiences.show', ['experience' => (string) $experience->id])
         ->assertSet('experienceId', $experience->id)->assertSet('returnPage', 3)->assertSet('returnSearch', 'madera')
-        ->assertSet('returnMaterialId', 11)->assertSet('returnWorkTypeId', 22);
+        ->assertSet('returnMaterialId', 11)->assertSet('returnWorkTypeId', 22)->assertSet('returnToDashboard', true);
 
-    expect(fn () => $page->set($property, 99))->toThrow(CannotUpdateLockedPropertyException::class);
+    expect(fn () => $page->set($property, $property === 'returnToDashboard' ? false : 99))->toThrow(CannotUpdateLockedPropertyException::class);
     $page->call('$refresh')->assertSet('experienceId', $experience->id)->assertSet('returnPage', 3)->assertSet('returnSearch', 'madera')
-        ->assertSet('returnMaterialId', 11)->assertSet('returnWorkTypeId', 22);
-})->with(['experienceId', 'returnPage', 'returnSearch', 'returnMaterialId', 'returnWorkTypeId']);
+        ->assertSet('returnMaterialId', 11)->assertSet('returnWorkTypeId', 22)->assertSet('returnToDashboard', true);
+})->with(['experienceId', 'returnPage', 'returnSearch', 'returnMaterialId', 'returnWorkTypeId', 'returnToDashboard']);
 
 test('keeps the technical detail out of the Livewire snapshot and marks both menu links as current location', function () {
     $experience = detailPageExperience();
@@ -202,7 +204,8 @@ test('keeps the technical detail out of the Livewire snapshot and marks both men
         'returnSearch' => null,
         'returnMaterialId' => null,
         'returnWorkTypeId' => null,
-    ])->and($snapshot['data'])->toHaveCount(5);
+        'returnToDashboard' => false,
+    ])->and($snapshot['data'])->toHaveCount(6);
 
     $dom = new DOMDocument;
     @$dom->loadHTML($html);
@@ -243,6 +246,24 @@ test('returns to the community with the validated search and page', function (st
 })->with([
     'trimmed text' => ['  MDF & madera  ', 'MDF & madera'],
     'zero' => ['0', '0'],
+]);
+
+test('returns with validated context to one of the two named destinations', function (array $origin, string $destination) {
+    $experience = detailPageExperience();
+    detailPageRevision($experience);
+    $context = ['page' => 3, 'search' => 'MDF & madera', 'material_id' => 11, 'work_type_id' => 22];
+    $returnUrl = route($destination, $context);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('community.experiences.show', ['experience' => $experience] + $context + $origin))
+        ->assertOk()
+        ->assertSee('href="'.e($returnUrl).'" wire:navigate class="inline-flex', false);
+})->with([
+    'absent' => [[], 'community.experiences.index'],
+    'dashboard' => [['from' => 'dashboard'], 'dashboard'],
+    'arbitrary route name' => [['from' => 'administration.index'], 'community.experiences.index'],
+    'external URL' => [['from' => 'https://example.test/dashboard'], 'community.experiences.index'],
+    'array' => [['from' => ['dashboard']], 'community.experiences.index'],
 ]);
 
 test('discards invalid return searches and preserves a valid return page', function (mixed $search) {

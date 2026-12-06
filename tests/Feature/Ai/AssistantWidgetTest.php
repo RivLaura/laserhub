@@ -3,7 +3,7 @@
 /*
  * SCRUM-162 — Interfaz del asistente (<livewire:assistant>, resources/views/components/⚡assistant.blade.php).
  * Solo para usuarios autenticados con el correo verificado, administradores incluidos. El layout lo monta solo
- * para verificados y el componente lo vuelve a exigir en boot(), en cada pedido.
+ * en las rutas comunitarias habilitadas para verificados. El componente lo vuelve a exigir en boot().
  *
  * SCRUM-163 — Conexión con ChatbotService: ask() muestra la pregunta y generateAnswer() trae la respuesta (en el
  * navegador la dispara $this->js; en Livewire::test se llama a mano). Ninguna prueba llama a un proveedor real:
@@ -18,7 +18,12 @@
  * como enlaces a su tarjeta.
  */
 
+use App\Models\Category;
+use App\Models\Experience;
+use App\Models\ExperienceRevision;
+use App\Models\Material;
 use App\Models\User;
+use App\Models\WorkType;
 use App\Services\Ai\AiManager;
 use App\Services\Ai\ChatbotService;
 use App\Services\Ai\Exceptions\AiProviderException;
@@ -44,6 +49,32 @@ function assistantWidgetUser(bool $verified = true): User
     $factory = User::factory();
 
     return ($verified ? $factory : $factory->unverified())->create();
+}
+
+function assistantWidgetRevision(User $user, bool $approved = false): ExperienceRevision
+{
+    $experience = $user->experiences()->create([
+        'status' => $approved ? Experience::STATUS_APPROVED : Experience::STATUS_PENDING,
+    ]);
+    $revision = $experience->revisions()->create([
+        'version_number' => 1,
+        'title' => 'Grabado de prueba',
+        'description' => 'Descripción',
+        'result' => 'Resultado',
+        'material_id' => Material::firstOrCreate(['name' => 'MDF'], ['active' => true])->id,
+        'work_type_id' => WorkType::firstOrCreate(['name' => 'Grabado'], ['active' => true])->id,
+        'submitted_at' => $approved ? now() : null,
+    ]);
+
+    if ($approved) {
+        $revision->moderations()->create([
+            'moderator_id' => $user->id,
+            'decision' => Experience::STATUS_APPROVED,
+            'reviewed_at' => now(),
+        ]);
+    }
+
+    return $revision;
 }
 
 /**
@@ -74,34 +105,98 @@ function assistantWidgetConsult(Testable $component, string $question): Testable
         ->call('generateAnswer');
 }
 
-it('muestra el widget al verificado en el dashboard y en otra pantalla de la app', function (string $route) {
-    $html = $this->actingAs(assistantWidgetUser())
-        ->get(route($route))
+it('monta un único widget al cargar cada pantalla comunitaria para un usuario verificado', function (string $route) {
+    $this->seed(RolePermissionSeeder::class);
+    $user = assistantWidgetUser()->assignRole('usuario');
+    $parameters = match ($route) {
+        'community.experiences.show' => ['experience' => assistantWidgetRevision($user, approved: true)->experience_id],
+        'my-experiences.show', 'my-experiences.edit' => ['experience' => assistantWidgetRevision($user)->experience_id],
+        default => [],
+    };
+
+    $html = $this->actingAs($user)
+        ->get(route($route, $parameters))
         ->assertOk()
         ->assertSeeLivewire('assistant')
         ->getContent();
 
-    expect($html)
-        ->toContain('id="assistant-widget"')
+    expect(substr_count($html, 'id="assistant-widget"'))->toBe(1)
+        ->and($html)
         ->toContain('id="assistant-toggle"')
         ->toContain('aria-controls="assistant-panel"')
         ->toContain('role="dialog"')
         ->toContain('maxlength="'.config('ai.assistant.max_question_length').'"')
         ->not->toContain('Asistente IA: próximamente');
 })->with([
-    'dashboard' => 'dashboard',
-    'perfil' => 'profile.edit',
+    'dashboard',
+    'community.experiences.index',
+    'community.experiences.show',
+    'my-experiences.index',
+    'my-experiences.show',
+    'my-experiences.create',
+    'my-experiences.edit',
 ]);
 
-it('no muestra el widget al usuario sin verificar', function () {
-    $html = $this->actingAs(assistantWidgetUser(verified: false))
-        ->get(route('dashboard'))
+it('no monta el widget al cargar páginas comunitarias accesibles a un usuario sin verificar', function (string $route) {
+    $parameters = $route === 'community.experiences.show'
+        ? ['experience' => assistantWidgetRevision(assistantWidgetUser(), approved: true)->experience_id]
+        : [];
+
+    $this->actingAs(assistantWidgetUser(verified: false))
+        ->get(route($route, $parameters))
         ->assertOk()
         ->assertDontSeeLivewire('assistant')
-        ->getContent();
+        ->assertDontSeeHtml('id="assistant-widget"');
+})->with(['dashboard', 'community.experiences.index', 'community.experiences.show']);
 
-    expect($html)->not->toContain('id="assistant-widget"');
-});
+it('no monta el widget al cargar páginas administrativas para un administrador autorizado', function (string $route) {
+    $this->seed(RolePermissionSeeder::class);
+    $admin = assistantWidgetUser()->assignRole('administrador');
+    $parameters = match ($route) {
+        'administration.categories.show' => [
+            'category' => Category::create(['name' => 'Categoría de prueba', 'type' => 'material', 'active' => true])->id,
+        ],
+        'administration.experiences.history' => ['experience' => assistantWidgetRevision($admin)->experience_id],
+        default => [],
+    };
+
+    if ($route === 'administration.experiences.review') {
+        $revision = assistantWidgetRevision($admin);
+        $revision->update(['submitted_at' => now()]);
+        $revision->photos()->create([
+            'path' => "experiences/{$revision->experience_id}/revisions/{$revision->id}/resultado.jpg",
+            'file_name' => 'resultado.jpg',
+            'mime_type' => 'image/jpeg',
+            'file_size' => 100,
+            'display_order' => 1,
+        ]);
+        $parameters = ['experience' => $revision->experience_id, 'revision' => $revision->id];
+    }
+
+    $this->actingAs($admin)
+        ->get(route($route, $parameters))
+        ->assertOk()
+        ->assertDontSeeLivewire('assistant')
+        ->assertDontSeeHtml('id="assistant-widget"');
+})->with([
+    'administration.index',
+    'administration.users.index',
+    'administration.experiences.index',
+    'administration.experiences.pending',
+    'administration.experiences.history',
+    'administration.experiences.review',
+    'administration.categories.index',
+    'administration.categories.show',
+]);
+
+it('no monta el widget al cargar el perfil ni otras pantallas de configuración', function (string $route) {
+    $this->actingAs(assistantWidgetUser())
+        ->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route($route))
+        ->assertOk()
+        ->assertDontSeeLivewire('assistant')
+        ->assertDontSeeHtml('id="assistant-widget"');
+})->with(['profile.edit', 'appearance.edit', 'security.edit']);
 
 it('no muestra el widget al administrador sin verificar', function () {
     $this->seed(RolePermissionSeeder::class);

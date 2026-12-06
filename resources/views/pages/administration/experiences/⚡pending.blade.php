@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Experiences\ListAdminExperiences;
 use App\Actions\Moderations\ListPendingModerationRevisions;
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
@@ -28,6 +29,7 @@ new class extends Component
 
         $action = app(ListPendingModerationRevisions::class);
         $revisions = null;
+        $totals = null;
 
         try {
             $revisions = $action->execute($actor, self::PER_PAGE);
@@ -36,6 +38,11 @@ new class extends Component
                 $this->resetPage();
                 $revisions = $action->execute($actor, self::PER_PAGE);
             }
+
+            $totals = [
+                'pending' => $revisions->total(),
+                ...app(ListAdminExperiences::class)->statusTotals($actor),
+            ];
         } catch (QueryException $exception) {
             report($exception);
             $revisions = null;
@@ -67,6 +74,7 @@ new class extends Component
 
         return $this->view([
             'rows' => $rows,
+            'totals' => $totals,
             'pagination' => $revisions === null ? null : [
                 'current' => $revisions->currentPage(),
                 'last' => $revisions->lastPage(),
@@ -76,24 +84,14 @@ new class extends Component
 };
 ?>
 
-<div class="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-    <a href="{{ route('administration.index') }}" wire:navigate class="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#3156A3] hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-blue-300">
-        <flux:icon.arrow-left class="size-4" aria-hidden="true" />
-        {{ __('administration.back') }}
-    </a>
-
-    <h1 class="text-3xl font-bold tracking-tight text-[#172554] sm:text-4xl dark:text-zinc-100">{{ __('administration.experiences.review_queue.title') }}</h1>
+<div class="w-full min-w-0 space-y-6">
+    @include('pages.administration.experiences.navigation-and-totals', ['activeRoute' => 'administration.experiences.pending'])
 
     @if ($notice = session('moderation-review-notice'))
         <p role="status" class="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm font-medium text-[#172554] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
             {{ $notice }}
         </p>
     @endif
-
-    <flux:navbar :aria-label="__('administration.experiences.navigation')" class="flex-wrap gap-y-3">
-        <flux:navbar.item :href="route('administration.experiences.pending')" :current="true" aria-current="page" wire:navigate class="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#c4b5fd]">{{ __('administration.experiences.review_queue.title') }}</flux:navbar.item>
-        <flux:navbar.item :href="route('administration.experiences.index')" wire:navigate class="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#c4b5fd]">{{ __('administration.experiences.all_experiences') }}</flux:navbar.item>
-    </flux:navbar>
 
     <flux:card class="space-y-4">
         <div role="status" aria-live="polite">
@@ -110,8 +108,8 @@ new class extends Component
         @else
             <ul class="@container divide-y divide-slate-200 dark:divide-zinc-700">
                 @foreach ($rows as $row)
-                    <li wire:key="pending-review-{{ $row['experience_id'] }}-{{ $row['revision_id'] }}" class="grid gap-3 py-4 first:pt-0 last:pb-0 @min-[20rem]:grid-cols-[6rem_minmax(0,1fr)] @min-[36rem]:grid-cols-[9rem_minmax(0,1fr)]">
-                        <div wire:key="pending-photo-{{ $row['revision_id'] }}-{{ $row['photo']['id'] ?? 'missing' }}" x-data="{ unavailable: false }" class="relative grid aspect-[4/3] w-24 max-w-full place-items-center self-start overflow-hidden rounded-lg border border-slate-200 bg-slate-50 @min-[36rem]:w-36 dark:border-zinc-700 dark:bg-zinc-900">
+                    <li wire:key="pending-review-{{ $row['experience_id'] }}-{{ $row['revision_id'] }}" class="grid gap-3 py-4 first:pt-0 last:pb-0 @min-[20rem]:grid-cols-[6rem_minmax(0,1fr)] @min-[36rem]:grid-cols-[9rem_minmax(0,1fr)] @min-[52rem]:grid-cols-[11rem_minmax(0,1fr)_auto] @min-[52rem]:items-center">
+                        <div wire:key="pending-photo-{{ $row['revision_id'] }}-{{ $row['photo']['id'] ?? 'missing' }}" x-data="{ unavailable: false }" class="relative grid aspect-[4/3] w-24 max-w-full place-items-center self-start overflow-hidden rounded-lg border border-slate-200 bg-slate-50 @min-[36rem]:w-36 @min-[52rem]:w-44 @min-[52rem]:self-center dark:border-zinc-700 dark:bg-zinc-900">
                             @if ($row['photo'] !== null)
                                 <img
                                     src="{{ $row['photo']['url'] }}"
@@ -154,10 +152,13 @@ new class extends Component
                                     </dd>
                                 </div>
                             </dl>
+                        </div>
+                        <div class="min-w-0 @min-[20rem]:col-span-2 @min-[52rem]:col-span-1 @min-[52rem]:justify-self-end">
                             <flux:button
                                 :href="route('administration.experiences.review', ['experience' => $row['experience_id'], 'revision' => $row['revision_id']])"
                                 wire:navigate
-                                class="min-h-11"
+                                variant="primary"
+                                class="min-h-11 w-full [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] @min-[52rem]:w-auto dark:focus-visible:outline-[#C4B5FD]"
                             >
                                 {{ __('administration.experiences.review.action') }}
                             </flux:button>

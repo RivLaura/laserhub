@@ -1,8 +1,17 @@
 <?php
 
 return [
-    'title' => 'Gestión de categorías',
-    'intro' => 'Organizá las categorías de materiales y tipos de trabajo.',
+    'title' => 'Categorías',
+    'intro' => 'Administrá las categorías y sus asociaciones con el catálogo.',
+    'totals' => 'Indicadores globales de categorías',
+    'total_categories' => 'Total de categorías',
+    'type_filters' => 'Filtrar categorías por tipo',
+    'all_types' => 'Todas',
+    'materials_tab' => 'Materiales',
+    'work_types_tab' => 'Tipos de trabajo',
+    'general_information' => 'Información general',
+    'existing_associations' => 'Asociaciones existentes',
+    'add_associations' => 'Agregar asociaciones',
     'new' => 'Nueva categoría',
     'search' => 'Buscar por nombre',
     'search_placeholder' => 'Buscar categoría...',
