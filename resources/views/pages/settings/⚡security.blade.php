@@ -10,7 +10,7 @@ use Laravel\Fortify\Fortify;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-new #[Title('Security settings')] class extends Component {
+new #[Title('Configuración de seguridad')] class extends Component {
     use PasswordValidationRules;
 
     public string $current_password = '';
@@ -55,13 +55,16 @@ new #[Title('Security settings')] class extends Component {
 
 }; ?>
 
-<section class="w-full">
+<section class="w-full min-w-0">
     @include('partials.settings-heading')
 
-    <flux:heading level="2" class="sr-only">{{ __('Security settings') }}</flux:heading>
+    <x-pages::settings.layout :heading="__('Security')">
+        <div>
+            <flux:heading id="settings-update-password-heading" level="3" size="lg" class="text-[#172554] dark:text-zinc-100">{{ __('Update password') }}</flux:heading>
+            <flux:subheading class="text-slate-600 dark:text-zinc-300">{{ __('Ensure your account is using a long, random password to stay secure') }}</flux:subheading>
+        </div>
 
-    <x-pages::settings.layout :heading="__('Update password')" :subheading="__('Ensure your account is using a long, random password to stay secure')">
-        <form method="POST" wire:submit="updatePassword" class="mt-6 space-y-6">
+        <form method="POST" wire:submit="updatePassword" aria-labelledby="settings-update-password-heading" class="space-y-5">
             <flux:input
                 wire:model="current_password"
                 :label="__('Current password')"
@@ -89,14 +92,11 @@ new #[Title('Security settings')] class extends Component {
                 viewable
             />
 
-            <div class="flex items-center gap-4">
-                <flux:button variant="primary" type="submit" data-test="update-password-button">
-                    {{ __('Save') }}
-                </flux:button>
-            </div>
+            <flux:button variant="primary" type="submit" data-test="update-password-button"
+                class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+            >
+                {{ __('Save') }}
+            </flux:button>
         </form>
-
-
     </x-pages::settings.layout>
-
 </section>

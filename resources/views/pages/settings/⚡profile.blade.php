@@ -12,7 +12,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-new #[Title('Profile settings')] class extends Component
+new #[Title('Configuración del perfil')] class extends Component
 {
     use ProfileValidationRules;
 
@@ -96,30 +96,32 @@ new #[Title('Profile settings')] class extends Component
     }
 }; ?>
 
-<section class="w-full">
+<section class="w-full min-w-0">
     @include('partials.settings-heading')
 
-    <flux:heading level="2" class="sr-only">{{ __('Profile settings') }}</flux:heading>
-
     <x-pages::settings.layout :heading="__('Profile')" :subheading="__('Update your name and email address')">
-        <form wire:submit="updateProfileInformation" class="my-6 w-full space-y-6">
+        <form wire:submit="updateProfileInformation" class="space-y-5">
             <flux:input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name" />
 
             <div>
                 <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
 
                 @if ($this->hasUnverifiedEmail)
-                    <div>
-                        <flux:text class="mt-4">
+                    <div class="mt-3 space-y-2 rounded-lg bg-[#E5EDFB] p-3 text-[#172554] dark:bg-zinc-800 dark:text-zinc-100">
+                        <flux:text class="text-inherit!">
                             {{ __('Your email address is unverified.') }}
-
-                            <flux:link class="text-sm cursor-pointer" wire:click.prevent="resendVerificationNotification">
-                                {{ __('Click here to re-send the verification email.') }}
-                            </flux:link>
                         </flux:text>
 
+                        <flux:link
+                            as="button"
+                            class="cursor-pointer rounded-sm text-start text-sm text-[#3156A3]! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#C4B5FD]! dark:focus-visible:outline-[#C4B5FD]"
+                            wire:click.prevent="resendVerificationNotification"
+                        >
+                            {{ __('Click here to re-send the verification email.') }}
+                        </flux:link>
+
                         @if (session('status') === 'verification-link-sent')
-                            <flux:text class="mt-2 font-medium !dark:text-green-400 !text-green-600">
+                            <flux:text role="status" class="font-medium text-green-800! dark:text-green-400!">
                                 {{ __('A new verification link has been sent to your email address.') }}
                             </flux:text>
                         @endif
@@ -127,18 +129,17 @@ new #[Title('Profile settings')] class extends Component
                 @endif
             </div>
 
-            <div class="flex items-center gap-4">
-                <div class="flex items-center justify-end">
-                    <flux:button variant="primary" type="submit" class="w-full" data-test="update-profile-button">
-                        {{ __('Save') }}
-                    </flux:button>
-                </div>
-
-            </div>
+            <flux:button variant="primary" type="submit" data-test="update-profile-button"
+                class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+            >
+                {{ __('Save') }}
+            </flux:button>
         </form>
 
         @if ($this->showDeleteUser)
-            <livewire:pages::settings.delete-user-form />
+            <div class="border-t border-slate-200 pt-6 dark:border-zinc-700">
+                <livewire:pages::settings.delete-user-form />
+            </div>
         @endif
     </x-pages::settings.layout>
 </section>

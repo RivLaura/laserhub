@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Autores, fuentes y licencias de las imágenes ilustrativas de Comunidad Láser.">
-    <title>Créditos de imágenes · Comunidad Láser</title>
+    @include('partials.title', ['pageTitle' => __('Créditos de imágenes')])
+    @include('partials.icons')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 

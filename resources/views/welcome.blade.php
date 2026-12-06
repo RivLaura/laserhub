@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Consultá y compartí experiencias documentadas sobre trabajos láser.">
-    <title>Comunidad Láser</title>
+    @include('partials.title', ['pageTitle' => null])
+    @include('partials.icons')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
