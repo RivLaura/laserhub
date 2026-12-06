@@ -10,9 +10,8 @@ use Illuminate\Support\Facades\Storage;
 /*
  * Banco de calibración (SCRUM-203): con la búsqueda vectorial apagada (phpunit.xml), cada
  * pregunta da su expected_status (out_of_scope lo decide TopicGuard, como en RagService) y
- * sus expected_titles. Las marcadas known_gap no coinciden con el comportamiento actual: se
- * verifica que sigan sin coincidir, así una mejora obliga a revisar el banco. Son la línea de
- * base de la calibración (docs/ai/criterio-de-relevancia.md, "Calibración").
+ * sus expected_titles. SCRUM-229 exige que los casos históricos de policarbonato y de
+ * definición de grabado también coincidan con el estado y los títulos esperados.
  */
 
 beforeEach(function () {
@@ -50,11 +49,11 @@ function calibrationBankOutcome(string $question): array
     ];
 }
 
-test('el banco es válido y tiene entre 40 y 60 preguntas de todas las categorías', function () {
+test('el banco es válido y tiene 56 preguntas de todas las categorías', function () {
     $entries = app(CalibrationBank::class)->load();
     $questions = array_column($entries, 'question');
 
-    expect(count($entries))->toBeGreaterThanOrEqual(40)->toBeLessThanOrEqual(60)
+    expect(count($entries))->toBe(56)
         ->and(array_unique($questions))->toHaveCount(count($questions))
         ->and(array_values(array_unique(array_column($entries, 'category'))))->toEqualCanonicalizing(CalibrationBank::CATEGORIES);
 
@@ -67,14 +66,8 @@ test('el banco es válido y tiene entre 40 y 60 preguntas de todas las categorí
             expect($entry['expected_titles'])->toBe([], "{$entry['question']}: sin evidencia no lleva expected_titles");
         }
 
-        if ($entry['known_gap']) {
-            expect($entry['note'])->not->toBeNull("{$entry['question']}: known_gap sin note");
-        }
+        expect($entry['known_gap'])->toBeFalse("{$entry['question']}: discrepancia marcada");
     }
-
-    // Después de ampliar las listas (SCRUM-203, fase 2) quedan dos limitaciones documentadas.
-    expect(array_column(array_filter($entries, fn (array $entry): bool => $entry['known_gap']), 'question'))
-        ->toEqualCanonicalizing(['cortar policarbonato con CO2', '¿qué es el grabado láser?']);
 });
 
 test('mayólica da partial por material genérico con la cerámica como evidencia', function () {
@@ -87,15 +80,6 @@ test('mayólica da partial por material genérico con la cerámica como evidenci
 
 test('cada pregunta da el estado y la evidencia esperados', function (array $entry) {
     $outcome = calibrationBankOutcome($entry['question']);
-    $matches = $outcome['status'] === $entry['expected_status']
-        && CalibrationBank::titlesMatch($entry['expected_titles'], $outcome['titles']);
-
-    if ($entry['known_gap']) {
-        expect($matches)->toBeFalse("Brecha conocida que ya coincide: revisar el banco ({$entry['question']})");
-
-        return;
-    }
-
     expect($outcome['status'])->toBe($entry['expected_status'])
         ->and(CalibrationBank::titlesMatch($entry['expected_titles'], $outcome['titles']))
         ->toBeTrue('Evidencia: '.implode(' | ', $outcome['titles']));

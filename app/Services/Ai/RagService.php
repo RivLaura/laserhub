@@ -19,10 +19,8 @@ use Illuminate\Support\Facades\Log;
  *    habilitada la orientación adicional (SCRUM-198, config('ai.orientation')): entonces
  *    el modelo redacta una orientación general sin contexto ni fuentes, que se presenta
  *    después del aviso con origin ai_orientation. Si falla, se omite.
- * 3. Con community o partial: Laravel arma el CONTEXTO con el texto técnico de cada hit,
- *    [E1], [E2]…, dentro de max_context_tokens, y el modelo redacta la respuesta citando
- *    esos identificadores. Las fuentes son exactamente los hits que entraron al contexto,
- *    con sus experience_id y revision_id (trazabilidad).
+ * 3. Laravel selecciona campos completos sanitizados dentro de max_context_tokens,
+ *    vuelve a evaluar su cobertura y asigna [E1], [E2]… a las fuentes efectivas.
  *
  * El modelo nunca accede a la base: solo recibe el contexto que arma Laravel, y AiManager
  * lo sanitiza (SCRUM-173). El RAG no depende del proveedor: AiManager elige Gemini u
@@ -35,6 +33,10 @@ use Illuminate\Support\Facades\Log;
  * la similitud no llega a la respuesta.
  *
  * @phpstan-import-type EvaluatedResult from EvidenceEvaluator
+ * @phpstan-import-type Evaluation from EvidenceEvaluator
+ * @phpstan-import-type VerifiedAnswer from TechnicalValueValidator
+ * @phpstan-import-type ContextField from RevisionTechnicalText
+ * @phpstan-import-type CoverageFacts from RevisionTechnicalText
  * @phpstan-import-type Classification from EvidenceStatus
  *
  * Origen de la respuesta (SCRUM-168, RF20): cada respuesta indica de dónde sale (origin) y
@@ -46,18 +48,18 @@ use Illuminate\Support\Facades\Log;
  * cual sea el estado. Es un texto fijo de Laravel (config('ai.messages.disclaimer')); no
  * se envía al modelo ni se le pide que lo escriba.
  *
- * Validación de valores técnicos (SCRUM-199, RF20 y RNF09): cada texto del modelo pasa por
- * TechnicalValueValidator antes de llegar al usuario. Si tiene valores o citas que no
- * figuran en el CONTEXTO ni en la consulta, se pide UNA corrección al mismo proveedor; si
- * siguen, se descarta el texto y se avisa con unverified_warning. En community/partial
- * quedan las fuentes (origin sources_only); en la orientación, origin none.
+ * Las respuestas comunitarias se renderizan a partir de atribuciones verificadas contra
+ * los bloques efectivos. Si la validación falla, se puede pedir una corrección al mismo
+ * proveedor. Cuando se descarta el texto, se conserva el aviso y las fuentes efectivas.
  *
  * status: community, partial, insufficient, out_of_scope o unavailable. unavailable es
  * solo para fallas inesperadas y lo arma unavailable() a pedido de ChatbotService
  * (SCRUM-194); las caídas de proveedor siguen como siempre: sources_only y degraded.
  *
  * @phpstan-type Reply array{text: string, provider: string}
+ * @phpstan-type VerifiedReply array{text: string, refs: list<string>, provider: string}
  * @phpstan-type Orientation array{reply: ?Reply, discarded: bool}
+ * @phpstan-type EffectiveBlock array{ref: string, experience_id: int, revision_id: int, local_title: string, fields: array<string, ContextField>, hit: EvaluatedResult}
  * @phpstan-type Source array{ref: string, experience_id: int, revision_id: int, title: string, material: string, work_type: ?string, technology: ?string, machine: ?string, parameters: list<string>, relevance: string, relevance_reason: string, cited: bool, url: string}
  * @phpstan-type RagResponse array{question: string, status: string, origin: string, backed_by_community: bool, notice: string, answer: ?string, orientation_label: ?string, disclaimer: string, unverified_warning: ?string, sources: list<Source>, sources_label: ?string, provider: ?string, degraded: bool, timestamp: string}
  */
@@ -100,6 +102,10 @@ class RagService
     /** Aproximación usada para el presupuesto del contexto. */
     public const CHARS_PER_TOKEN = 4;
 
+    private const CONTEXT_PREFIX = "CONTEXTO:\n";
+
+    private const QUESTION_SEPARATOR = "\n\nCONSULTA:\n";
+
     public function __construct(
         private readonly TopicGuard $topicGuard,
         private readonly EvidenceStatus $evidenceStatus,
@@ -108,6 +114,8 @@ class RagService
         private readonly AiManager $ai,
         private readonly ResponseLabels $labels,
         private readonly TechnicalValueValidator $validator,
+        private readonly EvidenceEvaluator $evaluator,
+        private readonly PrivacySanitizer $sanitizer,
     ) {}
 
     /**
@@ -131,20 +139,45 @@ class RagService
             return $this->response($question, self::OUT_OF_SCOPE, (string) config('ai.messages.out_of_scope'));
         }
 
+        $line = preg_replace('/\R/u', ' ', $question);
+        $providerQuestion = $line === null ? PrivacySanitizer::OMITTED : $this->sanitizer->clean($line);
+        if ($providerQuestion === PrivacySanitizer::OMITTED) {
+            return $this->response(PrivacySanitizer::OMITTED, EvidenceStatus::INSUFFICIENT, (string) config('ai.messages.insufficient'));
+        }
+
         $topic = $this->topicGuard->check($question);
 
         if ($topic['topic'] !== TopicGuard::IN_SCOPE) {
             return $this->response($question, self::OUT_OF_SCOPE, (string) $topic['notice']);
         }
 
-        $assessment = $this->evidenceStatus->assess($question);
+        if ($this->validator->hasControlText($question) || $this->validator->hasControlText($providerQuestion)
+            || ! $this->evaluator->preservesCriteria($question, $providerQuestion)) {
+            return $this->response($question, EvidenceStatus::INSUFFICIENT, (string) config('ai.messages.insufficient'));
+        }
+
+        $assessment = $this->evidenceStatus->assess($providerQuestion);
         $classification = $assessment['classification'];
+        $context = '';
+        $blocks = [];
+
+        if ($classification['status'] !== EvidenceStatus::INSUFFICIENT) {
+            $hits = $assessment['evaluation']['hits'];
+
+            if (($classification['details']['covered_alternative'] ?? null) !== null) {
+                $hits = $this->evaluator->evaluate($providerQuestion, $assessment['results'], chooseAlternative: false)['hits'];
+            }
+
+            [$context, $blocks, $evaluation] = $this->buildContext($providerQuestion, $hits);
+            $classification = $this->evidenceStatus->classify($evaluation, effectiveContext: true);
+        }
+
         $notice = $this->evidenceNotice->notice($classification);
 
         if ($classification['status'] === EvidenceStatus::INSUFFICIENT) {
             // Las relacionadas no se muestran como respaldo. La orientación, si está
             // habilitada y responde, va después del mismo aviso (RNF09).
-            $orientation = $this->orientation($question);
+            $orientation = $this->orientation($providerQuestion);
             $reply = $orientation['reply'];
 
             if ($orientation['discarded']) {
@@ -161,26 +194,33 @@ class RagService
                 : $this->response($question, EvidenceStatus::INSUFFICIENT, $notice, $reply['text'], [], $reply['provider']);
         }
 
-        [$context, $used] = $this->buildContext($assessment['evaluation']['hits']);
-        $sources = $this->sources($used);
-        $messages = [['role' => 'user', 'content' => "CONTEXTO:\n{$context}\n\nCONSULTA:\n{$question}"]];
+        $sources = $this->sources($blocks);
+        $messages = [['role' => 'user', 'content' => self::CONTEXT_PREFIX.$context.self::QUESTION_SEPARATOR.$providerQuestion]];
 
         $system = $this->systemPrompt($classification);
 
         try {
             $reply = $this->ai->chat($system, $messages);
         } catch (AiProviderException) {
-            // Sin modelo, las experiencias siguen siendo útiles: se muestran con su aviso.
+            $fallbackNotice = (string) config('ai.messages.community_without_ai');
+            if ($classification['status'] === EvidenceStatus::PARTIAL || ($classification['details']['covered_alternative'] ?? null) !== null) {
+                $fallbackNotice = $notice.' '.$fallbackNotice;
+            }
+
             return $this->response(
                 $question,
                 $classification['status'],
-                (string) config('ai.messages.community_without_ai'),
+                $fallbackNotice,
                 sources: $sources,
                 degraded: true,
             );
         }
 
-        $verified = $this->verified($system, $messages, $reply, $context, $question, count($used), 'correction_request', false);
+        $verified = $this->verified(
+            $system, $messages, $reply,
+            fn (string $text): ?array => $this->validator->verifyCommunity($text, $blocks, $providerQuestion),
+            'correction_request', 'answer',
+        );
 
         if ($verified === null) {
             // Texto descartado: se muestran las experiencias con sus parámetros reales, sin
@@ -200,7 +240,7 @@ class RagService
             $classification['status'],
             $notice,
             $verified['text'],
-            $this->markCited($sources, $verified['text']),
+            $this->markCited($sources, $verified['refs']),
             $verified['provider'],
         );
     }
@@ -245,112 +285,179 @@ class RagService
             return $none;
         }
 
-        // Sin contexto: solo valen las cifras que escribió el usuario, y solo cuentan las
-        // unidades de configuración (settingsOnly).
-        $verified = $this->verified($system, $messages, $reply, '', $question, 0, 'orientation_correction_request', true);
+        $checkSettings = (bool) config('ai.validation.enabled', true);
+        $verified = $this->verified(
+            $system, $messages, $reply,
+            fn (string $text): ?array => $this->validator->verifyOrientation($text, $question, $checkSettings),
+            'orientation_correction_request', 'orientation',
+        );
 
         return $verified === null ? ['reply' => null, 'discarded' => true] : ['reply' => $verified, 'discarded' => false];
     }
 
     /**
-     * Valida el texto del modelo (SCRUM-199). Devuelve el reply verificado (el original o
-     * el corregido) o null si hay que descartarlo.
-     *
-     * - Validación apagada (ai.validation.enabled) o sin valores no verificados: $reply.
-     * - Con valores no verificados y ai.validation.retry: pide UNA corrección al MISMO
-     *   proveedor (para no mezclar modelos) con la conversación previa más
-     *   messages.{$correctionKey}. Si la corrección falla, llega vacía o sigue con valores
-     *   no verificados, devuelve null.
-     *
-     * Registra cuántos valores no verificados hubo, el proveedor y el resultado; nunca el
-     * texto, la consulta ni los valores, que pueden contener datos del usuario.
+     * Pide una sola corrección al proveedor original con los mismos datos y una instrucción fija.
      *
      * @param  list<array{role: string, content: string}>  $messages
      * @param  Reply  $reply
-     * @return Reply|null
+     * @param  callable(string): (VerifiedAnswer|null)  $validate
+     * @return VerifiedReply|null
      */
     private function verified(
         string $system,
         array $messages,
         array $reply,
-        string $context,
-        string $question,
-        int $sourceCount,
+        callable $validate,
         string $correctionKey,
-        bool $settingsOnly,
+        string $kind,
     ): ?array {
-        if (! (bool) config('ai.validation.enabled', true)) {
-            return $reply;
+        $answer = $validate($reply['text']);
+        if ($answer !== null) {
+            return [...$answer, 'provider' => $reply['provider']];
         }
-
-        $unverified = $this->validator->unverified($reply['text'], $context, $question, $sourceCount, $settingsOnly);
-
-        if ($unverified === []) {
-            return $reply;
-        }
-
-        $corrected = null;
 
         if ((bool) config('ai.validation.retry', true)) {
-            $request = strtr((string) config("ai.messages.{$correctionKey}"), [':values' => implode(', ', $unverified)]);
-
             try {
                 $retry = $this->ai->chat($system, [
                     ...$messages,
-                    ['role' => 'assistant', 'content' => $reply['text']],
-                    ['role' => 'user', 'content' => $request],
+                    ['role' => 'user', 'content' => (string) config("ai.messages.{$correctionKey}")],
                 ], [$reply['provider']]);
 
-                if (trim($retry['text']) !== ''
-                    && $this->validator->unverified($retry['text'], $context, $question, $sourceCount, $settingsOnly) === []) {
-                    $corrected = $retry;
-                }
+                $answer = $validate($retry['text']);
             } catch (AiProviderException) {
-                // La corrección no está disponible: se descarta el texto original.
+                // Sin una corrección disponible, se conserva el descarte.
             }
         }
 
-        Log::info('Valores técnicos no verificados en la respuesta de IA', [
-            'unverified_count' => count($unverified),
+        Log::info('Respuesta de IA no verificada', [
             'provider' => $reply['provider'],
-            'kind' => $settingsOnly ? 'orientation' : 'answer',
-            'corrected' => $corrected !== null,
-            'discarded' => $corrected === null,
+            'kind' => $kind,
+            'corrected' => $answer !== null,
+            'discarded' => $answer === null,
         ]);
 
-        return $corrected;
+        return $answer === null ? null : [...$answer, 'provider' => $reply['provider']];
     }
 
     /**
-     * Bloques "[En]\n<texto técnico>" en el orden de los hits, hasta max_context_tokens.
-     * El primero siempre entra (recortado si hace falta); devuelve también los hits usados.
+     * Selecciona campos completos y vuelve a evaluar solo las revisiones representadas.
      *
      * @param  list<EvaluatedResult>  $hits
-     * @return array{0: string, 1: list<EvaluatedResult>}
+     * @return array{string, list<EffectiveBlock>, Evaluation}
      */
-    public function buildContext(array $hits): array
+    private function buildContext(string $question, array $hits): array
     {
         $tokens = config('ai.rag.max_context_tokens', 3000);
         $budget = max(1, (is_numeric($tokens) ? (int) $tokens : 3000) * self::CHARS_PER_TOKEN);
-        $blocks = [];
-        $used = [];
-        $length = 0;
+        $remaining = $budget - mb_strlen(self::CONTEXT_PREFIX.self::QUESTION_SEPARATOR);
+        $selected = [];
+        $candidates = [];
+        $facts = [];
 
         foreach ($hits as $hit) {
-            $block = '[E'.(count($blocks) + 1)."]\n".$this->technicalText->technical($hit['revision']);
-            $separator = $blocks === [] ? 0 : 2;
+            $revision = $hit['revision'];
+            $key = spl_object_id($revision);
+            $ref = 'E'.(count($selected) + 1);
+            $separator = $selected === [] ? 0 : 2;
+            $overhead = $separator + mb_strlen("[{$ref}]\n");
+            $fields = $this->selectFields($this->technicalText->contextFields($revision), $remaining - $overhead);
+            $coverage = $this->technicalText->coverageFacts($revision, $fields);
 
-            if ($blocks !== [] && $length + $separator + mb_strlen($block) > $budget) {
-                break;
+            if ($coverage['material'] === null
+                || $this->evaluator->evaluate($question, [$hit], [$key => $coverage])['hits'] === []) {
+                continue;
             }
 
-            $block = mb_substr($block, 0, $budget);
-            $blocks[] = $block;
-            $used[] = $hit;
-            $length += $separator + mb_strlen($block);
+            $selected[$key] = $fields;
+            $candidates[] = $hit;
+            $facts[$key] = $coverage;
+            $remaining -= $overhead + mb_strlen($this->renderFields($fields));
         }
 
-        return [implode("\n\n", $blocks), $used];
+        $evaluation = $this->evaluator->evaluate($question, $candidates, $facts);
+        $effectiveHits = [];
+        foreach ($evaluation['hits'] as $hit) {
+            $effectiveHits[spl_object_id($hit['revision'])] = $hit;
+        }
+
+        $blocks = [];
+        $text = [];
+        foreach (array_intersect_key($selected, $effectiveHits) as $key => $fields) {
+            $hit = $effectiveHits[$key];
+            $ref = 'E'.(count($blocks) + 1);
+            $text[] = "[{$ref}]\n".$this->renderFields($fields);
+            $localTitle = $this->sanitizer->cleanEvidenceField((string) $hit['revision']->title);
+            $blocks[] = [
+                'ref' => $ref,
+                'experience_id' => (int) $hit['experience']->id,
+                'revision_id' => (int) $hit['revision']->id,
+                'local_title' => $localTitle !== null && ! $this->validator->hasControlText($localTitle)
+                    ? $localTitle : 'Experiencia '.$hit['experience']->id,
+                'fields' => $fields,
+                'hit' => $hit,
+            ];
+        }
+
+        $context = implode("\n\n", $text);
+        $message = self::CONTEXT_PREFIX.$context.self::QUESTION_SEPARATOR.$question;
+
+        // AiManager vuelve a sanear el mensaje completo antes de entregarlo al proveedor.
+        if ($this->sanitizer->clean($message) !== $message) {
+            return ['', [], $this->evaluator->evaluate($question, [], [])];
+        }
+
+        return [$context, $blocks, $evaluation];
+    }
+
+    /**
+     * Prioriza los campos que acreditan cobertura y conserva el orden de presentación.
+     *
+     * @param  array<string, ContextField>  $fields
+     * @return array<string, ContextField>
+     */
+    private function selectFields(array $fields, int $budget): array
+    {
+        $priority = array_flip(['material', 'work_type', 'technology', 'design', 'result', 'description', 'observations']);
+        $order = fn (string $key): int => $priority[$key] ?? (str_starts_with($key, 'parameter_group:') ? count($priority) : PHP_INT_MAX);
+        $ordered = $fields;
+        uksort($ordered, fn (string $left, string $right): int => $order($left) <=> $order($right));
+        $selected = [];
+        $length = 0;
+
+        foreach ($ordered as $key => $field) {
+            $value = preg_replace('/\R/u', ' ', $field['value']);
+            $clean = $value === null ? null : $this->sanitizer->cleanEvidenceField($value);
+
+            if ($clean === null || $this->validator->hasControlText($field['value']) || $this->validator->hasControlText($clean)) {
+                continue;
+            }
+
+            if ($clean !== $field['value']) {
+                unset($field['items'], $field['group_label']);
+            }
+
+            $field['value'] = $clean;
+            $fieldLength = mb_strlen($this->technicalText->fieldLine($field)) + ($selected === [] ? 0 : 1);
+
+            if ($length + $fieldLength <= $budget) {
+                $selected[$key] = $field;
+                $length += $fieldLength;
+            }
+        }
+
+        if (! array_any(array_keys($selected), fn (string $key): bool => ! $this->sanitizer->hasRedactions($selected[$key]['value'])
+            && (in_array($key, ['description', 'design', 'result', 'observations'], true)
+                || (str_starts_with($key, 'parameter_group:') && isset($selected[$key]['items']))))) {
+            return [];
+        }
+
+        return array_replace(array_intersect_key($fields, $selected), $selected);
+    }
+
+    /** @param array<string, ContextField> $fields */
+    private function renderFields(array $fields): string
+    {
+        return implode("\n", array_map($this->technicalText->fieldLine(...), $fields));
     }
 
     /**
@@ -366,7 +473,7 @@ class RagService
             $instruction = config("ai.rag.partial_instructions.{$reason}");
 
             if (is_string($instruction) && $instruction !== '') {
-                $prompt .= ' '.strtr($instruction, $this->evidenceNotice->replacements($classification, $reason === EvidenceStatus::REASON_WORK));
+                $prompt .= ' '.$instruction;
             }
         }
 
@@ -374,31 +481,36 @@ class RagService
     }
 
     /**
-     * @param  list<EvaluatedResult>  $hits
+     * @param  list<EffectiveBlock>  $blocks
      * @return list<Source>
      */
-    private function sources(array $hits): array
+    private function sources(array $blocks): array
     {
         $sources = [];
 
-        foreach ($hits as $index => $hit) {
-            $summary = $this->technicalText->summary($hit['revision']);
+        foreach ($blocks as $block) {
+            $fields = $block['fields'];
+            $parameters = [];
+            foreach ($fields as $key => $field) {
+                if (str_starts_with($key, 'parameter_group:')) {
+                    $parameters[] = $field['value'];
+                }
+            }
 
             $sources[] = [
-                'ref' => 'E'.($index + 1),
-                'experience_id' => (int) $hit['experience']->id,
-                'revision_id' => (int) $hit['revision']->id,
-                'title' => $summary['title'],
-                'material' => $summary['material'],
-                'work_type' => $summary['work_type'],
-                'technology' => $summary['technology'],
-                'machine' => $summary['machine'],
-                'parameters' => $summary['parameters'],
-                'relevance' => $hit['relevance'],
-                'relevance_reason' => $hit['relevance_reason'],
+                'ref' => $block['ref'],
+                'experience_id' => $block['experience_id'],
+                'revision_id' => $block['revision_id'],
+                'title' => $fields['title']['value'] ?? $block['local_title'],
+                'material' => $fields['material']['value'] ?? '',
+                'work_type' => $fields['work_type']['value'] ?? null,
+                'technology' => $fields['technology']['value'] ?? null,
+                'machine' => $fields['machine']['value'] ?? null,
+                'parameters' => $parameters,
+                'relevance' => $block['hit']['relevance'],
+                'relevance_reason' => $block['hit']['relevance_reason'],
                 'cited' => false,
-                // Relativa, para no depender de APP_URL.
-                'url' => route('experiences.show', ['experience' => (int) $hit['experience']->id], false),
+                'url' => route('experiences.show', ['experience' => $block['experience_id']], false),
             ];
         }
 
@@ -406,19 +518,13 @@ class RagService
     }
 
     /**
-     * Marca cited en las fuentes cuya ref aparece como "[En]" en la respuesta. Las citas a
-     * refs inexistentes (por ejemplo [E9] con 2 fuentes) las detecta antes
-     * TechnicalValueValidator (SCRUM-199): una respuesta que llega acá no las tiene, salvo
-     * con la validación apagada, y entonces se ignoran.
-     * No cambia el orden, que sigue coincidiendo con [E1], [E2]…
-     *
      * @param  list<Source>  $sources
+     * @param  list<string>  $refs
      * @return list<Source>
      */
-    private function markCited(array $sources, string $answer): array
+    private function markCited(array $sources, array $refs): array
     {
-        preg_match_all('/\[E(\d+)\]/', $answer, $matches);
-        $cited = array_flip(array_map(fn (string $number): string => 'E'.$number, $matches[1]));
+        $cited = array_fill_keys($refs, true);
 
         foreach ($sources as $index => $source) {
             $sources[$index]['cited'] = isset($cited[$source['ref']]);

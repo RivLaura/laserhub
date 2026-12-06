@@ -3,7 +3,6 @@
 namespace App\Services\Ai;
 
 use App\Services\Ai\Knowledge\PublishableExperiences;
-use App\Services\Ai\Knowledge\RevisionTechnicalText;
 use App\Services\Ai\Retrieval\HybridRetriever;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -21,11 +20,9 @@ use Illuminate\Database\Eloquent\Builder;
  *   en cualquier otro caso (hay publicables del material que no respaldan lo pedido, o la
  *   consulta no nombra material). Una base sin ninguna experiencia publicable también es
  *   insufficient: es cierto que no hay evidencia. Nunca es "no disponible".
- * - community: hay hits, material_scope = exact, technology_matched y work_matched.
- * - partial: hay hits, pero falta alguna coincidencia. partial_reasons, por prioridad (la
- *   misma de backed() en TifTEST): 'work' (otro tipo de trabajo), 'technology' (ningún hit
- *   usa la tecnología pedida), 'generic_material' (scope generic) y 'unspecified_material'
- *   (la consulta no nombra material). primary_reason es el primero.
+ * - community: hay hits, coincidencia conjunta y cobertura de los materiales y criterios.
+ * - partial: hay hits, pero falta respaldo para algún criterio o combinación. Los motivos
+ *   existentes conservan su prioridad. primary_reason es el primero.
  *
  * Los mensajes los arma SCRUM-166. out_of_scope lo decide SCRUM-196 antes de llegar acá, y
  * unavailable es solo para fallas de infraestructura (SCRUM-194).
@@ -33,7 +30,7 @@ use Illuminate\Database\Eloquent\Builder;
  * @phpstan-import-type Evaluation from EvidenceEvaluator
  * @phpstan-import-type RetrievalResult from EvidenceEvaluator
  *
- * @phpstan-type Details array{material: ?string, materials_found: list<string>, technology: ?string, work_requested: ?string, work_found: ?string}
+ * @phpstan-type Details array{material: ?string, materials_found: list<string>, technology: ?string, work_requested: ?string, work_found: ?string, covered_alternative?: ?string}
  * @phpstan-type Classification array{status: string, evidence: ?string, partial_reasons: list<string>, primary_reason: ?string, details: Details}
  */
 class EvidenceStatus
@@ -57,11 +54,14 @@ class EvidenceStatus
 
     public const REASON_UNSPECIFIED_MATERIAL = 'unspecified_material';
 
+    public const REASON_SPLIT_MATCH = 'split_match';
+
+    public const REASON_INCOMPLETE_COVERAGE = 'incomplete_coverage';
+
     public function __construct(
         private readonly HybridRetriever $retriever,
         private readonly EvidenceEvaluator $evaluator,
         private readonly PublishableExperiences $publishable,
-        private readonly RevisionTechnicalText $technicalText,
     ) {}
 
     /**
@@ -88,25 +88,27 @@ class EvidenceStatus
      * @param  Evaluation  $evaluation
      * @return Classification
      */
-    public function classify(array $evaluation): array
+    public function classify(array $evaluation, bool $effectiveContext = false): array
     {
         $materials = $evaluation['materials_requested'];
 
         $details = [
             'material' => $materials !== [] ? implode(', ', $materials) : null,
             'materials_found' => array_values(array_unique(array_map(
-                fn (array $hit): string => $this->technicalText->materialLabel($hit['revision']),
+                fn (array $hit): string => $hit['facts']['material_label'],
                 $evaluation['hits'],
             ))),
             'technology' => $evaluation['technologies_requested'] !== [] ? implode(', ', $evaluation['technologies_requested']) : null,
             'work_requested' => $this->workLabel($evaluation['work_types_requested']),
             'work_found' => $evaluation['work_types_found'] !== [] ? implode(', ', $evaluation['work_types_found']) : null,
+            'covered_alternative' => $evaluation['covered_alternative'],
         ];
 
         if ($evaluation['hits'] === []) {
             return [
                 'status' => self::INSUFFICIENT,
-                'evidence' => $materials !== [] && ! $this->hasPublishableOn($materials, $evaluation)
+                'evidence' => ! $effectiveContext && $materials !== [] && ! in_array($evaluation['intent'], ['conceptual', 'unknown_material'], true)
+                    && ! $this->hasPublishableOn($materials, $evaluation)
                     ? self::EVIDENCE_NONE
                     : self::EVIDENCE_INSUFFICIENT,
                 'partial_reasons' => [],
@@ -115,15 +117,21 @@ class EvidenceStatus
             ];
         }
 
-        $reasons = array_values(array_filter([
+        $reasons = $evaluation['coverage_complete'] ? [] : array_values(array_filter([
             $evaluation['work_matched'] ? null : self::REASON_WORK,
             $evaluation['technology_matched'] ? null : self::REASON_TECHNOLOGY,
             $evaluation['material_scope'] === 'generic' ? self::REASON_GENERIC_MATERIAL : null,
             $evaluation['material_scope'] === 'none' ? self::REASON_UNSPECIFIED_MATERIAL : null,
+            $evaluation['split_match'] ? self::REASON_SPLIT_MATCH : null,
         ]));
 
+        if (! $evaluation['coverage_complete']
+            && ($evaluation['intent'] === 'ambiguous' || $evaluation['independent_coverage_gap'] || $reasons === [])) {
+            $reasons[] = self::REASON_INCOMPLETE_COVERAGE;
+        }
+
         return [
-            'status' => $reasons === [] ? self::COMMUNITY : self::PARTIAL,
+            'status' => $evaluation['coverage_complete'] ? self::COMMUNITY : self::PARTIAL,
             'evidence' => null,
             'partial_reasons' => $reasons,
             'primary_reason' => $reasons[0] ?? null,

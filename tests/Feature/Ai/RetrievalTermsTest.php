@@ -87,3 +87,45 @@ test('algarrobo, como roble, no se respalda con pino', function () {
 test('TopicGuard usa la misma normalización', function () {
     expect(app(TopicGuard::class)->check('¿cómo marco inox?')['topic'])->toBe(TopicGuard::IN_SCOPE);
 });
+
+test('reconoce solo las intenciones explícitas admitidas para evaluar evidencia', function (string $question, string $mode, array $clauses = [], bool $combined = false) {
+    config([
+        'ai.retrieval.materials.Sustrato A' => ['alfa'],
+        'ai.retrieval.materials.Sustrato B' => ['beta'],
+        'ai.retrieval.technologies.Técnica A' => ['ta'],
+        'ai.retrieval.technologies.Técnica B' => ['tb'],
+        'ai.retrieval.unrecognized_material_terms' => ['sustanciazeta'],
+    ]);
+
+    expect(termsRetriever()->evidenceIntent($question))->toBe([
+        'mode' => $mode,
+        'clauses' => $clauses,
+        'combined_work' => $combined,
+    ]);
+})->with([
+    'simple' => ['cortar alfa con ta', 'simple'],
+    'solicitud conjunta' => ['cortar alfa y beta con ta', 'joint'],
+    'comparación compartida' => ['comparar corte de alfa y beta con ta', 'comparison'],
+    'comparación de cláusulas completas' => [
+        'cortar alfa con ta frente a grabar beta con tb',
+        'comparison',
+        ['cortar alfa con ta', 'grabar beta con tb'],
+    ],
+    'comparación sin criterios claros del segundo lado' => ['cortar alfa con ta frente a beta', 'ambiguous'],
+    'alternativa de materiales con criterio compartido' => [
+        'cortar alfa o beta con ta',
+        'alternative',
+        ['cortar alfa con ta', 'cortar beta con ta'],
+    ],
+    'alternativa de alcance incierto' => ['cortar alfa con ta o tb', 'ambiguous'],
+    'trabajos alternativos no se detectan como trabajo combinado' => ['cortar o grabar alfa con ta', 'ambiguous'],
+    'trabajo combinado explícito' => ['cortar y grabar alfa con ta', 'joint', [], true],
+    'negación en consulta simple' => ['no cortar alfa con ta', 'ambiguous'],
+    'exclusión en consulta conjunta' => ['cortar alfa y beta excepto beta con ta', 'ambiguous'],
+    'tecnología explícitamente excluida' => ['cortar alfa sin usar ta', 'ambiguous'],
+    'condición sin criterio técnico excluido' => ['cortar alfa sin apuro con ta', 'simple'],
+    'conceptual con términos técnicos' => ['¿qué significa corte con ta?', 'conceptual'],
+    'material explícito fuera del léxico' => ['cortar una lámina de zeta con ta', 'unknown_material'],
+    'material conocido sin categoría' => ['cortar sustanciazeta con ta', 'unknown_material'],
+    'palabra desconocida sin marcador de material' => ['cortar suavemente con ta', 'unspecified_material'],
+]);

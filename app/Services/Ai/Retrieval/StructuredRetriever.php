@@ -34,6 +34,168 @@ use Illuminate\Support\Str;
  */
 class StructuredRetriever
 {
+    /**
+     * Clasificación léxica acotada para evaluar evidencia. La recuperación conserva
+     * detect() y su ranking. Las cláusulas se devuelven solo si son evaluables por separado.
+     *
+     * @return array{mode: string, clauses: list<string>, combined_work: bool}
+     */
+    public function evidenceIntent(string $question): array
+    {
+        $text = trim($this->normalizeQuestion($question), " \t\r\n?!");
+        $materials = $this->detectMaterials($text);
+        $work = $this->detectWorkTypes($text);
+        $technologies = $this->detectTechnologies($text);
+        $combinedWork = preg_match('/\b(?:corte y grabado|cortar y grabar|grabado y corte|grabar y cortar)\b/', $text) === 1
+            && in_array('Corte', $work, true) && in_array('Grabado', $work, true)
+            && array_diff($work, ['Corte', 'Grabado', 'Corte y grabado']) === [];
+        $mode = match (true) {
+            preg_match('/^(?:que es|que son|que significa|en que consiste)\b/', $text) === 1 => 'conceptual',
+            $this->hasExcludedCriteria($text) => 'ambiguous',
+            $this->hasUnknownMaterial($text) => $materials === [] ? 'unknown_material' : 'ambiguous',
+            preg_match('/\b(?:comparar|compara|comparacion|versus|vs\.?|frente a)\b/', $text) === 1 => 'comparison',
+            preg_match('/\bo\b/', $text) === 1 => 'alternative',
+            default => 'simple',
+        };
+
+        $clauses = match ($mode) {
+            'comparison' => $this->comparisonClauses($text),
+            'alternative' => $this->alternativeClauses($text),
+            default => [],
+        };
+
+        $elementCount = 0;
+        foreach ($materials as $material => $terms) {
+            $elementCount += max(1, count(array_diff($terms, $this->genericTerms($material))));
+        }
+
+        $sharedComparison = $mode === 'comparison' && $clauses === []
+            && $this->hasSharedComparison($text, $work !== [] || $technologies !== []);
+
+        if (($mode === 'alternative' && $clauses === [])
+            || ($mode === 'comparison' && $clauses === [] && ! $sharedComparison)
+            || ($clauses === [] && (count($technologies) > 1 || (count($work) > 1 && ! $combinedWork))
+                && in_array($mode, ['simple', 'comparison'], true))) {
+            $mode = 'ambiguous';
+        } elseif ($mode === 'simple') {
+            $mode = match (true) {
+                $materials === [] => 'unspecified_material',
+                $elementCount > 1 || $combinedWork => 'joint',
+                default => 'simple',
+            };
+        }
+
+        return ['mode' => $mode, 'clauses' => $clauses, 'combined_work' => $combinedWork];
+    }
+
+    private function hasExcludedCriteria(string $text): bool
+    {
+        if (preg_match('/\b(?:no|excepto|salvo|excluir|excluyendo|en lugar de|en vez de)\b/', $text) === 1) {
+            return true;
+        }
+
+        preg_match_all('/\bsin\s+(?:(?:usar|utilizar|el|la|los|las|material|tecnologia)\s+)*([a-z0-9-]+)/', $text, $matches);
+
+        foreach ($matches[1] as $term) {
+            if ($this->detectMaterials($term) !== [] || $this->detectWorkTypes($term) !== [] || $this->detectTechnologies($term) !== []) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function hasSharedComparison(string $text, bool $hasTechnicalCriteria): bool
+    {
+        if (preg_match('/\bo\b/', $text) === 1) {
+            return false;
+        }
+
+        $parts = preg_split('/\s+(?:versus|vs\.?|frente a)\s+/', $text) ?: [];
+
+        if (count($parts) > 1 && $hasTechnicalCriteria) {
+            return false;
+        }
+
+        if (count($parts) === 1) {
+            $parts = explode(' y ', $text);
+        }
+
+        if (count($parts) !== 2) {
+            return false;
+        }
+
+        $left = $this->detectMaterials($parts[0]);
+        $right = $this->detectMaterials($parts[1]);
+
+        return count($left) === 1 && count($right) === 1 && $left !== $right
+            && (! $hasTechnicalCriteria || ($this->detectTechnologies($parts[0]) === [] && $this->detectWorkTypes($parts[1]) === []));
+    }
+
+    private function hasUnknownMaterial(string $text): bool
+    {
+        $knownOutsideCatalog = $this->stringList(config('ai.retrieval.unrecognized_material_terms', []));
+
+        foreach ($knownOutsideCatalog as $term) {
+            if ($this->mentions($text, [$term]) && $this->detectMaterials($term) === []) {
+                return true;
+            }
+        }
+
+        if (preg_match('/\b(?:material (?:llamado|denominado) |(?:placa|lamina|plancha) de )([a-z][a-z0-9-]*)(?=\s+(?:con|para)\b|[,.]|$)/', $text, $match) !== 1) {
+            return false;
+        }
+
+        return ! in_array($match[1], ['descarte', 'prueba', 'pruebas', 'muestra', 'muestras', 'las', 'los'], true)
+            && $this->detectMaterials($match[1]) === [];
+    }
+
+    /** @return list<string> */
+    private function comparisonClauses(string $text): array
+    {
+        $parts = preg_split('/\s+(?:versus|vs\.?|frente a)\s+/', $text) ?: [];
+
+        if (count($parts) !== 2 || preg_match('/\bo\b/', $text) === 1) {
+            return [];
+        }
+
+        foreach ($parts as $part) {
+            if (count($this->detectMaterials($part)) !== 1
+                || count($this->detectWorkTypes($part)) !== 1
+                || count($this->detectTechnologies($part)) !== 1) {
+                return [];
+            }
+        }
+
+        return $parts;
+    }
+
+    /** @return list<string> */
+    private function alternativeClauses(string $text): array
+    {
+        if (preg_match('/^(\w+) ([a-z]+) o ([a-z]+)( con [a-z0-9]+)?$/', $text, $matches) !== 1
+            || count($this->detectWorkTypes($matches[1])) !== 1) {
+            return [];
+        }
+
+        $left = $this->detectMaterials($matches[2]);
+        $right = $this->detectMaterials($matches[3]);
+        $qualifier = $matches[4] ?? '';
+
+        if (count($left) !== 1 || count($right) !== 1 || $left === $right
+            || ($qualifier !== '' && count($this->detectTechnologies($qualifier)) !== 1)) {
+            return [];
+        }
+
+        return [$matches[1].' '.$matches[2].$qualifier, $matches[1].' '.$matches[3].$qualifier];
+    }
+
+    /** @return list<string> */
+    public function objectForms(string $material): array
+    {
+        return $this->termGroups('object_forms')[$material] ?? [];
+    }
+
     public const MATERIAL_SCORE = 3.0;
 
     public const VARIANT_SCORE = 1.0;

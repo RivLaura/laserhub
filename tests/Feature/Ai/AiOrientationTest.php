@@ -135,7 +135,18 @@ test('habilitada: con dos proveedores en la cadena solo se llama al admitido', f
 });
 
 test('habilitada: con evidencia o fuera de tema el resultado no cambia', function (string $question, string $status, string $origin, bool $callsModel) {
-    $fake = orientationFake('Valores [E1]');
+    $fake = new class(name: 'falso') extends FakeAiProvider
+    {
+        public function chat(string $system, array $messages): string
+        {
+            parent::chat($system, $messages);
+            $block = explode("\n\n", $messages[0]['content'], 2)[0];
+            preg_match('/^Resultado: ([^\r\n]+)/m', $block, $result);
+
+            return json_encode([['community', 'E1', 'result', null, 'text', $result[1] ?? '', null]], JSON_THROW_ON_ERROR);
+        }
+    };
+    app(AiManager::class)->extend('falso', fn (array $config) => $fake);
     config(['ai.provider' => 'falso']);
     $off = app(RagService::class)->query($question);
     $offCalls = $fake->chatCalls;
@@ -164,6 +175,22 @@ test('habilitada: con evidencia o fuera de tema el resultado no cambia', functio
     'madera genérica (partial)' => ['grabar madera', EvidenceStatus::PARTIAL, RagService::ORIGIN_COMMUNITY_CONTEXT, true],
     'fuera de tema' => ['¿Cuál es la capital de Francia?', RagService::OUT_OF_SCOPE, RagService::ORIGIN_NONE, false],
 ]);
+
+test('la orientación conserva su rótulo pero descarta un dato que no figura en la consulta', function () {
+    $fake = orientationFake("Dato del usuario: «muestra ajena».\nConsiderá el acabado buscado.");
+    config(['ai.provider' => 'falso']);
+    enableOrientation();
+
+    $response = app(RagService::class)->query('grabar corcho');
+
+    expect($response['status'])->toBe(EvidenceStatus::INSUFFICIENT)
+        ->and($response['origin'])->toBe(RagService::ORIGIN_NONE)
+        ->and($response['answer'])->toBeNull()
+        ->and($response['sources'])->toBe([])
+        ->and($response['unverified_warning'])->toBe(config('ai.messages.orientation_discarded'))
+        ->and($fake->chatCalls)->toHaveCount(2)
+        ->and($fake->chatCalls[1]['messages'][1]['content'])->not->toContain('muestra ajena');
+});
 
 test('la lista de proveedores admitidos se arma desde el string de entorno', function (?string $value, array $expected) {
     // Se evalúa config/ai.php con la variable definida, sin tocar el resto de la configuración.

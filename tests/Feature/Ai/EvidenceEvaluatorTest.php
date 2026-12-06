@@ -39,7 +39,21 @@ test('pino con diodo: hit exacto', function () {
         ->and($evaluation['materials_requested'])->toBe(['Madera'])
         ->and($evaluation['materials_found'])->toBe(['Madera'])
         ->and($evaluation['technology_matched'])->toBeTrue()
-        ->and($evaluation['work_matched'])->toBeTrue();
+        ->and($evaluation['work_matched'])->toBeTrue()
+        ->and($evaluation['joint_match'])->toBeTrue()
+        ->and($evaluation['uncovered_material_terms'])->toBe([]);
+});
+
+test('una variante incompatible sigue siendo indirecta aunque el texto mencione la solicitada', function () {
+    $results = app(StructuredRetriever::class)->retrieve('grabar pino con diodo');
+    $results[0]['revision']->description = 'En otra prueba se usó roble.';
+
+    $evaluation = app(EvidenceEvaluator::class)->evaluate('grabar roble con diodo', $results);
+
+    expect($evaluation['hits'])->toBe([])
+        ->and($evaluation['related'][0]['relevance'])->toBe(EvidenceEvaluator::INDIRECT)
+        ->and($evaluation['related'][0]['matched_material_terms'])->toBe([])
+        ->and($evaluation['uncovered_material_terms'])->toBe(['Madera' => ['roble']]);
 });
 
 test('roble: el pino no es evidencia, queda como relacionada', function () {
@@ -188,7 +202,7 @@ test('sin material ni técnica todo lo recuperado queda como relacionado', funct
 
     expect($evaluation['hits'])->toBe([])
         ->and($evaluation['related'])->toHaveCount(3)
-        ->and($evaluation['related'][0]['relevance_reason'])->toBe('la consulta no nombra material, tecnología ni tipo de trabajo');
+        ->and($evaluation['related'][0]['relevance_reason'])->toBe('la experiencia no acredita evidencia para esta consulta');
 });
 
 test('marca de láser no pide un marcado', function () {

@@ -1,6 +1,6 @@
 # Criterio de relevancia (SCRUM-164)
 
-`App\Services\Ai\EvidenceEvaluator::evaluate($question, $results)` decide cuáles de las experiencias recuperadas (`StructuredRetriever`, SCRUM-159, o `HybridRetriever` con la búsqueda vectorial activa, SCRUM-203) **son evidencia** para la consulta y con qué relevancia.
+`App\Services\Ai\EvidenceEvaluator::evaluate($question, $results)` decide cuáles de las experiencias recuperadas (`StructuredRetriever`, SCRUM-159, o `HybridRetriever` con la búsqueda vectorial activa, SCRUM-203) **son evidencia** para la consulta y con qué relevancia. Recuperar una experiencia solo la convierte en candidata. La similitud vectorial tampoco acredita cobertura.
 
 - Trabaja solo sobre esos resultados, sin consultar la base.
 - Usa la misma detección de material, tecnología y tipo de trabajo que el retriever (`config/ai.php` → `retrieval`).
@@ -14,13 +14,16 @@
 | `material_scope` | `exact`, `generic` o `none` |
 | `materials_requested` / `materials_found` | Materiales del catálogo nombrados y los de los hits |
 | `technologies_requested` / `technology_matched` | Tecnologías nombradas y si algún hit usa una de ellas |
-| `work_types_requested` / `work_types_found` / `work_matched` | Tipos de trabajo nombrados, los de los hits y si alguno coincide |
+| `work_types_requested` / `work_types_found` / `work_matched` | Trabajos nombrados, los de los hits y si alguno coincide |
+| `joint_match` / `split_match` | Coincidencia conjunta de los criterios técnicos o coincidencias repartidas que no acreditan esa combinación |
+| `intent`, `uncovered_material_terms`, `independent_coverage_gap`, `coverage_complete` | Intención reconocida, términos sin cubrir, brecha independiente y cobertura final |
+| `covered_alternative` | Opción inequívoca con respaldo completo, cuando se identifica una |
 
 Si se pidió una tecnología o un tipo de trabajo y no hay hits, `technology_matched` y `work_matched` quedan en `false`.
 
 ## Reglas (con ejemplos de los datos demo)
 
-**a. Material específico.** Si la consulta nombra un sinónimo específico (pino, roble, acero, aluminio, borosilicato…), una experiencia de ese material es evidencia solo si su variante, título o descripción contiene alguno de esos términos. `material_scope = exact`.
+**a. Material específico.** Si la consulta nombra un sinónimo específico (pino, roble, acero, aluminio, borosilicato…), la variante declarada acredita la coincidencia. Una mención en título o descripción puede aportar respaldo parcial si no hay una variante declarada incompatible. Para acreditar una forma registrada, como azulejo, deben documentarla tanto el título como el diseño. La forma y la variante son criterios distintos.
 - *"grabar madera de roble"*: el pino queda en `related` ("otro material específico: se pidió roble y la experiencia es de Pino"). Una experiencia de pino no respalda una consulta sobre roble.
 - *"marcar aluminio"*: el acero inoxidable queda en `related`. La de aluminio anodizado está rechazada y nunca se recupera.
 - El nombre genérico y sus alias **no** son específicos. Así, "cortar plexiglas" pide acrílico en general. Los alias (`material_aliases`) son:
@@ -39,7 +42,11 @@ Si se pidió una tecnología o un tipo de trabajo y no hay hits, `technology_mat
 - *"grabar madera"*: el pino es hit `parcial` ("material genérico: la experiencia es de Pino"), con `generic`.
 - *"marcar metal"*: el acero inoxidable es hit `parcial`, con `generic`.
 
-**c. Sin material.** Una experiencia es evidencia solo si coincide con todas las dimensiones nombradas (tecnología y tipo de trabajo), y al menos una se nombró. `material_scope = none`.
+**c. Intención y cobertura.** La detección léxica reconoce consultas simples, trabajo combinado, comparaciones y alternativas explícitas mediante reglas acotadas. En una solicitud conjunta se exige cubrir los materiales y criterios reconocidos. Una comparación exige cubrir cada cláusula. Si se detecta una alternativa inequívoca, basta una opción con cobertura completa y se identifica cuál. Los criterios diferentes se asocian cuando la formulación permite reconocer la correspondencia. Los casos ambiguos, negaciones y exclusiones reconocidas impiden afirmar una combinación exacta. La detección tiene un alcance léxico, sin comprensión semántica general.
+
+Una consulta conceptual o con material explícito no reconocido, como policarbonato, queda sin evidencia pertinente mediante esta política. Esto se distingue de una consulta que genuinamente omite el material.
+
+**Sin material.** Una experiencia es evidencia solo si coincide con todas las dimensiones nombradas (tecnología y tipo de trabajo), y al menos una se nombró. `material_scope = none`.
 - Si la consulta no nombra material, ni tecnología, ni tipo de trabajo, no hay evidencia y todo va a `related`.
 - *"parámetros para grabar con diodo"*: los hits son el pino y el cartón ("Corte y grabado" cuenta como Grabado); los grabados con CO2 van a `related`.
 - *"¿qué es el láser?"*: sin evidencia.
@@ -52,7 +59,7 @@ Si se pidió una tecnología o un tipo de trabajo y no hay hits, `technology_mat
 - *"grabar vidrio"*: el grabado CO2 va antes que el marcado UV.
 
 **f. Relevancia de cada hit.**
-- `exacta`: coinciden el material (en scope exact), la tecnología (si se pidió) y el tipo de trabajo (si se pidió).
+- `exacta`: los criterios de la combinación reconocida coinciden en la fuente. Puede haber una fuente exacta con cobertura global parcial si falta otra combinación solicitada.
 - `parcial`: cualquier otro hit. Sin material nombrado, siempre es parcial.
 - Las relacionadas son `indirecta`.
 - *"grabar madera de pino con diodo"*: el pino es hit `exacta` ("mismo material, misma tecnología, mismo tipo de trabajo").
@@ -81,11 +88,11 @@ Si se pidió una tecnología o un tipo de trabajo y no hay hits, `technology_mat
 
 `App\Services\Ai\EvidenceStatus` clasifica la evaluación en un estado. RF19 exige informar la insuficiencia de forma explícita y **antes** de cualquier orientación. Por eso la decisión la toma Laravel antes de llamar al modelo: `EvidenceStatus` nunca llama al chat. Solo con la búsqueda vectorial activa (`AI_VECTOR_RETRIEVAL`, apagada por defecto) vectoriza la consulta; si eso falla, sigue con la recuperación estructurada ([recuperacion.md](recuperacion.md#búsqueda-híbrida-scrum-203)).
 
-`assess($question)` encadena `retrieve()` → `evaluate()` → `classify()` y es el punto de entrada de SCRUM-160.
+`assess($question)` encadena `retrieve()` → `evaluate()` → `classify()` y ofrece la evaluación preliminar. En generación, `RagService` reevalúa los campos efectivos seleccionados después de sanitizar y aplicar el presupuesto.
 
 | Estado | Cuándo | `evidence` |
 |---|---|---|
-| `community` | Hay hits, `material_scope = exact`, `technology_matched` y `work_matched` | `null` |
+| `community` | Hay hits y cobertura completa, incluida la coincidencia conjunta que exige cada combinación | `null` |
 | `partial` | Hay hits, pero falta alguna coincidencia (ver motivos) | `null` |
 | `insufficient` | No hay hits | `none` o `insufficient` |
 
@@ -95,6 +102,8 @@ Si se pidió una tecnología o un tipo de trabajo y no hay hits, `technology_mat
 2. `technology`: ningún hit usa la tecnología pedida.
 3. `generic_material`: se pidió el material en general y la experiencia es de una variante (`material_scope = generic`).
 4. `unspecified_material`: la consulta no nombra material (`material_scope = none`).
+5. `split_match`: los criterios técnicos aparecen por separado, sin acreditar la combinación.
+6. `incomplete_coverage`: falta acreditar una parte de la solicitud o resolver su combinación y los otros motivos no describen por completo esa brecha.
 
 *"cortar madera con CO2"* → `partial` con `[work, technology, generic_material]` y `primary_reason = work`.
 
@@ -150,7 +159,7 @@ Los umbrales y las listas de términos se calibraron en SCRUM-203 ([calibracion.
 
 ## Calibración (SCRUM-203)
 
-> **Resultados y decisiones: [calibracion.md](calibracion.md).** La búsqueda híbrida queda apagada, el umbral de Gemini pasa a 0.77, el de Ollama queda sin calibrar y se ampliaron las listas de términos. Resultado: 47/56 → 54/56. Esta sección describe las herramientas.
+> **Antecedentes y herramientas:** el 47/56 → 54/56 corresponde a SCRUM-203. El banco actualizado para SCRUM-229 obtuvo 56/56 consultas conformes en la ejecución del módulo IA del 06/12/2026. [Calibración](calibracion.md)
 
 ### Banco de calibración
 
@@ -172,11 +181,7 @@ Los umbrales y las listas de términos se calibraron en SCRUM-203 ([calibracion.
 
 `tests/Feature/Ai/CalibrationBankTest.php` verifica cada pregunta con la búsqueda vectorial apagada: `out_of_scope` con `TopicGuard` (como `RagService`) y el resto con `EvidenceStatus::assess()`.
 
-- La línea de base era **47 de 56**. Después de ampliar las listas de términos, **54 de 56**.
-- Las 2 que quedan están marcadas `"known_gap": true` con su `note`: "cortar policarbonato con CO2" y "¿qué es el grabado láser?" (ver [calibracion.md](calibracion.md#errores-que-quedan)).
-- El test verifica que **sigan** fallando, así una mejora obliga a actualizar el banco.
-
-**Ojo con los sinónimos:** el evaluador decide por la **detección**. La búsqueda vectorial puede traer la experiencia correcta, pero si la consulta no nombra un material reconocido, el estado sigue siendo `partial` por material sin indicar. Por eso los sinónimos se corrigieron en las listas de términos, no con la búsqueda vectorial.
+Los casos de policarbonato y definición de grabado conservan el resultado esperado `insufficient` y se comprueban directamente. Los motivos `split_match` e `incomplete_coverage` se ejercitan en las regresiones focalizadas del clasificador y de los avisos.
 
 ### Comandos
 

@@ -3,10 +3,9 @@
 namespace App\Services\Ai;
 
 /**
- * Quita datos personales evidentes del texto libre antes de enviarlo a un proveedor de IA
- * (SCRUM-173). Es una red de seguridad: además, el contexto técnico de una revisión nunca
- * incluye datos del autor (SCRUM-161). AiManager lo aplica a todo lo que sale hacia
- * cualquier proveedor, Gemini u Ollama (RNF10).
+ * Enmascara datos personales reconocibles mediante patrones locales. Las señales
+ * explícitas de identidad permiten tratar nombres y domicilios con mayor precisión.
+ * Nombres aislados, formatos no previstos e identificadores indirectos pueden permanecer.
  *
  * Reemplazos, en este orden (los enlaces van primero para que un correo dentro de una URL
  * no la parta en dos):
@@ -35,27 +34,66 @@ class PrivacySanitizer
 
     public const NUMBER = '[número omitido]';
 
+    public const NAME = '[nombre omitido]';
+
+    public const ADDRESS = '[dirección omitida]';
+
+    public const OMITTED = '[contenido omitido]';
+
+    private const REDACTIONS = [
+        self::LINK, self::EMAIL, self::HANDLE, self::NUMBER, self::NAME, self::ADDRESS, self::OMITTED,
+    ];
+
     /** Unidades técnicas: un número seguido de una de ellas es un parámetro, no un dato personal. */
     private const UNITS = 'mm\/s|mm\/min|mm|cm|µm|um|nm|m|kHz|MHz|Hz|kW|mW|W|DPI|PPI|LPI|ns|µs|us|ms|s|min|kg|g|mJ|J|V|A|px|pasadas?';
 
     public function clean(string $text): string
     {
-        if ($text === '') {
-            return $text;
+        if (preg_match('//u', $text) !== 1) {
+            return self::OMITTED;
         }
 
         $patterns = [
+            '/&(?:\#0*64|\#x0*40|commat);/i' => '@',
             '/(?:\bhttps?:\/\/|(?<![\p{L}\p{N}.@])www\.)[^\s<>"\']+?(?=[.,;:!?)\]]*(?:\s|$))/iu' => self::LINK,
             '/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}/u' => self::EMAIL,
             '/(?<![\p{L}\p{N}._%+@-])@[A-Za-z0-9_](?:[A-Za-z0-9_.]*[A-Za-z0-9_])?/u' => self::HANDLE,
-            '/(?<![\p{L}\p{N}.,+])(?:\+?\d(?:[ .-]?\d){7,}|\d\.\d{3}\.\d{3})'.$this->notTechnical().'/u' => self::NUMBER,
+            '/(\b(?:mi nombre es|nombre completo\h*:|titular\h*:|responsable de contacto\h*:)\h+)(?-i:\p{Lu}[\p{L}\p{M}’\x{27}-]*(?:\h+(?:(?:de|del|la)\h+)?\p{Lu}[\p{L}\p{M}’\x{27}-]*){1,3})/iu' => '${1}'.self::NAME,
+            '/(\b(?:domicilio|direcci[oó]n postal)\h*(?::|\bes\b)\h*)(?:[\p{L}\p{M}.\x{27}’\h-]+)\h+[0-9]{1,6}(?:\h*(?:,\h*)?(?:piso|depto\.?|departamento)\h+[\p{L}\p{N}]+)*/iu' => '${1}'.self::ADDRESS,
+            '/(\bpasaporte\h*:?\h+)(?=[A-Z0-9-]{5,20}\b)(?=[A-Z0-9-]*[0-9])[A-Z0-9-]+\b/iu' => '${1}'.self::NUMBER,
+            '/(\b(?:tel[eé]fono|celular|whatsapp|dni|cuil|cuit)\h*:?\h+)(?:\+?\(?[0-9](?:[ ().-]*[0-9]){5,})(?!\d)/iu' => '${1}'.self::NUMBER,
+            '/(?<![\p{L}\p{N}.,+])(?:\+?\(?\d(?:[\h.()-]{0,2}\d){7,}|\d\.\d{3}\.\d{3})'.$this->notTechnical().'/u' => self::NUMBER,
         ];
 
-        foreach ($patterns as $pattern => $replacement) {
-            $text = preg_replace($pattern, $replacement, $text) ?? $text;
+        for ($pass = 0; $pass < 3; $pass++) {
+            $initial = $text;
+            foreach ($patterns as $pattern => $replacement) {
+                $text = preg_replace($pattern, $replacement, $text);
+
+                if ($text === null) {
+                    return self::OMITTED;
+                }
+            }
+
+            if ($text === $initial) {
+                return $text;
+            }
         }
 
-        return $text;
+        return self::OMITTED;
+    }
+
+    public function cleanEvidenceField(string $value): ?string
+    {
+        $clean = $this->clean($value);
+        $remaining = str_replace(self::REDACTIONS, '', $clean);
+
+        return preg_match('/[\p{L}\p{N}]/u', $remaining) === 1 ? $clean : null;
+    }
+
+    public function hasRedactions(string $value): bool
+    {
+        return array_any(self::REDACTIONS, fn (string $marker): bool => str_contains($value, $marker));
     }
 
     /**

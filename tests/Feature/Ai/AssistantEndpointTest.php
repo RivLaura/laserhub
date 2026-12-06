@@ -24,7 +24,7 @@ beforeEach(function () {
     $this->seed(AiExperienceSeeder::class);
     config(['ai.fallback_provider' => null, 'ai.provider_cooldown_seconds' => 0]);
 
-    $this->assistantFake = new FakeAiProvider(name: 'falso', chatResponse: 'Respuesta sin cifras [E1]');
+    $this->assistantFake = new FakeAiProvider(name: 'falso', chatResponse: json_encode([['community', 'E1', 'result', null, 'text', 'Excelente detalle en tonos medios. Las zonas oscuras se carbonizan ligeramente y dan contraste. Los blancos puros quedan sin marcar.', null]], JSON_THROW_ON_ERROR));
     app(AiManager::class)->extend('falso', fn (array $config) => $this->assistantFake);
     config(['ai.provider' => 'falso']);
 });
@@ -52,7 +52,7 @@ test('usuario verificado: 200 con el contrato completo, en orden', function () {
 
     expect(array_keys($json))->toBe(ASSISTANT_CONTRACT_KEYS)
         ->and($json['status'])->toBe(EvidenceStatus::COMMUNITY)
-        ->and($json['answer'])->toBe('Respuesta sin cifras [E1]')
+        ->and($json['answer'])->toBe('Resultado: Excelente detalle en tonos medios. Las zonas oscuras se carbonizan ligeramente y dan contraste. Los blancos puros quedan sin marcar. [E1]')
         ->and($json['sources'])->not->toBeEmpty()
         ->and($json['disclaimer'])->toBe(config('ai.messages.disclaimer'))
         ->and($json['response_time_ms'])->toBeInt()->toBeGreaterThanOrEqual(0);

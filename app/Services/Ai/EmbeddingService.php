@@ -8,6 +8,7 @@ use App\Models\ExperienceRevision;
 use App\Services\Ai\Exceptions\AiProviderException;
 use App\Services\Ai\Knowledge\PublishableExperiences;
 use App\Services\Ai\Knowledge\RevisionTechnicalText;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\Log;
  *   de RevisionTechnicalText::technical(): el mismo que ve el modelo, sin datos del autor.
  * - Un embedding por revisión + proveedor + modelo: cada modelo tiene su propio índice,
  *   porque los vectores de modelos distintos no son comparables (docs/ai/contingencia.md).
- * - content_hash (sha256 del texto) evita volver a llamar al proveedor si nada cambió.
+ * - content_hash (identidad del documento preparado) evita volver a llamar al proveedor si nada cambió.
  * - Al indexar una revisión nueva se borran los embeddings de las anteriores, y las
  *   pasadas completas borran los de experiencias que dejaron de ser publicables.
  * - search() calcula la similitud coseno en PHP (MySQL no la ofrece).
@@ -39,6 +40,7 @@ class EmbeddingService
         private readonly AiManager $ai,
         private readonly PublishableExperiences $publishable,
         private readonly RevisionTechnicalText $technicalText,
+        private readonly PrivacySanitizer $sanitizer,
     ) {}
 
     /**
@@ -136,16 +138,33 @@ class EmbeddingService
     }
 
     /**
-     * ¿Hay algún embedding de ese proveedor + modelo?
+     * ¿Hay algún embedding vigente de ese proveedor + modelo?
      */
     public function hasIndex(string $provider, string $model): bool
     {
-        return ExperienceEmbedding::query()->where(['provider' => $provider, 'model' => $model])->exists();
+        $found = false;
+
+        $this->embeddingRows($provider, $model)->chunkById(100, function (Collection $rows) use (&$found): bool {
+            $byRevision = $this->publishableByRevision($rows->pluck('experience_revision_id')->all());
+
+            foreach ($rows as $row) {
+                $revision = $byRevision->get((int) $row->experience_revision_id)?->latestRevision;
+
+                if ($revision !== null && $this->vectorFromRow($row) !== [] && $this->matchesDocument($revision, $row->content_hash)) {
+                    $found = true;
+
+                    return false;
+                }
+            }
+
+            return true;
+        });
+
+        return $found;
     }
 
     /**
-     * Revisiones indexadas con ese proveedor + modelo (una por experiencia, porque se
-     * borran las de revisiones anteriores).
+     * Filas almacenadas del proveedor y modelo, incluidas las pendientes de actualización.
      */
     public function indexedCount(string $provider, string $model): int
     {
@@ -175,14 +194,10 @@ class EmbeddingService
 
         // Filas crudas (sin hidratar modelos): el vector llega como JSON y se decodifica acá,
         // así un valor corrupto se ignora en lugar de romper la búsqueda.
-        ExperienceEmbedding::query()
-            ->where(['provider' => $provider, 'model' => $model])
-            ->select(['id', 'experience_revision_id', 'vector'])
-            ->toBase()
+        $this->embeddingRows($provider, $model)
             ->lazyById(100)
             ->each(function (object $row) use ($queryVector, $dimensions, $threshold, &$scores): void {
-                $decoded = is_string($row->vector ?? null) ? json_decode($row->vector, true) : null;
-                $vector = is_array($decoded) ? array_values($decoded) : [];
+                $vector = $this->vectorFromRow($row);
 
                 if (count($vector) !== $dimensions) {
                     return;
@@ -191,7 +206,7 @@ class EmbeddingService
                 $similarity = $this->cosineSimilarity($queryVector, $vector);
 
                 if ($similarity >= $threshold) {
-                    $scores[(int) $row->experience_revision_id] = $similarity;
+                    $scores[(int) $row->experience_revision_id] = ['similarity' => $similarity, 'hash' => $row->content_hash];
                 }
             });
 
@@ -199,26 +214,21 @@ class EmbeddingService
             return [];
         }
 
-        arsort($scores);
+        uasort($scores, fn (array $a, array $b): int => $b['similarity'] <=> $a['similarity']);
 
-        $experienceIds = ExperienceRevision::query()->whereIn('id', array_keys($scores))->pluck('experience_id');
-        $byRevision = $this->publishable->query()
-            ->whereIn('experiences.id', $experienceIds)
-            ->get()
-            ->filter(fn (Experience $experience): bool => $experience->latestRevision !== null)
-            ->keyBy(fn (Experience $experience): int => (int) $experience->latestRevision?->id);
+        $byRevision = $this->publishableByRevision(array_keys($scores));
 
         $hits = [];
 
-        foreach ($scores as $revisionId => $similarity) {
+        foreach ($scores as $revisionId => $score) {
             $experience = $byRevision->get($revisionId);
             $revision = $experience?->latestRevision;
 
-            if ($experience === null || $revision === null) {
+            if ($experience === null || $revision === null || ! $this->matchesDocument($revision, $score['hash'])) {
                 continue;
             }
 
-            $hits[] = ['experience' => $experience, 'revision' => $revision, 'similarity' => $similarity];
+            $hits[] = ['experience' => $experience, 'revision' => $revision, 'similarity' => $score['similarity']];
 
             if ($limit !== null && count($hits) >= $limit) {
                 break;
@@ -226,6 +236,80 @@ class EmbeddingService
         }
 
         return $hits;
+    }
+
+    private function embeddingRows(string $provider, string $model): Builder
+    {
+        return ExperienceEmbedding::query()
+            ->where(['provider' => $provider, 'model' => $model])
+            ->select(['id', 'experience_revision_id', 'dimensions', 'vector', 'content_hash'])
+            ->toBase();
+    }
+
+    /**
+     * @param  array<int, int>  $revisionIds
+     * @return Collection<int, Experience>
+     */
+    private function publishableByRevision(array $revisionIds): Collection
+    {
+        $experienceIds = ExperienceRevision::query()->whereIn('id', $revisionIds)->pluck('experience_id');
+
+        return $this->publishable->query()
+            ->whereIn('experiences.id', $experienceIds)
+            ->get()
+            ->filter(fn (Experience $experience): bool => $experience->latestRevision !== null)
+            ->keyBy(fn (Experience $experience): int => (int) $experience->latestRevision?->id);
+    }
+
+    /**
+     * @return list<float|int>
+     */
+    private function vectorFromRow(object $row): array
+    {
+        if (! isset($row->vector, $row->dimensions) || ! is_string($row->vector)) {
+            return [];
+        }
+
+        $vector = json_decode($row->vector, true);
+
+        if (! is_array($vector) || ! array_is_list($vector) || count($vector) !== (int) $row->dimensions) {
+            return [];
+        }
+
+        foreach ($vector as $value) {
+            if ((! is_float($value) && ! is_int($value)) || ! is_finite($value)) {
+                return [];
+            }
+        }
+
+        return $vector;
+    }
+
+    private function matchesDocument(ExperienceRevision $revision, string $hash): bool
+    {
+        return ($this->prepareDocument($revision)['hash'] ?? null) === $hash;
+    }
+
+    /**
+     * @return array{text: string, title: ?string, hash: string}|null
+     */
+    private function prepareDocument(ExperienceRevision $revision): ?array
+    {
+        $fields = $this->technicalText->contextFields($revision);
+        $body = array_diff_key($fields, ['title' => true]);
+        $usable = array_any($body, function (array $field): bool {
+            $values = isset($field['items']) ? array_column($field['items'], 'value') : [$field['value']];
+
+            return array_any($values, fn (string $value): bool => $this->sanitizer->cleanEvidenceField($value) !== null);
+        });
+
+        if (! $usable) {
+            return null;
+        }
+
+        $text = implode("\n", array_map($this->technicalText->fieldLine(...), $fields));
+
+        return $this->ai->prepareEmbeddingDocument($text, (string) $revision->title);
     }
 
     /**
@@ -273,26 +357,45 @@ class EmbeddingService
             return null;
         }
 
-        $text = $this->technicalText->technical($revision);
-        $hash = hash('sha256', $text);
+        $document = $this->prepareDocument($revision);
+
+        if ($document !== null) {
+            $this->indexDocument($experience, $revision, $document, $force, $report);
+        }
+
+        // Las revisiones anteriores de la misma experiencia ya no se usan.
+        ExperienceEmbedding::query()
+            ->whereIn('experience_revision_id', $experience->revisions()->where('id', '!=', $revision->id)->select('id'))
+            ->delete();
+
+        return (int) $revision->id;
+    }
+
+    /**
+     * @param  array{text: string, title: ?string, hash: string}  $document
+     * @param  SyncReport  $report
+     */
+    private function indexDocument(Experience $experience, ExperienceRevision $revision, array $document, bool $force, array &$report): void
+    {
+        $hash = $document['hash'];
 
         foreach ($this->ai->embeddingProviders() as $provider) {
             $name = $provider->name();
             $model = $provider->embeddingModel();
             $report['providers'][$name] ??= ['model' => $model, 'written' => 0, 'skipped' => 0, 'failed' => 0];
 
-            $current = ! $force && ExperienceEmbedding::query()
-                ->where(['experience_revision_id' => $revision->id, 'provider' => $name, 'model' => $model, 'content_hash' => $hash])
-                ->exists();
+            $stored = $force ? null : $this->embeddingRows($name, $model)
+                ->where(['experience_revision_id' => $revision->id, 'content_hash' => $hash])
+                ->first();
 
-            if ($current) {
+            if ($stored !== null && $this->vectorFromRow($stored) !== []) {
                 $report['providers'][$name]['skipped']++;
 
                 continue;
             }
 
             try {
-                $embedding = $this->ai->embedDocument($text, (string) $revision->title, [$name]);
+                $embedding = $this->ai->embedDocument($document['text'], $document['title'], [$name]);
             } catch (AiProviderException $e) {
                 // Sin el texto: solo el proveedor y el motivo.
                 Log::warning('No se pudo generar el embedding de una experiencia', [
@@ -318,13 +421,6 @@ class EmbeddingService
             $report['providers'][$name]['written']++;
             $report['written']++;
         }
-
-        // Las revisiones anteriores de la misma experiencia ya no se usan.
-        ExperienceEmbedding::query()
-            ->whereIn('experience_revision_id', $experience->revisions()->where('id', '!=', $revision->id)->select('id'))
-            ->delete();
-
-        return (int) $revision->id;
     }
 
     /**

@@ -23,17 +23,38 @@ beforeEach(function () {
 });
 
 /** @return array<string, mixed> */
-function originQuery(string $question, string|Throwable $chatResponse): array
+function originQuery(string $question, string|Throwable|Closure $chatResponse): array
 {
-    $fake = new FakeAiProvider(name: 'falso', chatResponse: $chatResponse);
+    $fake = $chatResponse instanceof Closure ? new class($chatResponse) extends FakeAiProvider
+    {
+        public function __construct(private Closure $reply)
+        {
+            parent::__construct(name: 'falso');
+        }
+
+        public function chat(string $system, array $messages): string
+        {
+            return ($this->reply)($messages[0]['content']);
+        }
+    } : new FakeAiProvider(name: 'falso', chatResponse: $chatResponse);
     app(AiManager::class)->extend('falso', fn (array $config) => $fake);
     config(['ai.provider' => 'falso']);
 
     return app(RagService::class)->query($question);
 }
 
+function originFact(): Closure
+{
+    return function (string $content): string {
+        $block = explode("\n\n", $content, 2)[0];
+        preg_match('/^Resultado: ([^\r\n]+)/m', $block, $result);
+
+        return json_encode([['community', 'E1', 'result', null, 'text', $result[1] ?? '', null]], JSON_THROW_ON_ERROR);
+    };
+}
+
 test('respuesta del modelo con fuentes: community_context, cited según las citas y url relativa', function () {
-    $response = originQuery('grabado con CO2', 'Usá estos valores [E1] según la experiencia.');
+    $response = originQuery('grabado con CO2', originFact());
 
     expect($response['origin'])->toBe(RagService::ORIGIN_COMMUNITY_CONTEXT)
         ->and(count($response['sources']))->toBeGreaterThanOrEqual(2)
@@ -46,34 +67,41 @@ test('respuesta del modelo con fuentes: community_context, cited según las cita
     }
 });
 
-test('con la validación apagada, las citas a refs inexistentes se ignoran al calcular cited', function () {
-    // Prueba markCited() en sí: con la validación activa (SCRUM-199), [E9] hace descartar
-    // la respuesta antes de llegar acá (lo cubre ValueValidationTest).
+test('con la validación opcional apagada una ref inexistente invalida toda la respuesta comunitaria', function () {
     config(['ai.validation.enabled' => false]);
 
-    $response = originQuery('grabado con CO2', 'Según [E2], y también [E9].');
+    $reply = json_encode([
+        ['community', 'E2', 'work_type', null, 'text', 'Grabado', null],
+        ['community', 'E9', 'work_type', null, 'text', 'Grabado', null],
+    ], JSON_THROW_ON_ERROR);
+    $response = originQuery('grabado con CO2', $reply);
 
-    expect($response['origin'])->toBe(RagService::ORIGIN_COMMUNITY_CONTEXT)
-        ->and(array_column($response['sources'], 'cited'))
-        ->toBe(array_map(fn (int $index): bool => $index === 1, array_keys($response['sources'])));
+    expect($response['origin'])->toBe(RagService::ORIGIN_SOURCES_ONLY)
+        ->and($response['answer'])->toBeNull()
+        ->and(array_column($response['sources'], 'cited'))->each->toBeFalse();
 });
 
 test('cited exige la ref exacta: [E01] o E1 sin corchetes no cuentan', function () {
-    $response = originQuery('grabado con CO2', 'Ver [E01] y E1, o [ E2 ].');
+    $response = originQuery('grabado con CO2', '[["community","E01","result",null,"text","Resultado sintético",null]]');
 
-    expect(array_column($response['sources'], 'cited'))->each->toBeFalse();
+    expect($response['origin'])->toBe(RagService::ORIGIN_SOURCES_ONLY)
+        ->and(array_column($response['sources'], 'cited'))->each->toBeFalse();
 });
 
 test('proveedor caído: sources_only, degradada, sin citas y con url', function () {
     $response = originQuery('grabado con CO2', AiProviderException::connection('Caído'));
 
     expect($response['origin'])->toBe(RagService::ORIGIN_SOURCES_ONLY)
+        ->and($response['status'])->toBe(EvidenceStatus::PARTIAL)
+        ->and($response['notice'])->toContain(config('ai.messages.community_without_ai'), 'Respaldo parcial')
+        ->and($response['backed_by_community'])->toBeTrue()
         ->and($response['degraded'])->toBeTrue()
         ->and($response['answer'])->toBeNull()
         ->and($response['sources'])->not->toBeEmpty();
 
-    foreach ($response['sources'] as $source) {
+    foreach ($response['sources'] as $index => $source) {
         expect($source['cited'])->toBeFalse()
+            ->and($source['ref'])->toBe('E'.($index + 1))
             ->and($source['url'])->toBe('/experiences/'.$source['experience_id']);
     }
 });
@@ -90,7 +118,7 @@ test('insufficient y out_of_scope: origin none y sin fuentes', function (string 
 ]);
 
 test('la url de la fuente abre el detalle de la experiencia citada', function () {
-    $response = originQuery('grabar madera de pino con diodo', 'Valores [E1]');
+    $response = originQuery('grabar madera de pino con diodo', originFact());
     $source = $response['sources'][0];
 
     $this->actingAs(User::factory()->create())

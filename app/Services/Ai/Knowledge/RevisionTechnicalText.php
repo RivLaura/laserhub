@@ -30,6 +30,10 @@ use Illuminate\Support\Collection;
  * proveedor (SCRUM-173), así que el texto libre que cargó el autor ya queda cubierto.
  *
  * Es determinista: la misma revisión siempre produce el mismo texto.
+ *
+ * @phpstan-type ParameterFact array{name: string, value: string, unit: ?string, type: string, display: string}
+ * @phpstan-type ContextField array{label: ?string, value: string, items?: list<ParameterFact>, group_label?: string}
+ * @phpstan-type CoverageFacts array{material: ?string, material_label: string, variant: string, variant_unavailable: bool, title: string, description: string, design: string, technology: ?string, work_type: ?string}
  */
 class RevisionTechnicalText
 {
@@ -58,34 +62,82 @@ class RevisionTechnicalText
      */
     public function technical(ExperienceRevision $revision): string
     {
-        $lines = [
-            'Título' => $revision->title,
-            'Descripción' => $revision->description,
-            'Material' => $this->materialLabel($revision),
-            'Tipo de trabajo' => $revision->workType?->name,
-            'Tecnología' => $this->technologyName($revision),
-            'Máquina' => $this->machineLabel($revision),
-            'Software' => $this->softwareLabel($revision),
-            'Características del diseño' => $revision->design_characteristics,
+        return implode("\n", array_map($this->fieldLine(...), $this->contextFields($revision)));
+    }
+
+    /** @return array<string, ContextField> */
+    public function contextFields(ExperienceRevision $revision): array
+    {
+        $fields = [
+            'title' => ['Título', $revision->title],
+            'description' => ['Descripción', $revision->description],
+            'material' => ['Material', $this->materialLabel($revision)],
+            'work_type' => ['Tipo de trabajo', $revision->workType?->name],
+            'technology' => ['Tecnología', $this->technologyName($revision)],
+            'machine' => ['Máquina', $this->machineLabel($revision)],
+            'software' => ['Software', $this->softwareLabel($revision)],
+            'design' => ['Características del diseño', $revision->design_characteristics],
         ];
 
-        $text = [];
+        $context = array_map(
+            fn (array $field): array => ['label' => $field[0], 'value' => trim((string) $field[1])],
+            array_filter($fields, fn (array $field): bool => $this->filled($field[1])),
+        );
 
-        foreach ($lines as $label => $value) {
+        foreach ($this->parameterGroups($revision) as $position => $group) {
+            $context['parameter_group:'.$position] = [
+                'label' => null, 'value' => $group['line'], 'items' => $group['items'], 'group_label' => $group['label'],
+            ];
+        }
+
+        foreach (['result' => ['Resultado', $revision->result], 'observations' => ['Observaciones', $revision->observations]] as $key => [$label, $value]) {
             if ($this->filled($value)) {
-                $text[] = "{$label}: ".trim((string) $value);
+                $context[$key] = ['label' => $label, 'value' => trim((string) $value)];
             }
         }
 
-        array_push($text, ...$this->parameterLines($revision));
+        return $context;
+    }
 
-        foreach (['Resultado' => $revision->result, 'Observaciones' => $revision->observations] as $label => $value) {
-            if ($this->filled($value)) {
-                $text[] = "{$label}: ".trim((string) $value);
-            }
+    /** @param ContextField $field */
+    public function fieldLine(array $field): string
+    {
+        return $field['label'] === null ? $field['value'] : $field['label'].': '.$field['value'];
+    }
+
+    /**
+     * Los metadatos de catálogo identifican partes del campo Material seleccionado.
+     * Un componente solo se acredita si su forma original sigue presente en esa posición.
+     *
+     * @param  array<string, ContextField>|null  $fields
+     * @return CoverageFacts
+     */
+    public function coverageFacts(ExperienceRevision $revision, ?array $fields = null): array
+    {
+        $material = $revision->material?->name;
+        $variant = trim((string) $revision->material_variant);
+
+        if ($fields === null) {
+            return [
+                'material' => $material, 'material_label' => $this->materialLabel($revision), 'variant' => $variant, 'variant_unavailable' => false,
+                'title' => (string) $revision->title, 'description' => (string) $revision->description,
+                'design' => (string) $revision->design_characteristics,
+                'technology' => $this->technologyName($revision), 'work_type' => $revision->workType?->name,
+            ];
         }
 
-        return implode("\n", $text);
+        $label = $fields['material']['value'] ?? '';
+        $material = $material !== null && ($label === $material || str_starts_with($label, $material.' (')) ? $material : null;
+        $variantPrefix = $material.' ('.$variant;
+        $visibleVariant = $material !== null && $variant !== ''
+            && ($label === $variantPrefix.')' || str_starts_with($label, $variantPrefix.', ')) ? $variant : '';
+
+        return [
+            'material' => $material, 'material_label' => $label, 'variant' => $visibleVariant, 'variant_unavailable' => $variant !== $visibleVariant,
+            'title' => $fields['title']['value'] ?? '', 'description' => $fields['description']['value'] ?? '',
+            'design' => $fields['design']['value'] ?? '',
+            'technology' => $fields['technology']['value'] ?? null, 'work_type' => $fields['work_type']['value'] ?? null,
+        ];
     }
 
     /**
@@ -187,66 +239,76 @@ class RevisionTechnicalText
      */
     public function parameterLines(ExperienceRevision $revision): array
     {
-        $lines = [];
+        return array_column($this->parameterGroups($revision), 'line');
+    }
 
-        $parameters = $this->ordered($revision->technicalParameters)
-            ->map(fn (TechnicalParameter $parameter): string => $this->parameterText(
+    /** @return list<array{label: string, line: string, items: list<ParameterFact>}> */
+    private function parameterGroups(ExperienceRevision $revision): array
+    {
+        $groups = [];
+        $parameters = array_values($this->ordered($revision->technicalParameters)
+            ->map(fn (TechnicalParameter $parameter): ?array => $this->parameterFact(
                 $parameter->name, $parameter->value, $parameter->unit, $parameter->value_type, $parameter->observation,
             ))
-            ->filter(fn (string $text): bool => $text !== '')
-            ->values();
+            ->filter(fn (?array $fact): bool => $fact !== null)
+            ->all());
 
-        if ($parameters->isNotEmpty()) {
-            $lines[] = 'Parámetros: '.$parameters->implode('; ');
+        if ($parameters !== []) {
+            $groups[] = ['label' => 'Parámetros', 'line' => 'Parámetros: '.implode('; ', array_column($parameters, 'display')), 'items' => $parameters];
         }
 
         foreach ($this->ordered($revision->hatchConfigurations)->values() as $index => $configuration) {
             /** @var HatchConfiguration $configuration */
-            $values = $this->ordered($configuration->hatchParameters)
-                ->map(fn (HatchParameter $parameter): string => $this->parameterText(
+            $values = array_values($this->ordered($configuration->hatchParameters)
+                ->map(fn (HatchParameter $parameter): ?array => $this->parameterFact(
                     $parameter->name, $parameter->value, $parameter->unit, $parameter->value_type,
                 ))
-                ->filter(fn (string $text): bool => $text !== '')
-                ->implode('; ');
+                ->filter(fn (?array $fact): bool => $fact !== null)
+                ->all());
 
-            if ($values === '') {
+            if ($values === []) {
                 continue;
             }
 
             $name = $this->nullIfBlank($configuration->name) ?? 'Bloque '.($index + 1);
             $observation = $this->nullIfBlank($configuration->observation);
 
-            $lines[] = "Hatch {$name}".($observation !== null ? " ({$observation})" : '').": {$values}";
+            $label = "Hatch {$name}".($observation !== null ? " ({$observation})" : '');
+            $line = $label.': '.implode('; ', array_column($values, 'display'));
+            $groups[] = ['label' => $label, 'line' => $line, 'items' => $values];
         }
 
-        return $lines;
+        return $groups;
     }
 
     /**
-     * "Nombre: valor unidad (observación)". Booleanos como "sí"/"no"; "45°" sin espacio.
+     * @return ParameterFact|null
      */
-    private function parameterText(?string $name, ?string $value, ?string $unit, ?string $type, ?string $observation = null): string
+    private function parameterFact(?string $name, ?string $value, ?string $unit, ?string $type, ?string $observation = null): ?array
     {
         $name = trim((string) $name);
         $value = trim((string) $value);
 
         if ($name === '' || $value === '') {
-            return '';
+            return null;
         }
 
         if ($type === 'boolean') {
             $value = in_array(mb_strtolower($value), ['1', 'true', 'sí', 'si'], true) ? 'sí' : 'no';
         }
 
-        $unit = trim((string) $unit);
-
-        if ($unit !== '') {
-            $value .= $unit === '°' ? $unit : " {$unit}";
-        }
-
+        $unit = $this->nullIfBlank($unit);
+        $suffix = match ($unit) {
+            null => '',
+            '°' => '°',
+            default => " {$unit}",
+        };
         $observation = $this->nullIfBlank($observation);
 
-        return "{$name}: {$value}".($observation !== null ? " ({$observation})" : '');
+        return [
+            'name' => $name, 'value' => $value, 'unit' => $unit, 'type' => $type ?? 'text',
+            'display' => "{$name}: {$value}{$suffix}".($observation !== null ? " ({$observation})" : ''),
+        ];
     }
 
     /**

@@ -10,6 +10,8 @@ use App\Services\Ai\ChatbotService;
 use App\Services\Ai\EmbeddingService;
 use App\Services\Ai\Exceptions\AiProviderException;
 use App\Services\Ai\Knowledge\PublishableExperiences;
+use App\Services\Ai\Knowledge\RevisionTechnicalText;
+use App\Services\Ai\PrivacySanitizer;
 use Database\Seeders\AiExperienceSeeder;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
@@ -66,15 +68,25 @@ function publishableRevisionIds(): array
         ->sort()->values()->all();
 }
 
-function storeEmbedding(int $revisionId, array $vector, string $provider = 'uno', string $model = 'modelo-uno'): void
+function storeEmbedding(int $revisionId, array $vector, string $provider = 'uno', string $model = 'modelo-uno', ?string $hash = null): void
 {
+    if ($hash === null) {
+        $revision = ExperienceRevision::query()->with(RevisionTechnicalText::eagerLoads())->findOrFail($revisionId);
+        $document = app(AiManager::class)->prepareEmbeddingDocument(
+            app(RevisionTechnicalText::class)->technical($revision),
+            $revision->title,
+        );
+        expect($document)->not->toBeNull();
+        $hash = $document['hash'];
+    }
+
     ExperienceEmbedding::query()->create([
         'experience_revision_id' => $revisionId,
         'provider' => $provider,
         'model' => $model,
         'dimensions' => count($vector),
         'vector' => $vector,
-        'content_hash' => str_repeat('0', 64),
+        'content_hash' => $hash,
     ]);
 }
 
@@ -95,15 +107,18 @@ test('solo se indexan las 10 publicables, con su revisión vigente', function ()
     }
 });
 
-test('guarda el hash del texto técnico y metadata sin datos del autor', function () {
+test('guarda el hash de los argumentos autorizados y metadata sin datos del autor', function () {
     $experience = embeddingExperience('Grabado en cerámica');
     embeddings()->index($experience);
 
     $embedding = ExperienceEmbedding::query()->firstOrFail();
     $revision = $experience->fresh()->latestRevision;
 
+    $sent = $this->uno->embedCalls[0];
+    $identity = json_encode([1, $sent['text'], $sent['title']], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
     expect($embedding->experience_revision_id)->toBe($revision->id)
-        ->and($embedding->content_hash)->toBe(hash('sha256', $this->uno->embedCalls[0]['text']))
+        ->and($embedding->content_hash)->toBe(hash('sha256', $identity))
         ->and($embedding->metadata)->toBe(['experience_id' => $experience->id, 'version_number' => $revision->version_number])
         ->and($this->uno->embedCalls[0]['type'])->toBe('document')
         ->and($this->uno->embedCalls[0]['title'])->toBe($revision->title);
@@ -227,8 +242,9 @@ test('search ordena por similitud, respeta el umbral, el modelo, la dimensión y
     storeEmbedding($a->latestRevision->id, [1.0, 0.0, 0.0]);
     storeEmbedding($b->latestRevision->id, [0.8, 0.6, 0.0]);
     storeEmbedding($c->latestRevision->id, [0.0, 1.0, 0.0]);
-    // Otro modelo, aunque sea idéntico: no se compara.
+    // Otro modelo o proveedor, aunque el vector sea idéntico.
     storeEmbedding($c->latestRevision->id, [1.0, 0.0, 0.0], model: 'modelo-otro');
+    storeEmbedding($c->latestRevision->id, [1.0, 0.0, 0.0], provider: 'dos');
     // Otra dimensión: se ignora sin error.
     storeEmbedding($d->latestRevision->id, [1.0, 0.0]);
     // Revisión que ya no es la vigente (la cerámica se corrigió a la versión 2).
@@ -272,6 +288,69 @@ test('search ignora el embedding que quedó de una experiencia no publicable', f
     'aprobada y modificada (revisión 2 pendiente)' => 'Grabado en madera de haya',
     'aprobada y eliminada (soft delete)' => 'Corte de acrílico espejado',
 ]);
+
+test('la identidad depende del texto y título preparados y es idempotente', function () {
+    $manager = app(AiManager::class);
+    $first = $manager->prepareEmbeddingDocument('Campo A | uno@example.test', 'Título A');
+    $equivalent = $manager->prepareEmbeddingDocument('Campo A | dos@example.test', 'Título A');
+    $newText = $manager->prepareEmbeddingDocument('Campo B | dos@example.test', 'Título A');
+    $newTitle = $manager->prepareEmbeddingDocument('Campo A | dos@example.test', 'Título B');
+
+    expect($first)->not->toBeNull()
+        ->and($equivalent)->toBe($first)
+        ->and($manager->prepareEmbeddingDocument($first['text'], $first['title']))->toBe($first)
+        ->and($newText['hash'])->not->toBe($first['hash'])
+        ->and($newTitle['hash'])->not->toBe($first['hash']);
+});
+
+test('los hashes históricos se excluyen antes del límite y se reemplazan al indexar', function () {
+    [$stale, $valid] = app(PublishableExperiences::class)->query()->orderBy('id')->get()->take(2)->all();
+    $historical = hash('sha256', app(RevisionTechnicalText::class)->technical($stale->latestRevision));
+    storeEmbedding($stale->latestRevision->id, [1, 0, 0], hash: $historical);
+
+    expect(embeddings()->indexedCount('uno', 'modelo-uno'))->toBe(1)
+        ->and(embeddings()->hasIndex('uno', 'modelo-uno'))->toBeFalse();
+
+    storeEmbedding($valid->latestRevision->id, [0.8, 0.6, 0]);
+
+    $hits = embeddings()->search('uno', 'modelo-uno', [1, 0, 0], 0.5, 1);
+
+    expect(embeddings()->hasIndex('uno', 'modelo-uno'))->toBeTrue()
+        ->and($hits)->toHaveCount(1)
+        ->and($hits[0]['revision']->id)->toBe($valid->latestRevision->id)
+        ->and(embeddings()->index($stale))->toBe(1)
+        ->and(embeddings()->index($stale))->toBe(0)
+        ->and($this->uno->embedCalls)->toHaveCount(1);
+});
+
+test('un documento inutilizable conserva la fila histórica fuera de la búsqueda', function () {
+    $experience = app(PublishableExperiences::class)->query()->firstOrFail();
+    storeEmbedding($experience->latestRevision->id, [1, 0, 0]);
+    $this->mock(RevisionTechnicalText::class)->shouldReceive('contextFields')->andReturn([
+        'title' => ['label' => 'Título', 'value' => 'Título A'],
+        'description' => ['label' => 'Descripción', 'value' => PrivacySanitizer::OMITTED],
+    ]);
+
+    expect(embeddings()->index($experience, force: true))->toBe(0)
+        ->and($this->uno->embedCalls)->toBe([])
+        ->and(embeddings()->indexedCount('uno', 'modelo-uno'))->toBe(1)
+        ->and(embeddings()->hasIndex('uno', 'modelo-uno'))->toBeFalse()
+        ->and(embeddings()->search('uno', 'modelo-uno', [1, 0, 0], -1.0))->toBe([]);
+});
+
+test('una actualización fallida mantiene el vector almacenado fuera de búsqueda', function () {
+    $experience = app(PublishableExperiences::class)->query()->firstOrFail();
+    $historical = hash('sha256', 'Documento histórico A');
+    storeEmbedding($experience->latestRevision->id, [1, 0, 0], hash: $historical);
+    embeddingFake('uno', [], 'modelo-uno', AiProviderException::connection('uno'));
+
+    $report = embeddings()->indexWithReport($experience);
+
+    expect($report['providers']['uno']['failed'])->toBe(1)
+        ->and(ExperienceEmbedding::query()->value('content_hash'))->toBe($historical)
+        ->and(embeddings()->hasIndex('uno', 'modelo-uno'))->toBeFalse()
+        ->and(embeddings()->search('uno', 'modelo-uno', [1, 0, 0], -1.0))->toBe([]);
+});
 
 test('cosineSimilarity', function (array $a, array $b, float $expected) {
     expect(embeddings()->cosineSimilarity($a, $b))->toEqualWithDelta($expected, 1e-9);
