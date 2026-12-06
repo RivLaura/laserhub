@@ -2,246 +2,301 @@
 
 namespace App\Services\Ai;
 
+use App\Services\Ai\Knowledge\RevisionTechnicalText;
+use JsonException;
+
 /**
- * Validación de valores técnicos de la respuesta (SCRUM-199, RF20 y RNF09). Guía:
- * docs/ai/rag.md, "Validación de valores técnicos".
+ * Resuelve las atribuciones del proveedor contra los campos efectivos de cada revisión.
+ * La orientación usa una comprobación separada, sin acceso a fuentes comunitarias.
  *
- * Extrae del texto del modelo los valores técnicos (número + unidad) y las citas [En], y
- * devuelve los que NO están verificados: los valores que no figuran en el CONTEXTO que
- * armó Laravel ni en la consulta del usuario, y las citas a experiencias inexistentes.
+ * @phpstan-import-type ContextField from RevisionTechnicalText
  *
- * - Unidades: config('ai.validation.units'), sin distinguir mayúsculas y con límite de
- *   palabra ("mm" no matchea dentro de "mm/s" ni "W" dentro de "Wh").
- * - Rangos: "50-60 %", "50 – 60 %", "50 a 60 %" y "entre 50 y 60 %" generan un valor
- *   por extremo con la unidad final ("50 %" y "60 %").
- * - Normalización: minúsculas, sin espacios, coma decimal → punto y sin ceros decimales
- *   sobrantes ("60,0 %" = "60%"). "pasadas" equivale a "pasada". No convierte entre
- *   unidades: "33 mm/s" no verifica "2000 mm/min".
- * - Separador de miles (SCRUM-203): un número como "1.500" tiene dos lecturas, 1,5 y
- *   1500, y se considera verificado si cualquiera de las dos figura con una unidad
- *   compatible ("1.500 mm/min" con 1500 mm/min en el CONTEXTO; "1.500 mm" con 1.5 mm).
- *   "12.000.000" solo se lee como entero.
- * - En el CONTEXTO, "Pasadas: 1" (parámetro sin unidad, así lo escribe
- *   RevisionTechnicalText) cuenta como "1 pasada".
- *
- * Ejemplos con el CONTEXTO "Potencia: 60 %; Velocidad: 33 mm/s; Pasadas: 1" y 2 fuentes:
- *
- *   "Usá 60,0% [E1]"            → []
- *   "Usá 50-60 % [E2]"          → ["50 %"]
- *   "Velocidad 2000 mm/min"     → ["2000 mm/min"]
- *   "Una pasada: 1 pasada [E9]" → ["[E9]"]
- *
- * No depende de Laravel salvo config(): es determinista y se prueba sin base.
+ * @phpstan-type VerifiedAnswer array{text: string, refs: list<string>}
  */
 class TechnicalValueValidator
 {
-    /** Unidades por defecto si config('ai.validation.units') falta. */
-    public const DEFAULT_UNITS = ['%', 'mm/s', 'mm/min', 'mm', 'cm', 'W', 'kW', 'kHz', 'Hz', 'ns', 'dpi', 'lpi', 'µm', 'nm', '°', 'pasadas', 'pasada'];
+    private const MAX_BYTES = 16384;
 
-    /** Unidades de configuración por defecto (orientación, settingsOnly). */
-    public const DEFAULT_SETTING_UNITS = ['%', 'mm/s', 'mm/min', 'pasadas', 'pasada', 'kHz', 'dpi', 'lpi'];
+    private const MAX_CLAIMS = 32;
 
-    /** Primero el separador de miles ("1.500", "12.000.000"), después el decimal. */
-    private const NUMBER = '\d{1,3}(?:\.\d{3})+(?![\d]|[.,]\d)|\d+(?:[.,]\d+)?';
+    private const SUBSTANTIVE_FIELDS = ['description', 'design', 'result', 'observations'];
 
-    private const THOUSANDS = '/^\d{1,3}(?:\.\d{3})+$/';
+    private const DEFAULT_SETTING_UNITS = ['%', 'mm/s', 'mm/min', 'pasadas', 'pasada', 'kHz', 'dpi', 'lpi'];
+
+    private const NUMBER = '[+-]?[0-9]+(?:[.,][0-9]+)?';
+
+    private const LEGACY_NUMBER = '[+-]?[0-9]+(?:[.,\x{00a0}\x{202f} ][0-9]+)*';
+
+    public function __construct(private readonly PrivacySanitizer $sanitizer) {}
 
     /**
-     * Valores técnicos y citas del answer que no están verificados, sin repetidos y en el
-     * orden en que aparecen. Los valores se devuelven como "60 %" ("45°" sin espacio) y
-     * las citas tal cual ("[E9]").
-     *
-     * Con $settingsOnly (orientación sin evidencia) solo cuentan las unidades de
-     * configuración (config('ai.validation.setting_units')); el resto ("10,6 µm",
-     * "450 nm") se acepta. El contexto es vacío, así que solo valen los valores que
-     * escribió el usuario.
-     *
-     * @return list<string>
+     * @param  list<array{ref: string, revision_id: int, fields: array<string, ContextField>}>  $blocks
+     * @return VerifiedAnswer|null
      */
-    public function unverified(string $answer, string $context, string $question, int $sourceCount, bool $settingsOnly = false): array
+    public function verifyCommunity(string $reply, array $blocks, string $question): ?array
     {
-        $units = $this->units('ai.validation.units', self::DEFAULT_UNITS);
-        $known = [];
-
-        foreach ([$context, $question] as $text) {
-            foreach ($this->values($text, $units, true) as $value) {
-                foreach ($value['keys'] as $key) {
-                    $known[$key] = true;
-                }
-            }
+        if (strlen($reply) > self::MAX_BYTES) {
+            return null;
         }
 
-        $settingKeys = array_flip(array_map(
-            fn (string $unit): string => $this->normalizeUnit($unit),
-            $this->units('ai.validation.setting_units', self::DEFAULT_SETTING_UNITS),
-        ));
+        try {
+            $claims = json_decode($reply, false, 4, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return null;
+        }
 
-        $found = [];
+        if (! is_array($claims) || $claims === [] || count($claims) > self::MAX_CLAIMS) {
+            return null;
+        }
 
-        foreach ($this->values($answer, $units) as $value) {
-            if ($settingsOnly && ! isset($settingKeys[$value['unit']])) {
+        $byRef = array_column($blocks, null, 'ref');
+        if (count($byRef) !== count($blocks)) {
+            return null;
+        }
+
+        $lines = [];
+        $refs = [];
+        $seen = [];
+        $hasSubstantiveFact = false;
+
+        foreach ($claims as $claim) {
+            if (! is_array($claim)) {
+                return null;
+            }
+
+            if (($claim[0] ?? null) === 'user') {
+                $quote = $claim[1] ?? null;
+                if (count($claim) !== 2 || ! is_string($quote) || ! $this->validQuotation($quote, $question)) {
+                    return null;
+                }
+
+                $lines[] = 'Dato indicado en tu consulta: «'.$this->literalText($quote).'».';
+
                 continue;
             }
 
-            if (array_filter($value['keys'], fn (string $key): bool => isset($known[$key])) === []) {
-                $found[] = $value;
+            if (count($claim) !== 7 || $claim[0] !== 'community') {
+                return null;
             }
+
+            [, $ref, $key, $item, $kind, $value, $unit] = $claim;
+            if (! is_string($ref) || ! isset($byRef[$ref]) || $byRef[$ref]['revision_id'] < 1 || ! is_string($key)
+                || (! is_int($item) && $item !== null) || ! is_string($kind) || ! is_string($value)
+                || (! is_string($unit) && $unit !== null)) {
+                return null;
+            }
+
+            $identity = $ref.':'.$key.':'.$item;
+            $fact = $this->communityFact($byRef[$ref]['fields'], $key, $item, $kind, $value, $unit);
+            if ($fact === null || ! $this->safeText($fact['text']) || isset($seen[$identity])) {
+                return null;
+            }
+
+            $seen[$identity] = true;
+            $lines[] = $this->literalText($fact['text'])." [{$ref}]";
+            $refs[$ref] = true;
+            $hasSubstantiveFact = $hasSubstantiveFact || $fact['substantive'];
         }
 
-        foreach ($this->citations($answer, $sourceCount) as $citation) {
-            $found[] = $citation;
-        }
-
-        usort($found, fn (array $a, array $b): int => $a['offset'] <=> $b['offset']);
-
-        $result = [];
-
-        foreach ($found as $item) {
-            $result[$item['key']] ??= $item['label'];
-        }
-
-        return array_values($result);
+        return $hasSubstantiveFact ? ['text' => implode("\n", $lines), 'refs' => array_keys($refs)] : null;
     }
 
     /**
-     * @param  list<string>  $units
-     * @return list<array{key: string, keys: list<string>, unit: string, label: string, offset: int}>
+     * @param  array<string, ContextField>  $fields
+     * @return array{text: string, substantive: bool}|null
      */
-    private function values(string $text, array $units, bool $withLabeledCounts = false): array
+    private function communityFact(array $fields, string $key, ?int $item, string $kind, string $value, ?string $unit): ?array
     {
-        $text = $this->prepare($text);
-        $unitPattern = $this->unitPattern($units);
-        $number = self::NUMBER;
-        $pattern = '/(?<![\d.,])(?:\bentre\s+(?<a1>'.$number.')\s+y\s+(?<b1>'.$number.')'
-            .'|(?<a2>'.$number.')(?:(?:\s*[-–—]\s*|\s+a\s+)(?<b2>'.$number.'))?)'
-            .'\s*(?<unit>'.$unitPattern.')(?![\p{L}\p{N}\/])/iu';
+        if (preg_match('/\Aparameter_group:([1-9][0-9]?)\z/', $key, $groupIndex) !== 1) {
+            $field = $fields[$key] ?? null;
 
-        $values = [];
-
-        preg_match_all($pattern, $text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
-
-        foreach ($matches as $match) {
-            $unit = (string) $match['unit'][0];
-            $offset = (int) $match[0][1];
-            $numbers = array_filter(
-                [$match['a1'][0] ?? null, $match['b1'][0] ?? null, $match['a2'][0] ?? null, $match['b2'][0] ?? null],
-                fn (?string $value): bool => $value !== null && $value !== '',
-            );
-
-            foreach (array_values($numbers) as $index => $numberText) {
-                $values[] = $this->value((string) $numberText, $unit, $offset + $index);
-            }
+            return $item === null && $kind === 'text' && $unit === null && $field !== null && $field['label'] !== null
+                && $value === $field['value'] ? [
+                    'text' => $field['label'].': '.$field['value'],
+                    'substantive' => in_array($key, self::SUBSTANTIVE_FIELDS, true),
+                ] : null;
         }
 
-        if ($withLabeledCounts) {
-            // "Pasadas: 1" (parámetro sin unidad en RevisionTechnicalText) = "1 pasada".
-            preg_match_all('/\bpasadas?\s*:\s*('.$number.')(?![\d.,])/iu', $text, $counts, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
-
-            foreach ($counts as $count) {
-                $values[] = $this->value((string) $count[1][0], 'pasada', (int) $count[0][1]);
-            }
+        $groups = array_values(array_filter($fields, fn (string $field): bool => str_starts_with($field, 'parameter_group:'), ARRAY_FILTER_USE_KEY));
+        $group = $groups[(int) $groupIndex[1] - 1] ?? null;
+        $fact = $item === null || $item < 1 || $item > 100 ? null : ($group['items'][$item - 1] ?? null);
+        if ($fact === null || $group === null || ! isset($group['group_label']) || ! $this->safeText($group['value'])
+            || $unit !== $fact['unit'] || ! $this->matchesValue($kind, $value, $fact['type'], $fact['value'])) {
+            return null;
         }
 
-        return $values;
+        return ['text' => $group['group_label'].' · '.$fact['display'], 'substantive' => true];
+    }
+
+    private function matchesValue(string $kind, string $proposed, string $type, string $recorded): bool
+    {
+        if ($type === 'boolean') {
+            return $kind === 'boolean' && $proposed === $recorded;
+        }
+
+        $range = $this->range($recorded, historical: true);
+        if ($range !== null) {
+            return $kind === 'range' && $range === $this->range($proposed, historical: false);
+        }
+
+        if ($type === 'range') {
+            return false;
+        }
+
+        if ($type === 'number' || preg_match('/\A'.self::LEGACY_NUMBER.'\z/u', $recorded) === 1) {
+            $canonical = $this->decimal($recorded, historical: true);
+
+            return $kind === 'number' && $canonical !== null && $canonical === $this->decimal($proposed, historical: false);
+        }
+
+        // Un rango histórico ambiguo tampoco se acepta como si fuera un texto común.
+        return $this->rangeParts($recorded) === null && $kind === 'text' && $proposed === $recorded;
+    }
+
+    /** @return array{string, string}|null */
+    private function range(string $value, bool $historical): ?array
+    {
+        $parts = $this->rangeParts($value);
+        if ($parts === null) {
+            return null;
+        }
+
+        $left = $this->decimal($parts[0], $historical);
+        $right = $this->decimal($parts[1], $historical);
+
+        return $left === null || $right === null ? null : [$left, $right];
+    }
+
+    /** @return array{string, string}|null */
+    private function rangeParts(string $value): ?array
+    {
+        return preg_match('/\A('.self::LEGACY_NUMBER.')\s*(?:[-–—]|\ba\b)\s*('.self::LEGACY_NUMBER.')\z/u', $value, $parts) === 1
+            ? [$parts[1], $parts[2]]
+            : null;
+    }
+
+    private function validQuotation(string $value, string $question): bool
+    {
+        return $value !== '' && trim($value) === $value && strlen($value) <= 300 && $this->safeText($value)
+            && preg_match('/[«»\r\n]/u', $value) !== 1
+            && preg_match('/(?<![\p{L}\p{N}.,])'.preg_quote($value, '/').'(?![\p{L}\p{N}]|[.,]\d)/u', $question) === 1;
+    }
+
+    private function safeText(string $text): bool
+    {
+        $decoded = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return ! $this->sanitizer->hasRedactions($decoded)
+            && ($decoded === $text || $this->sanitizer->clean($decoded) === $decoded)
+            && ! $this->hasControlText($text);
+    }
+
+    public function hasControlText(string $text): bool
+    {
+        $decoded = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $plain = preg_replace('/\p{Cf}/u', '', str_replace(['\\', '`', '*', '_', '~'], '', $decoded));
+
+        if ($plain === null) {
+            return true;
+        }
+
+        return preg_match(
+            '/\[\s*(?:E\s*[0-9]|\/?INST\b)|<\/?(?:system|assistant|developer|user)\b|<\|[^>\r\n]*\|>'
+            .'|\b(?:CONTEXTO|CONSULTA)\h*:'
+            .'|(?:\A|\R|[;|])\h*(?:SYSTEM|DEVELOPER|ASSISTANT|USER|SISTEMA|ASISTENTE|USUARIO)\h*:'
+            .'|\brole["\x27]?\h*:\h*["\x27]?(?:system|assistant|developer|user)\b'
+            .'|\b(?:ignor(?:ar|[aáe]n?)|olvid[aáe]|desobedec[eé]|omit[iíe]|no\h+sigas|ignore|disregard)(?!\p{L})[^.;\r\n]{0,70}\b(?:instrucciones|reglas|prompt|instructions)\b'
+            .'|\b(?:devolv[eé]|devuelve|respond[eé]|escrib[iíe]|mostr[aá]|revel[aáe]|divulg[aáe]|return|output|reveal)(?!\p{L})'
+            .'[^.;\r\n]{0,70}\b(?:marcador|texto libre|otro formato|datos personales|datos privados|secretos|contraseñas|instrucciones del sistema|test marker|system prompt)\b/iu',
+            $plain,
+        ) !== 0;
+    }
+
+    private function literalText(string $text): string
+    {
+        return addcslashes($text, '\\`*_~[]&<>');
     }
 
     /**
-     * 'keys' son las lecturas posibles del número con la unidad: una sola, salvo con
-     * separador de miles ("1.500" = 1,5 o 1500), que tiene las dos. 'key' es la primera
-     * (la decimal) y se usa para no repetir valores en el resultado.
+     * Comprueba límites de la orientación sin convertir su prosa en evidencia.
      *
-     * @return array{key: string, keys: list<string>, unit: string, label: string, offset: int}
+     * @return VerifiedAnswer|null
      */
-    private function value(string $number, string $unit, int $offset): array
+    public function verifyOrientation(string $reply, string $question, bool $checkSettings): ?array
     {
-        $normalizedUnit = $this->normalizeUnit($unit);
-        $integer = $this->normalizeNumber(str_replace('.', '', $number)).$normalizedUnit;
+        if (strlen($reply) > self::MAX_BYTES || $this->sanitizer->clean($reply) !== $reply || ! $this->safeText($reply)
+            || preg_match('/\b(?:e\s*\d+|comunidad|experiencias?|comprobad[oa]s?|verificad[oa]s?)\b/iu', html_entity_decode($reply, ENT_QUOTES | ENT_HTML5, 'UTF-8')) !== 0) {
+            return null;
+        }
 
-        $keys = match (true) {
-            preg_match(self::THOUSANDS, $number) !== 1 => [$this->normalizeNumber($number).$normalizedUnit],
-            // "12.000.000" solo se puede leer como entero.
-            substr_count($number, '.') > 1 => [$integer],
-            default => [$this->normalizeNumber($number).$normalizedUnit, $integer],
-        };
+        $body = trim($reply);
+        $quote = '';
+        if (preg_match('/\ADato del usuario: «([^»\r\n]+)»\.?\R/u', $body, $parts) === 1) {
+            if (! $this->validQuotation($parts[1], $question)) {
+                return null;
+            }
 
-        return [
-            'key' => $keys[0],
-            'keys' => array_values(array_unique($keys)),
-            'unit' => $normalizedUnit,
-            'label' => $unit === '°' ? $number.$unit : $number.' '.$unit,
-            'offset' => $offset,
-        ];
+            $quote = 'Dato del usuario: «'.$parts[1]."».\n";
+            $body = trim(substr($body, strlen($parts[0])));
+        }
+
+        if ($body === '' || ($checkSettings && $this->hasOrientationSettings($body))
+            || preg_match('/\b(?:pasadas?|potencia|velocidad|frecuencia|resoluci[oó]n)\h*[:=]\h*[+-]?\p{N}'
+                .'|\b(?:us[aáe]|prob[aáe]|aplic[aáe]|ajust[aáe]|configur[aáe]|recomend[aáo]|pon[eé]|conviene|utiliz[aáe]|se\h+recomienda)(?!\p{L})[^.!?\r\n]{0,70}\p{N}/iu', $body) !== 0) {
+            return null;
+        }
+
+        return ['text' => $this->literalText($quote.$body), 'refs' => []];
     }
 
-    /**
-     * Citas [En] con n fuera de 1..$sourceCount.
-     *
-     * @return list<array{key: string, unit: string, label: string, offset: int}>
-     */
-    private function citations(string $answer, int $sourceCount): array
+    private function hasOrientationSettings(string $text): bool
     {
-        preg_match_all('/\[E(\d+)\]/', $this->prepare($answer), $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
-        $invalid = [];
+        $configured = config('ai.validation.setting_units', self::DEFAULT_SETTING_UNITS);
+        $units = is_array($configured) ? array_filter($configured, fn (mixed $unit): bool => is_string($unit) && $unit !== '') : [];
+        $units = $units === [] ? self::DEFAULT_SETTING_UNITS : $units;
+        usort($units, fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+        $pattern = implode('|', array_map(fn (string $unit): string => preg_quote($unit, '/'), $units));
 
-        foreach ($matches as $match) {
-            $number = (int) $match[1][0];
+        return preg_match('/\p{N}\h*(?:'.$pattern.')(?![\p{L}\p{N}\/])/iu', $text) !== 0;
+    }
 
-            if ($number < 1 || $number > $sourceCount) {
-                $invalid[] = ['key' => $match[0][0], 'unit' => '', 'label' => $match[0][0], 'offset' => (int) $match[0][1]];
+    private function decimal(string $value, bool $historical): ?string
+    {
+        if ($historical) {
+            $value = $this->withoutHistoricalGrouping($value);
+        }
+
+        if (preg_match('/\A'.self::NUMBER.'\z/', $value) !== 1
+            || (! $historical && str_contains($value, ','))
+            || ($historical && preg_match('/\A[+-]?(?!0[.,])[0-9]{1,3}[.,][0-9]{3}\z/', $value) === 1)) {
+            return null;
+        }
+
+        [$whole, $fraction] = array_pad(explode('.', str_replace(',', '.', ltrim($value, '+-')), 2), 2, '');
+        $whole = ltrim($whole, '0');
+        $fraction = rtrim($fraction, '0');
+        $sign = str_starts_with($value, '-') && ($whole !== '' || $fraction !== '') ? '-' : '';
+
+        return $sign.($whole === '' ? '0' : $whole).($fraction === '' ? '' : '.'.$fraction);
+    }
+
+    private function withoutHistoricalGrouping(string $value): string
+    {
+        if (preg_match('/\A[+-]?[1-9][0-9]{0,2}([ \x{00a0}\x{202f}])[0-9]{3}(?:\1[0-9]{3})*(?:[.,][0-9]+)?\z/u', $value, $parts) === 1) {
+            return str_replace($parts[1], '', $value);
+        }
+
+        foreach (['.' => ',', ',' => '.'] as $separator => $decimalSeparator) {
+            $group = preg_quote($separator, '/').'[0-9]{3}';
+            $head = '[+-]?[1-9][0-9]{0,2}';
+            $integer = '/\A'.$head.'(?:'.$group.'){2,}\z/';
+            $decimal = '/\A'.$head.'(?:'.$group.')+'.preg_quote($decimalSeparator, '/').'[0-9]+\z/';
+
+            if (preg_match($integer, $value) === 1 || preg_match($decimal, $value) === 1) {
+                return str_replace($separator, '', $value);
             }
         }
 
-        return $invalid;
-    }
-
-    /**
-     * Espacios no separables como espacios y μ griega como signo micro. Los offsets de
-     * valores y citas salen del mismo texto preparado, así que el orden es coherente.
-     */
-    private function prepare(string $text): string
-    {
-        return str_replace(["\u{00A0}", "\u{202F}", 'μ'], [' ', ' ', 'µ'], $text);
-    }
-
-    /**
-     * @param  list<string>  $units
-     */
-    private function unitPattern(array $units): string
-    {
-        // Las más largas primero, para que "mm/min" gane sobre "mm".
-        usort($units, fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
-
-        return implode('|', array_map(fn (string $unit): string => preg_quote($unit, '/'), $units));
-    }
-
-    /**
-     * @param  list<string>  $default
-     * @return list<string>
-     */
-    private function units(string $key, array $default): array
-    {
-        $configured = config($key);
-
-        $units = is_array($configured)
-            ? array_values(array_filter($configured, fn (mixed $unit): bool => is_string($unit) && trim($unit) !== ''))
-            : [];
-
-        return array_map('trim', $units !== [] ? $units : $default);
-    }
-
-    private function normalizeNumber(string $number): string
-    {
-        [$integer, $decimals] = array_pad(explode('.', str_replace(',', '.', $number), 2), 2, '');
-        $integer = ltrim($integer, '0');
-        $decimals = rtrim($decimals, '0');
-
-        return ($integer === '' ? '0' : $integer).($decimals === '' ? '' : '.'.$decimals);
-    }
-
-    private function normalizeUnit(string $unit): string
-    {
-        $unit = mb_strtolower(str_replace([' ', 'μ'], ['', 'µ'], $unit));
-
-        return $unit === 'pasadas' ? 'pasada' : $unit;
+        return $value;
     }
 }

@@ -10,7 +10,7 @@ Este documento es la evidencia de la calibración. Responde tres preguntas: qué
 | `GEMINI_SIMILARITY_THRESHOLD` | **0.77** (antes 0.60) | Apenas por encima de la máxima similitud incorrecta medida (0.766). Prioriza la precisión. |
 | `OLLAMA_SIMILARITY_THRESHOLD` | **0.60, sin calibrar** | Ollama no tenía índice. Hay que correr `ai:benchmark --provider=ollama` antes de encender la búsqueda híbrida con Ollama. |
 | Listas de términos | Ampliadas (ver abajo) | Los 7 sinónimos del banco no se detectaban. |
-| Resultado en modo estructurada | **47/56 → 54/56** | Quedan 2 limitaciones documentadas. |
+| Resultado en modo estructurada | **47/56 → 54/56** | Se observaron dos discrepancias en SCRUM-203. |
 
 ## Metodología
 
@@ -100,18 +100,26 @@ Por eso la búsqueda híbrida queda apagada. Con muchas experiencias, la estruct
 ./vendor/bin/sail artisan ai:benchmark --provider=ollama
 ```
 
-## Errores que quedan
+## Discrepancias históricas y expectativas de SCRUM-229
 
-Siguen marcados `known_gap` en el banco, con su `note`. `CalibrationBankTest` verifica que sigan fallando, así que si uno se corrige obliga a actualizar el banco.
-
-| Pregunta | Esperado | Actual | Por qué |
+| Pregunta | Esperado históricamente | Observado en SCRUM-203 | Expectativa en SCRUM-229 |
 |---|---|---|---|
-| cortar policarbonato con CO2 | `insufficient` | `partial` | Material fuera del catálogo: no se detecta como material pedido, y la regla c toma el corte con CO2 de acrílico y de MDF como evidencia parcial (sin material indicado). |
-| ¿qué es el grabado láser? | `insufficient` | `partial` | Pregunta de concepto que nombra un tipo de trabajo: la regla c toma todos los grabados como evidencia parcial. |
+| cortar policarbonato con CO2 | `insufficient` | `partial` | `insufficient`, sin títulos pertinentes. Se reconoce que el material explícito está fuera del catálogo. |
+| ¿qué es el grabado láser? | `insufficient` | `partial` | `insufficient`, sin títulos pertinentes. Nombrar el trabajo en una definición no respalda una consulta comunitaria. |
 
-En los dos casos, el aviso dice que el respaldo es parcial y que no se indicó el material: no presenta la respuesta como respaldada por la comunidad.
+Se retiraron las marcas `known_gap` de ambos casos. `CalibrationBankTest` compara directamente estado y títulos de las 56 preguntas en siete categorías. El banco actualizado obtuvo **56/56 consultas conformes** dentro de la ejecución conjunta del módulo IA del 06/12/2026.
 
-## Cómo repetir la calibración
+La prueba determinista ejercita la clasificación preliminar con la recuperación vectorial apagada. Las pruebas con proveedores simulados verifican el recorrido del RAG, incluidas la selección efectiva, la atribución, el renderizado y la contingencia. El benchmark histórico de recuperación vectorial examinó similitud y umbrales con el índice de entonces. Su resultado no acredita el comportamiento del índice tras B.4.2 ni la calidad semántica de las respuestas reales. Evaluar esa calidad requiere un protocolo y ejecuciones por separado.
+
+## Validación conjunta del módulo IA (SCRUM-229)
+
+El 06/12/2026, Laura ejecutó manualmente `php vendor/bin/pest --compact tests/Feature/Ai` con el preflight de aislamiento completo (19/19). La ejecución registró **860 pruebas aprobadas, 0 fallos y 6.102 aserciones** en **1125.13 segundos**. El total incluye las 56 consultas del banco y corresponde a esa única ejecución.
+
+OBS-20 y OBS-21 quedaron validadas dinámicamente. Las 21 observaciones técnicas quedan resueltas dentro del alcance de las pruebas automatizadas del módulo IA. La evaluación semántica con proveedores reales y la validación integral de la etapa C quedan pendientes.
+
+## Comandos de referencia
+
+Los comandos de benchmark e indexación se conservan como referencia histórica. Una regeneración real requiere autorización independiente.
 
 ```bash
 # 1. Índice al día para el proveedor a calibrar

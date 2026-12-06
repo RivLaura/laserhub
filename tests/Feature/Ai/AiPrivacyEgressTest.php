@@ -2,9 +2,12 @@
 
 use App\Models\Experience;
 use App\Models\ExperienceEmbedding;
+use App\Models\ExperienceRevision;
 use App\Models\User;
 use App\Services\Ai\AiManager;
 use App\Services\Ai\Exceptions\AiProviderException;
+use App\Services\Ai\Knowledge\RevisionTechnicalText;
+use App\Services\Ai\PrivacySanitizer;
 use App\Services\Ai\RagService;
 use Database\Seeders\AiExperienceSeeder;
 use Illuminate\Http\Client\Request;
@@ -118,6 +121,56 @@ test('embedDocument() usa el alternativo y respeta $only', function () {
     expect(fn () => $manager->embedDocument('Grabado en MDF', null, ['otro']))->toThrow(AiProviderException::class);
 });
 
+test('el filtro de salida reemplaza contenido inválido en chat', function () {
+    $fake = new FakeAiProvider(name: 'falso');
+    $manager = privacyManager([$fake], 'falso');
+    $invalid = "dato@example.test\xFF";
+
+    $manager->chat('Instrucción fija', [['role' => 'user', 'content' => $invalid]]);
+
+    expect($fake->chatCalls[0]['messages'][0]['content'])->toBe(PrivacySanitizer::OMITTED);
+});
+
+test('el contenido inutilizable se rechaza antes de contactar a cualquier proveedor', function (string $text) {
+    $primary = new FakeAiProvider(name: 'principal');
+    $fallback = new FakeAiProvider(name: 'alternativo');
+    $manager = privacyManager([$primary, $fallback], 'principal', 'alternativo');
+    config(['ai.provider_cooldown_seconds' => 60]);
+    Event::fake([MessageLogged::class]);
+
+    foreach ([fn () => $manager->embedQuery($text), fn () => $manager->embedDocument($text, 'Título A')] as $embed) {
+        try {
+            $embed();
+            $this->fail('Se esperaba el rechazo local de la vectorización.');
+        } catch (AiProviderException $exception) {
+            expect($exception->reason)->toBe(AiProviderException::INVALID_RESPONSE)
+                ->and($exception->retryable())->toBeFalse();
+        }
+    }
+
+    expect($primary->embedCalls)->toBe([])
+        ->and($fallback->embedCalls)->toBe([])
+        ->and($manager->isCoolingDown('principal'))->toBeFalse()
+        ->and($manager->isCoolingDown('alternativo'))->toBeFalse();
+    Event::assertNotDispatched(MessageLogged::class);
+})->with([
+    'vacío' => '',
+    'espacios' => " \t ",
+    'omisión completa' => PrivacySanitizer::OMITTED,
+    'marcadores y separadores' => 'dato@example.test | '.PrivacySanitizer::OMITTED,
+    'codificación inválida' => "dato@example.test\xFF",
+]);
+
+test('vectoriza texto parcialmente sanitizado y omite un título inutilizable', function () {
+    $fake = new FakeAiProvider(name: 'falso');
+    $manager = privacyManager([$fake], 'falso');
+
+    $manager->embedDocument('Campo A | contacto@example.test', 'titulo@example.test');
+
+    expect($fake->embedCalls[0]['text'])->toContain('Campo A')->not->toContain('contacto@example.test')
+        ->and($fake->embedCalls[0]['title'])->toBeNull();
+});
+
 test('el JSON enviado a Gemini no contiene datos personales', function () {
     config([
         'ai.provider' => 'gemini',
@@ -177,21 +230,32 @@ test('de punta a punta: POST /assistant/ask no envía a Gemini ni registra datos
         ->firstOrFail();
     $revisionId = (int) $pine->latestRevision?->id;
     DB::table('experience_revisions')->where('id', $revisionId)
-        ->update(['observations' => 'Consultas a juan.perez@mail.com o al 11 4567-8901.']);
+        ->update(['observations' => 'Consultas a juan.perez@mail.com o al 11 4567-8901. Domicilio: Calle Imaginaria 731.']);
 
-    // Índice de Gemini para que también salga la vectorización de la consulta.
+    $answer = json_encode([
+        ['community', 'E1', 'result', null, 'text', $pine->latestRevision?->result, null],
+    ], JSON_THROW_ON_ERROR);
+
+    // Índice vigente de Gemini para que también salga la vectorización de la consulta.
+    $revision = ExperienceRevision::query()->with(RevisionTechnicalText::eagerLoads())->findOrFail($revisionId);
+    $document = app(AiManager::class)->prepareEmbeddingDocument(
+        app(RevisionTechnicalText::class)->technical($revision),
+        $revision->title,
+    );
+    expect($document)->not->toBeNull();
+
     ExperienceEmbedding::query()->create([
         'experience_revision_id' => $revisionId,
         'provider' => 'gemini',
         'model' => (string) config('ai.providers.gemini.embed_model'),
         'dimensions' => 3,
         'vector' => [0.1, 0.2, 0.3],
-        'content_hash' => str_repeat('0', 64),
+        'content_hash' => $document['hash'],
     ]);
 
     Http::fake([
         '*/interactions' => Http::response(['status' => 'completed', 'steps' => [
-            ['type' => 'model_output', 'content' => [['type' => 'text', 'text' => 'Según [E1], conviene probar primero en un retazo.']]],
+            ['type' => 'model_output', 'content' => [['type' => 'text', 'text' => $answer]]],
         ]]),
         '*:embedContent' => Http::response(['embedding' => ['values' => [0.1, 0.2, 0.3]]]),
     ]);
@@ -204,7 +268,7 @@ test('de punta a punta: POST /assistant/ask no envía a Gemini ni registra datos
     $asker = User::factory()->create(['name' => 'Rosaura', 'last_name' => 'Quintanilla', 'email' => 'rosaura.quintanilla@privado.test']);
 
     $response = $this->actingAs($asker)->postJson(route('assistant.ask'), [
-        'question' => 'grabar madera de pino con diodo, escribime a juan.perez@mail.com o al 11 4567-8901',
+        'question' => 'grabar madera de pino con diodo, mi nombre es Alba Ejemplo, escribime a juan.perez@mail.com o al 11 4567-8901',
     ])->assertOk();
 
     expect($response->json('origin'))->toBe(RagService::ORIGIN_COMMUNITY_CONTEXT)
@@ -216,9 +280,9 @@ test('de punta a punta: POST /assistant/ask no envía a Gemini ni registra datos
 
     expect(Http::recorded(fn (Request $request): bool => str_contains($request->url(), ':embedContent')))->toHaveCount(1)
         ->and(Http::recorded(fn (Request $request): bool => str_contains($request->url(), '/interactions')))->toHaveCount(1)
-        ->and($sent)->toContain('[correo omitido]', '[número omitido]');
+        ->and($sent)->toContain('[correo omitido]', '[número omitido]', '[nombre omitido]', '[dirección omitida]');
 
-    $personal = ['juan.perez@mail.com', '11 4567-8901', '4567-8901', 'Rosaura', 'Quintanilla', 'rosaura.quintanilla@privado.test'];
+    $personal = ['juan.perez@mail.com', '11 4567-8901', '4567-8901', 'Rosaura', 'Quintanilla', 'rosaura.quintanilla@privado.test', 'Alba Ejemplo', 'Calle Imaginaria 731'];
 
     foreach (User::query()->get(['name', 'last_name', 'email']) as $user) {
         $personal[] = $user->email;

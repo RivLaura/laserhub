@@ -47,9 +47,9 @@ beforeEach(function () {
     config(['ai.fallback_provider' => null, 'ai.provider_cooldown_seconds' => 0]);
 });
 
-function chatbotFake(string|Throwable $chat = 'Respuesta sin cifras [E1]'): FakeAiProvider
+function chatbotFake(string|Throwable|null $chat = null): FakeAiProvider
 {
-    $fake = new FakeAiProvider(name: 'falso', chatResponse: $chat);
+    $fake = new FakeAiProvider(name: 'falso', chatResponse: $chat ?? json_encode([['community', 'E1', 'result', null, 'text', 'Excelente detalle en tonos medios. Las zonas oscuras se carbonizan ligeramente y dan contraste. Los blancos puros quedan sin marcar.', null]], JSON_THROW_ON_ERROR));
     app(AiManager::class)->extend('falso', fn (array $config) => $fake);
     config(['ai.provider' => 'falso']);
 
@@ -134,7 +134,8 @@ test('log del caso normal: info con status y response_time_ms, sin la consulta n
 
     $info = array_values(array_filter($logs, fn (MessageLogged $log): bool => $log->level === 'info' && $log->message === 'Consulta al asistente'));
 
-    expect($info)->toHaveCount(1)
+    expect($response['origin'])->toBe(RagService::ORIGIN_COMMUNITY_CONTEXT)
+        ->and($info)->toHaveCount(1)
         ->and($info[0]->context)->toBe([
             'status' => $response['status'],
             'origin' => $response['origin'],
@@ -145,7 +146,7 @@ test('log del caso normal: info con status y response_time_ms, sin la consulta n
             'unverified_warning' => false,
         ]);
 
-    chatbotExpectNoPrivateData($logs, ['Zoraida', 'Respuesta sin cifras']);
+    chatbotExpectNoPrivateData($logs, ['Zoraida', 'Excelente detalle en tonos medios']);
 });
 
 test('log de la excepción: error con la clase, sin el mensaje ni la consulta', function () {

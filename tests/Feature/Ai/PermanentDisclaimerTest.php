@@ -21,16 +21,16 @@ beforeEach(function () {
     config(['ai.fallback_provider' => null, 'ai.provider_cooldown_seconds' => 0]);
 });
 
-function disclaimerFake(string|Throwable $chat = 'Valores [E1]'): FakeAiProvider
+function disclaimerFake(string|Throwable|null $chat = null): FakeAiProvider
 {
-    $fake = new FakeAiProvider(name: 'falso', chatResponse: $chat);
+    $fake = new FakeAiProvider(name: 'falso', chatResponse: $chat ?? json_encode([['community', 'E1', 'result', null, 'text', 'Excelente detalle en tonos medios. Las zonas oscuras se carbonizan ligeramente y dan contraste. Los blancos puros quedan sin marcar.', null]], JSON_THROW_ON_ERROR));
     app(AiManager::class)->extend('falso', fn (array $config) => $fake);
     config(['ai.provider' => 'falso']);
 
     return $fake;
 }
 
-test('todas las respuestas traen el disclaimer de config', function (string $question, string|Throwable $chat, string $status, string $origin) {
+test('todas las respuestas traen el disclaimer de config', function (string $question, string|Throwable|null $chat, string $status, string $origin) {
     disclaimerFake($chat);
 
     $response = app(RagService::class)->query($question);
@@ -40,8 +40,8 @@ test('todas las respuestas traen el disclaimer de config', function (string $que
         ->and($response['disclaimer'])->toBe(config('ai.messages.disclaimer'))
         ->and($response['disclaimer'])->toBeString()->not->toBeEmpty();
 })->with([
-    'pino con diodo (community)' => ['grabar madera de pino con diodo', 'Valores [E1]', EvidenceStatus::COMMUNITY, RagService::ORIGIN_COMMUNITY_CONTEXT],
-    'madera genérica (partial)' => ['grabar madera', 'Valores [E1]', EvidenceStatus::PARTIAL, RagService::ORIGIN_COMMUNITY_CONTEXT],
+    'pino con diodo (community)' => ['grabar madera de pino con diodo', null, EvidenceStatus::COMMUNITY, RagService::ORIGIN_COMMUNITY_CONTEXT],
+    'madera genérica (partial)' => ['grabar madera', null, EvidenceStatus::PARTIAL, RagService::ORIGIN_COMMUNITY_CONTEXT],
     'proveedor caído (sources_only)' => ['grabar madera de pino con diodo', AiProviderException::connection('Caído'), EvidenceStatus::COMMUNITY, RagService::ORIGIN_SOURCES_ONLY],
     'corcho (insufficient)' => ['grabar corcho', 'No debería llamarse', EvidenceStatus::INSUFFICIENT, RagService::ORIGIN_NONE],
     'fuera de tema' => ['¿Cuál es la capital de Francia?', 'No debería llamarse', RagService::OUT_OF_SCOPE, RagService::ORIGIN_NONE],

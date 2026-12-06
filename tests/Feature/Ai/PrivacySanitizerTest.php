@@ -11,7 +11,8 @@ function privacySanitizer(): PrivacySanitizer
 }
 
 test('reemplaza cada dato personal por su marcador', function (string $text, string $expected) {
-    expect(privacySanitizer()->clean($text))->toBe($expected);
+    expect(privacySanitizer()->clean($text))->toBe($expected)
+        ->and(privacySanitizer()->clean($expected))->toBe($expected);
 })->with([
     'correo' => ['Escribime a juan.perez@mail.com', 'Escribime a [correo omitido]'],
     'correo con subdominio' => ['ventas@taller.com.ar', '[correo omitido]'],
@@ -27,7 +28,21 @@ test('reemplaza cada dato personal por su marcador', function (string $text, str
     'DNI con puntos' => ['DNI 12.345.678', 'DNI [número omitido]'],
     'DNI con puntos de 7 dígitos' => ['DNI 1.234.567', 'DNI [número omitido]'],
     'DNI sin separadores' => ['DNI 12345678', 'DNI [número omitido]'],
+    'nombre identificado' => ['Mi nombre es Alba Ejemplo, escribí sobre la muestra.', 'Mi nombre es [nombre omitido], escribí sobre la muestra.'],
+    'dirección identificada' => ['Domicilio: Calle Imaginaria 731, piso 2.', 'Domicilio: [dirección omitida].'],
+    'pasaporte alfanumérico' => ['Pasaporte: ZZ123456', 'Pasaporte: [número omitido]'],
+    'teléfono con código entre paréntesis' => ['Teléfono: (00) 0000-0000', 'Teléfono: [número omitido]'],
+    'correo con arroba codificada' => ['muestra&#64;example.test', '[correo omitido]'],
 ]);
+
+test('un error de codificación omite el contenido completo', function () {
+    $sanitizer = privacySanitizer();
+    $invalid = "Dato privado ficticio muestra@example.test\xFF";
+
+    expect($sanitizer->clean($invalid))->toBe(PrivacySanitizer::OMITTED)
+        ->and($sanitizer->clean(PrivacySanitizer::OMITTED))->toBe(PrivacySanitizer::OMITTED)
+        ->and($sanitizer->cleanEvidenceField($invalid))->toBeNull();
+});
 
 test('no altera los valores técnicos', function (string $text) {
     expect(privacySanitizer()->clean($text))->toBe($text);
@@ -51,6 +66,8 @@ test('no altera los valores técnicos', function (string $text) {
     'versión de software' => 'LightBurn 1.1.4',
     'año y velocidad juntos' => 'En 2026 1200 mm/s',
     'número grande con unidad' => '1.200.000 mm',
+    'nombres de catálogo sin señal personal' => 'Modelo Alfa Beta con Sustrato Gamma y Programa Delta',
+    'identificador técnico alfanumérico' => 'Serie AX12345678 y referencia 2.1.3',
 ]);
 
 test('en un texto mixto enmascara los datos personales y conserva los técnicos', function () {

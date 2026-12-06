@@ -3,9 +3,11 @@
 use App\Models\Experience;
 use App\Models\ExperienceEmbedding;
 use App\Models\User;
+use App\Services\Ai\AiManager;
 use App\Services\Ai\ChatbotService;
 use App\Services\Ai\EvidenceStatus;
 use App\Services\Ai\Knowledge\PublishableExperiences;
+use App\Services\Ai\Knowledge\RevisionTechnicalText;
 use App\Services\Ai\RagService;
 use Database\Seeders\AiExperienceSeeder;
 use Illuminate\Http\Client\Request;
@@ -30,7 +32,8 @@ const PLAN_GEMINI_HOST = 'gemini-plan.test';
 const PLAN_OLLAMA_HOST = 'ollama-plan.test';
 const PLAN_CASE_1 = 'grabar madera de pino con diodo';
 const PLAN_CASE_2 = '¿cómo grabar corcho?';
-const PLAN_ANSWER = 'Según [E1], conviene probar primero en un retazo del mismo material.';
+const PLAN_RESULT = 'Excelente detalle en tonos medios. Las zonas oscuras se carbonizan ligeramente y dan contraste. Los blancos puros quedan sin marcar.';
+const PLAN_ANSWER = 'Resultado: '.PLAN_RESULT.' [E1]';
 const PLAN_ORIENTATION = 'Conviene hacer una matriz de pruebas en un retazo antes de la pieza final.';
 
 beforeEach(function () {
@@ -55,8 +58,10 @@ beforeEach(function () {
  * Gemini y Ollama simulados por HTTP. Un proveedor caído responde 503 (Gemini) o 500
  * (Ollama) a todo: chat, embeddings y salud.
  */
-function planFakeProviders(bool $gemini = true, bool $ollama = true, string $answer = PLAN_ANSWER): void
+function planFakeProviders(bool $gemini = true, bool $ollama = true, ?string $answer = null): void
 {
+    $answer ??= json_encode([['community', 'E1', 'result', null, 'text', PLAN_RESULT, null]], JSON_THROW_ON_ERROR);
+
     Http::fake(function (Request $request) use ($gemini, $ollama, $answer) {
         $url = $request->url();
 
@@ -136,13 +141,20 @@ function planIndexPine(string $provider, string $model): void
         ->whereHas('revisions', fn ($query) => $query->where('title', 'like', 'Grabado fotográfico en madera de pino%'))
         ->firstOrFail();
 
+    $revision = $pine->latestRevision()->with(RevisionTechnicalText::eagerLoads())->firstOrFail();
+    $document = app(AiManager::class)->prepareEmbeddingDocument(
+        app(RevisionTechnicalText::class)->technical($revision),
+        $revision->title,
+    );
+    expect($document)->not->toBeNull();
+
     ExperienceEmbedding::query()->create([
-        'experience_revision_id' => $pine->latestRevision?->id,
+        'experience_revision_id' => $revision->id,
         'provider' => $provider,
         'model' => $model,
         'dimensions' => 3,
         'vector' => [1.0, 0.0, 0.0],
-        'content_hash' => str_repeat('0', 64),
+        'content_hash' => $document['hash'],
     ]);
 }
 

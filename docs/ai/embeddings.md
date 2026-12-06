@@ -7,14 +7,18 @@
 ## Qué se indexa
 
 - Solo las experiencias **publicables** (`Knowledge/PublishableExperiences`): aprobadas, sin eliminar y con la revisión vigente aprobada. Con los datos de prueba son 10 (ver [datos-de-prueba.md](datos-de-prueba.md)).
-- De cada una, **la revisión vigente**, con el texto de `RevisionTechnicalText::technical()`: el mismo que ve el modelo, sin datos del autor, fotos ni moderaciones. El título de la revisión se envía como título del documento.
-- Todo pasa por `AiManager::embedDocument()`, que sanitiza el texto (SCRUM-173) y respeta la simulación de caída y la pausa.
+- De cada una, **la revisión vigente**, a partir de los campos y la representación técnica de `RevisionTechnicalText`, sin datos estructurados del autor, fotos ni moderaciones. Debe quedar algún valor técnico o cualitativo utilizable aparte del título y de las etiquetas de campo.
+- El texto y el título pasan por la misma preparación de `AiManager` al calcular la identidad y al vectorizar. Se omite el título inutilizable. Si la consulta o el documento constan solo de espacios, separadores o marcadores de redacción, la operación se omite antes de seleccionar proveedores y sin activar su pausa. La sanitización es heurística y puede conservar datos personales no reconocidos.
 
 Cada fila de `experience_embeddings` (tabla de SCRUM-191) guarda `experience_revision_id`, `provider`, `model`, `dimensions`, `vector`, `content_hash` y `metadata` (`experience_id` y `version_number`).
 
 ## Hash del contenido
 
-`content_hash` es el sha256 del texto técnico. Si ya existe el embedding de esa revisión con el mismo proveedor, modelo y hash, no se vuelve a llamar al proveedor. Si cambia el texto (por ejemplo, se corrige un dato del catálogo que aparece en el texto), el hash cambia y se vuelve a vectorizar. `regenerate` ignora el hash y vectoriza todo.
+`content_hash` es el SHA-256 del arreglo JSON UTF-8 `[versión, texto_sanitizado, título_sanitizado_o_null]`, sin espacios de formato y con Unicode y barras sin escapes innecesarios. La versión inicial es `1` y debe aumentarse cuando cambie la política de preparación de embeddings. El hash identifica los argumentos autorizados del adaptador. Cada proveedor puede serializarlos de forma diferente para su solicitud HTTP.
+
+Se reutiliza un vector si corresponde a la revisión vigente publicable y coinciden proveedor, modelo e identidad. `regenerate` fuerza una nueva vectorización del contenido utilizable. Tras el despliegue, las filas con el hash histórico del texto permanecen almacenadas, pero quedan fuera de la recuperación. El asistente puede usar recuperación estructurada mientras se actualiza el índice. En una indexación autorizada posterior, las identidades desactualizadas se recalculan y solo se reemplaza el vector si el proveedor responde correctamente. Si la actualización falla, la fila anterior permanece excluida mientras su identidad esté desactualizada.
+
+La ejecución de los comandos de indexación sobre experiencias reales requiere autorización independiente. Los cambios locales carecen de efecto sobre datos que ya se hayan enviado a proveedores.
 
 ## Un índice por modelo
 
@@ -48,7 +52,7 @@ Embeddings escritos: 10
 - Terminan con código **1** si no hay proveedores configurados o si **ningún** proveedor pudo vectorizar (todos fallaron). Si falla uno y el otro funciona, terminan con 0 y el que falló muestra sus errores.
 - Cada falla queda en el log como advertencia, solo con `experience_id`, `provider` y `reason`: nunca el texto.
 - Las experiencias se recorren en lotes de `AI_EMBEDDINGS_CHUNK_SIZE` (50).
-- `GET /assistant/health` informa `indexed_experiences` por proveedor ([contrato](../assistant-http-contract.md#disponibilidad-del-asistente)).
+- `GET /assistant/health` informa las filas almacenadas en `indexed_experiences` por proveedor, incluidas las pendientes de actualización ([contrato](../assistant-http-contract.md#disponibilidad-del-asistente)).
 
 ## Tarea programada
 
@@ -84,7 +88,7 @@ $hits = app(EmbeddingService::class)->search($provider, $model, $queryVector, $t
 
 - Similitud coseno en PHP (MySQL no la ofrece), solo con embeddings del mismo proveedor + modelo.
 - Los vectores vacíos o de otra dimensión se ignoran, sin error.
-- **Doble control:** solo devuelve revisiones que siguen siendo la vigente publicable, aunque el índice tenga un embedding viejo.
+- Comprueba la revisión vigente publicable y la identidad actual antes de aplicar el límite final. Así una fila histórica no desplaza a un candidato válido. La búsqueda no actualiza el índice.
 - Ordenada de mayor a menor similitud, con las que alcanzan `$threshold` y hasta `$limit`.
 - El vector de la consulta sale de `AiManager::embedQuery($question, [$provider])`. El umbral por proveedor (`similarity_threshold`) se calibró en SCRUM-203 ([calibracion.md](calibracion.md)): Gemini 0.77; Ollama 0.60, sin calibrar (correr `ai:benchmark --provider=ollama` antes de usar la búsqueda híbrida con Ollama).
 
@@ -92,7 +96,7 @@ $hits = app(EmbeddingService::class)->search($provider, $model, $queryVector, $t
 
 `HybridRetriever` (SCRUM-203, [recuperacion.md](recuperacion.md#búsqueda-híbrida-scrum-203)) llama a `search()` solo con `AI_VECTOR_RETRIEVAL=true`:
 
-- vectoriza la consulta limitando `embedQuery()` a los proveedores configurados que tienen índice (`hasIndex()` con su modelo actual);
+- vectoriza la consulta limitando `embedQuery()` a los proveedores configurados que tienen al menos un vector vigente y utilizable (`hasIndex()` con su modelo actual);
 - busca con el `similarity_threshold` y el modelo del proveedor que **efectivamente** vectorizó: si Gemini falla y responde Ollama, se usan el índice y el umbral de Ollama;
 - trae hasta `AI_VECTOR_MAX_RESULTS` (5).
 

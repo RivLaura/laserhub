@@ -34,6 +34,11 @@ class EvidenceNotice
     public function notice(array $classification): string
     {
         $key = $this->messageKey($classification);
+        $alternative = $classification['details']['covered_alternative'] ?? null;
+
+        if ($key === 'community' && $alternative !== null) {
+            return strtr($this->message('community_alternative'), [':alternative' => $alternative]);
+        }
 
         return strtr($this->message($key), $this->replacements($classification, $key === 'partial_work'));
     }

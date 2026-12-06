@@ -36,6 +36,8 @@ use Throwable;
  */
 class AiManager
 {
+    private const EMBEDDING_PREPARATION_VERSION = 1;
+
     /**
      * Drivers incluidos en la aplicación: Ollama (SCRUM-156) y Gemini (SCRUM-157).
      *
@@ -151,7 +153,11 @@ class AiManager
      */
     public function embedQuery(string $text, ?array $only = null): array
     {
-        $text = $this->sanitizer->clean($text);
+        $text = $this->sanitizer->cleanEvidenceField($text);
+
+        if ($text === null) {
+            throw new AiProviderException('La consulta no contiene texto utilizable para embeddings.', AiProviderException::INVALID_RESPONSE);
+        }
 
         return $this->firstAvailable(
             'embeddings',
@@ -179,20 +185,45 @@ class AiManager
      */
     public function embedDocument(string $text, ?string $title = null, ?array $only = null): array
     {
-        $text = $this->sanitizer->clean($text);
-        $title = $title !== null ? $this->sanitizer->clean($title) : null;
+        $document = $this->prepareEmbeddingDocument($text, $title);
+
+        if ($document === null) {
+            throw new AiProviderException('El documento no contiene texto utilizable para embeddings.', AiProviderException::INVALID_RESPONSE);
+        }
 
         return $this->firstAvailable(
             'embeddings',
             $only,
             fn (AiProvider $provider): array => [
-                'vector' => $provider->embedDocument($text, $title),
+                'vector' => $provider->embedDocument($document['text'], $document['title']),
                 'provider' => $provider->name(),
                 'model' => $provider->embeddingModel(),
                 'key' => $provider->embeddingKey(),
             ],
             'Ningún proveedor de embeddings está disponible.',
         );
+    }
+
+    /**
+     * Prepara los argumentos autorizados del adaptador y su identidad sin contactar a proveedores.
+     *
+     * @return array{text: string, title: ?string, hash: string}|null
+     */
+    public function prepareEmbeddingDocument(string $text, ?string $title = null): ?array
+    {
+        $text = $this->sanitizer->cleanEvidenceField($text);
+
+        if ($text === null) {
+            return null;
+        }
+
+        $title = $title === null ? null : $this->sanitizer->cleanEvidenceField($title);
+        $identity = json_encode(
+            [self::EMBEDDING_PREPARATION_VERSION, $text, $title],
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+        );
+
+        return ['text' => $text, 'title' => $title, 'hash' => hash('sha256', $identity)];
     }
 
     /**

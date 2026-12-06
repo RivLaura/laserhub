@@ -1,5 +1,5 @@
 {
-    "description": "Banco de calibración del criterio de relevancia (SCRUM-203). Armado con los escenarios de AiExperienceSeeder y la tabla de casos de docs/ai/criterio-de-relevancia.md. expected_status es el comportamiento correcto; expected_titles, el comienzo de los títulos que deben ser evidencia (hits). known_gap marca los casos en que el comportamiento actual (búsqueda vectorial apagada) no coincide: son la línea de base de la calibración. Lo usan CalibrationBankTest y ai:benchmark. No confundir con banco-preguntas.json (copia de TifTEST, TopicGuardTest).",
+    "description": "Banco de calibración del criterio de relevancia (SCRUM-203). Armado con los escenarios de AiExperienceSeeder y la tabla de casos de docs/ai/criterio-de-relevancia.md. expected_status es el comportamiento correcto; expected_titles, el comienzo de los títulos que deben ser evidencia (hits). known_gap es opcional y queda reservado para discrepancias documentadas. SCRUM-229 exige coincidencia directa en los dos casos antes marcados. Lo usan CalibrationBankTest y ai:benchmark. No confundir con banco-preguntas.json (copia de TifTEST, TopicGuardTest).",
     "questions": [
         {"question": "parámetros para grabar madera de pino con diodo", "category": "con_evidencia", "expected_status": "community", "expected_titles": ["Grabado fotográfico en madera de pino"]},
         {"question": "marcar acero inoxidable con láser de fibra", "category": "con_evidencia", "expected_status": "community", "expected_titles": ["Marcado láser en acero inoxidable"]},
@@ -39,7 +39,7 @@
         {"question": "grabar madera de roble", "category": "material_sin_experiencias", "expected_status": "insufficient"},
         {"question": "marcar aluminio con fibra", "category": "material_sin_experiencias", "expected_status": "insufficient"},
         {"question": "cortar papel kraft con diodo", "category": "material_sin_experiencias", "expected_status": "insufficient"},
-        {"question": "cortar policarbonato con CO2", "category": "material_sin_experiencias", "expected_status": "insufficient", "known_gap": true, "note": "Policarbonato no está en el catálogo ni en retrieval.materials: sin material detectado, la regla c toma el corte con CO2 de acrílico y de MDF como evidencia parcial (partial / unspecified_material) en lugar de informar insuficiencia. Limitación documentada en docs/ai/calibracion.md (SCRUM-203)."},
+        {"question": "cortar policarbonato con CO2", "category": "material_sin_experiencias", "expected_status": "insufficient", "note": "SCRUM-229: el material explícito fuera del catálogo exige evidencia pertinente."},
 
         {"question": "¿cómo grabar un video para YouTube?", "category": "fuera_de_tema", "expected_status": "out_of_scope"},
         {"question": "receta de torta de chocolate", "category": "fuera_de_tema", "expected_status": "out_of_scope"},
@@ -54,7 +54,7 @@
         {"question": "¿cada cuánto hay que limpiar la lente del láser?", "category": "conceptual", "expected_status": "insufficient"},
         {"question": "¿qué es el overscan?", "category": "conceptual", "expected_status": "insufficient"},
         {"question": "¿qué protección ocular necesito para un láser?", "category": "conceptual", "expected_status": "insufficient"},
-        {"question": "¿qué es el grabado láser?", "category": "conceptual", "expected_status": "insufficient", "known_gap": true, "note": "Pregunta de concepto que nombra un tipo de trabajo: la regla c toma todos los grabados como evidencia parcial (partial / unspecified_material). Limitación documentada en docs/ai/calibracion.md (SCRUM-203)."},
+        {"question": "¿qué es el grabado láser?", "category": "conceptual", "expected_status": "insufficient", "note": "SCRUM-229: nombrar un trabajo dentro de una definición no acredita evidencia comunitaria."},
 
         {"question": "cortar trupán de 6 mm con CO2", "category": "sinonimos", "expected_status": "community", "expected_titles": ["Corte de MDF"]},
         {"question": "cortar fibropanel con CO2", "category": "sinonimos", "expected_status": "community", "expected_titles": ["Corte de MDF"]},

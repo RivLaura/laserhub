@@ -83,13 +83,28 @@ function assistantWidgetRevision(User $user, bool $approved = false): Experience
  *
  * @param  class-string<Seeder>  $seeder
  */
-function assistantWidgetFake(string|Throwable $chatResponse = 'Respuesta sin cifras [E1]', string $seeder = AiExperienceSeeder::class): FakeAiProvider
+function assistantWidgetFake(string|Throwable|null $chatResponse = null, string $seeder = AiExperienceSeeder::class): FakeAiProvider
 {
     Storage::fake('experience_photos');
     test()->seed($seeder);
     config(['ai.fallback_provider' => null, 'ai.provider_cooldown_seconds' => 0]);
 
-    $fake = new FakeAiProvider(name: 'falso', chatResponse: $chatResponse);
+    $fake = $chatResponse !== null
+        ? new FakeAiProvider(name: 'falso', chatResponse: $chatResponse)
+        : new class(name: 'falso') extends FakeAiProvider
+        {
+            public function chat(string $system, array $messages): string
+            {
+                parent::chat($system, $messages);
+                $firstBlock = explode("\n\n", $messages[0]['content'], 2)[0];
+
+                if (preg_match('/^Resultado: ([^\r\n]+)/m', $firstBlock, $result) === 1) {
+                    return json_encode([['community', 'E1', 'result', null, 'text', $result[1], null]], JSON_THROW_ON_ERROR);
+                }
+
+                return '[]';
+            }
+        };
     app(AiManager::class)->extend('falso', fn (array $config) => $fake);
     config(['ai.provider' => 'falso']);
 
@@ -333,7 +348,7 @@ it('una consulta con evidencia muestra notice, answer y disclaimer, en ese orden
         config('ai.messages.community'),
         'data-assistant-block="answer"',
         // SCRUM-197: la cita [E1] ahora es un enlace a su fuente, así que el texto ya no sigue de corrido.
-        'Respuesta sin cifras',
+        'Resultado: Excelente detalle en tonos medios.',
         'data-assistant-block="disclaimer"',
         config('ai.messages.disclaimer'),
     ]);
@@ -347,7 +362,7 @@ it('una consulta con evidencia muestra notice, answer y disclaimer, en ese orden
     expect($messages)->toHaveCount(2)
         ->and($messages[1]['role'])->toBe('assistant')
         ->and($messages[1]['result']['status'])->toBe('community')
-        ->and($messages[1]['result']['answer'])->toBe('Respuesta sin cifras [E1]');
+        ->and($messages[1]['result']['answer'])->toBe('Resultado: Excelente detalle en tonos medios. Las zonas oscuras se carbonizan ligeramente y dan contraste. Los blancos puros quedan sin marcar. [E1]');
 
     // Una consulta por vez: el modelo recibe un solo mensaje, aunque el panel tenga varios.
     expect($fake->chatCalls)->toHaveCount(1)
@@ -389,10 +404,23 @@ it('con la IA caída muestra el aviso de no disponible y el resto de la página 
         ->assertSeeLivewire('assistant');
 });
 
-it('muestra escapado un answer con HTML', function () {
-    assistantWidgetFake('<script>alert("xss")</script> Respuesta <b>sin</b> cifras [E1]');
+function assistantWidgetWithStoredAnswer(string $answer): Testable
+{
+    assistantWidgetFake();
+    $user = assistantWidgetUser();
+    $result = app(ChatbotService::class)->ask('grabar madera de pino con diodo');
+    expect($result['origin'])->toBe('community_context');
 
-    assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo')
+    session()->put('assistant.messages.'.$user->id, [
+        ['role' => 'user', 'content' => $result['question']],
+        ['role' => 'assistant', 'result' => [...$result, 'answer' => $answer]],
+    ]);
+
+    return Livewire::actingAs($user)->test('assistant');
+}
+
+it('muestra escapado un answer con HTML', function () {
+    assistantWidgetWithStoredAnswer('<script>alert("xss")</script> Respuesta <b>sin</b> cifras [E1]')
         ->assertDontSee('<script>alert("xss")</script>', false)
         ->assertDontSee('<b>sin</b>', false)
         // SCRUM-171: el answer pasa por Markdown con html_input escape, que escapa < y > (las comillas dentro del
@@ -506,7 +534,7 @@ it('conserva los mensajes en la sesión al volver a montar el widget', function 
     Livewire::actingAs($user)->test('assistant')
         ->assertSee('grabar madera de pino con diodo')
         // SCRUM-197: la cita [E1] es un enlace a su fuente.
-        ->assertSee('Respuesta sin cifras')
+        ->assertSee('Resultado: Excelente detalle en tonos medios.')
         ->assertSeeHtml('data-assistant-citation="E1">[E1]</a>')
         ->assertSet('pendingQuestion', null);
 });
@@ -535,7 +563,7 @@ it('Limpiar vacía la lista de mensajes y la sesión', function () {
         ->assertSet('messages', [])
         ->assertSet('question', '')
         // SCRUM-197: sin la cita, que ahora es un enlace (con el texto completo la aserción no probaría nada).
-        ->assertDontSee('Respuesta sin cifras');
+        ->assertDontSee('Resultado: Excelente detalle en tonos medios.');
 
     expect(session()->has('assistant.messages.'.$user->id))->toBeFalse();
 
@@ -858,7 +886,7 @@ it('community_context: respaldada, con el orientation_label y el ícono de comun
 
     assistantWidgetSeeInOrder($component, [
         // SCRUM-197: sin la cita [E1], que ahora es un enlace a su fuente.
-        $result['notice'], $result['orientation_label'], 'Respuesta sin cifras', $result['sources_label'], $result['disclaimer'],
+        $result['notice'], $result['orientation_label'], 'Resultado: Excelente detalle en tonos medios.', $result['sources_label'], $result['disclaimer'],
     ]);
 });
 
@@ -954,15 +982,13 @@ it('si el orientation_label viene null no muestra nada en su lugar', function ()
 
     Livewire::actingAs($user)->test('assistant')
         // SCRUM-197: sin la cita [E1], que ahora es un enlace a su fuente.
-        ->assertSee('Respuesta sin cifras')
+        ->assertSee('Resultado: Excelente detalle en tonos medios.')
         ->assertDontSeeHtml('data-assistant-block="orientation-label"')
         ->assertDontSee((string) config('ai.messages.labels.community_answer'));
 });
 
 it('formatea las listas del answer y sigue escapando el HTML', function () {
-    assistantWidgetFake("Pasos sin cifras [E1]:\n\n- limpiar la madera\n- probar en descarte\n\n<b>sin HTML</b>");
-
-    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+    $component = assistantWidgetWithStoredAnswer("Pasos sin cifras [E1]:\n\n- limpiar la madera\n- probar en descarte\n\n<b>sin HTML</b>");
 
     expect(assistantWidgetLastResult($component)['origin'])->toBe('community_context');
 
@@ -980,9 +1006,7 @@ function assistantWidgetAnswerHtml(Testable $component): string
 }
 
 it('un enlace Markdown del answer queda como su texto, sin <a ni href', function () {
-    assistantWidgetFake('Mirá la guía [acá](https://evil.example/guia) y <https://evil.example/auto> [E1]');
-
-    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+    $component = assistantWidgetWithStoredAnswer('Mirá la guía [acá](https://evil.example/guia) y <https://evil.example/auto> [E1]');
     $answer = assistantWidgetAnswerHtml($component);
 
     // SCRUM-197: el único enlace que puede quedar es la cita [E1], hacia su fuente dentro del panel. La URL suelta
@@ -994,9 +1018,7 @@ it('un enlace Markdown del answer queda como su texto, sin <a ni href', function
 });
 
 it('una imagen Markdown del answer no genera <img', function () {
-    assistantWidgetFake('Antes ![x](https://evil.example/t.png) después [E1]');
-
-    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+    $component = assistantWidgetWithStoredAnswer('Antes ![x](https://evil.example/t.png) después [E1]');
     $answer = assistantWidgetAnswerHtml($component);
 
     // SCRUM-197: sin la cita [E1], que ahora es un enlace a su fuente.
@@ -1007,18 +1029,14 @@ it('una imagen Markdown del answer no genera <img', function () {
 });
 
 it('conserva los saltos de línea simples del answer', function () {
-    assistantWidgetFake("Primera línea sin cifras [E1]\nSegunda línea sin cifras");
-
-    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+    $component = assistantWidgetWithStoredAnswer("Primera línea sin cifras [E1]\nSegunda línea sin cifras");
 
     // SCRUM-197: la cita [E1] es un enlace a su fuente.
     expect(assistantWidgetAnswerHtml($component))->toMatch('/Primera línea sin cifras <a [^>]*>\[E1\]<\/a><br>\s*Segunda línea sin cifras/');
 });
 
 it('el answer solo conserva las etiquetas permitidas', function () {
-    assistantWidgetFake("# Título sin cifras [E1]\n\n**negrita** y *cursiva* y `código` y ~~tachado~~\n\n> cita\n\n```\nbloque\n```\n\n1. uno\n2. dos");
-
-    $component = assistantWidgetConsult(Livewire::actingAs(assistantWidgetUser())->test('assistant'), 'grabar madera de pino con diodo');
+    $component = assistantWidgetWithStoredAnswer("# Título sin cifras [E1]\n\n**negrita** y *cursiva* y `código` y ~~tachado~~\n\n> cita\n\n```\nbloque\n```\n\n1. uno\n2. dos");
     $answer = assistantWidgetAnswerHtml($component);
 
     expect($answer)->toContain('<strong>negrita</strong>')

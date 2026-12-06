@@ -5,6 +5,7 @@ use App\Models\ExperienceEmbedding;
 use App\Services\Ai\AiManager;
 use App\Services\Ai\EvidenceStatus;
 use App\Services\Ai\Exceptions\AiProviderException;
+use App\Services\Ai\Knowledge\RevisionTechnicalText;
 use App\Services\Ai\RagService;
 use App\Services\Ai\Retrieval\HybridRetriever;
 use App\Services\Ai\Retrieval\StructuredRetriever;
@@ -58,13 +59,20 @@ function hybridIndex(string $titleStart, float $similarity, string $provider = '
     $experience = hybridExperience($titleStart);
     $vector = [$similarity, sqrt(max(0.0, 1 - $similarity ** 2)), 0.0];
 
+    $revision = $experience->latestRevision()->with(RevisionTechnicalText::eagerLoads())->firstOrFail();
+    $document = app(AiManager::class)->prepareEmbeddingDocument(
+        app(RevisionTechnicalText::class)->technical($revision),
+        $revision->title,
+    );
+    expect($document)->not->toBeNull();
+
     ExperienceEmbedding::query()->create([
-        'experience_revision_id' => $experience->latestRevision?->id,
+        'experience_revision_id' => $revision->id,
         'provider' => $provider,
         'model' => $model,
         'dimensions' => 3,
         'vector' => $vector,
-        'content_hash' => str_repeat('0', 64),
+        'content_hash' => $document['hash'],
     ]);
 
     return (int) $experience->id;

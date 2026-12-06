@@ -327,9 +327,11 @@ test('las reglas de acceso no cambian según el proveedor', function (string $qu
     $this->seed(AiExperienceSeeder::class);
     config(['ai.provider_cooldown_seconds' => 0]);
 
+    $answer = json_encode([['community', 'E1', 'result', null, 'text', 'Excelente detalle en tonos medios. Las zonas oscuras se carbonizan ligeramente y dan contraste. Los blancos puros quedan sin marcar.', null]], JSON_THROW_ON_ERROR);
+
     Http::fake([
-        '*/interactions' => Http::response(contingencyGeminiAnswer('Según [E1], conviene probar primero en un retazo.')),
-        '*/api/chat' => Http::response(contingencyOllamaAnswer('Según [E1], conviene probar primero en un retazo.')),
+        '*/interactions' => Http::response(contingencyGeminiAnswer($answer)),
+        '*/api/chat' => Http::response(contingencyOllamaAnswer($answer)),
     ]);
 
     $gemini = contingencyAskWith('gemini', $question);

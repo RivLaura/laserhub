@@ -2,9 +2,12 @@
 
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
+use App\Models\LaserTechnology;
+use App\Models\Material;
 use App\Models\Moderation;
 use App\Models\Photo;
 use App\Models\User;
+use App\Models\WorkType;
 use App\Services\Ai\Knowledge\RevisionTechnicalText;
 use Database\Seeders\AiExperienceSeeder;
 use Illuminate\Support\Facades\DB;
@@ -207,6 +210,32 @@ test('summary() devuelve las claves esperadas y los mismos parámetros que param
         ])
         ->and($summary['parameters'])->toBe(technicalText()->parameterLines($revision))
         ->and($summary['parameters'])->toHaveCount(3);
+});
+
+test('la proyección de cobertura solo conserva componentes presentes en los campos seleccionados', function () {
+    $revision = new ExperienceRevision([
+        'title' => 'Ficha de objeto sintético', 'description' => 'Descripción sintética',
+        'material_variant' => 'Variante A', 'design_characteristics' => 'Forma A',
+    ]);
+    $revision->setRelation('material', new Material(['name' => 'Sustrato A']));
+    $revision->setRelation('workType', new WorkType(['name' => 'Corte']));
+    $revision->setRelation('laserTechnology', new LaserTechnology(['name' => 'Técnica A']));
+    $revision->setRelation('machine', null);
+    $revision->setRelation('software', null);
+    $revision->setRelation('technicalParameters', collect());
+    $revision->setRelation('hatchConfigurations', collect());
+    $technical = technicalText();
+    $fields = $technical->contextFields($revision);
+    $selected = array_intersect_key($fields, array_flip(['material', 'work_type']));
+
+    expect($technical->coverageFacts($revision, $selected))->toMatchArray([
+        'material' => 'Sustrato A', 'variant' => 'Variante A', 'work_type' => 'Corte',
+        'technology' => null, 'description' => '', 'title' => '', 'design' => '',
+    ])->and($technical->technical($revision))->toBe(implode("\n", array_map($technical->fieldLine(...), $fields)));
+
+    $selected['material']['value'] = 'Sustrato A ([correo omitido])';
+
+    expect($technical->coverageFacts($revision, $selected))->toMatchArray(['variant' => '', 'variant_unavailable' => true]);
 });
 
 test('es determinista', function () {

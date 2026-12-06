@@ -5,7 +5,7 @@ use App\Services\Ai\EvidenceStatus;
 use Database\Seeders\AiExperienceSeeder;
 use Illuminate\Support\Facades\Storage;
 
-const NOTICE_KEYS = ['community', 'partial_work', 'partial_technology', 'partial_generic_material', 'partial_unspecified_material', 'insufficient', 'no_experiences'];
+const NOTICE_KEYS = ['community', 'community_alternative', 'partial_work', 'partial_technology', 'partial_generic_material', 'partial_unspecified_material', 'partial_split_match', 'partial_incomplete_coverage', 'insufficient', 'no_experiences'];
 
 /**
  * Clasificación armada a mano, con los campos de EvidenceStatus::classify().
@@ -39,6 +39,12 @@ test('community', function () {
     expect(noticeFor(classificationFor(EvidenceStatus::COMMUNITY)))->toBe(config('ai.messages.community'));
 });
 
+test('el aviso comunitario identifica la alternativa que tiene respaldo', function () {
+    $classification = classificationFor(EvidenceStatus::COMMUNITY, details: ['covered_alternative' => 'cortar alfa']);
+
+    expect(noticeFor($classification))->toBe('La comunidad tiene experiencias que respaldan esta opción: cortar alfa.');
+});
+
 test('partial por tipo de trabajo', function () {
     expect(noticeFor(classificationFor(EvidenceStatus::PARTIAL, reason: 'work', details: ['work_requested' => 'Corte', 'work_found' => 'Grabado'])))
         ->toBe('Respaldo parcial: hay experiencias de grabado, pero no de corte. Sus valores no son trasladables al trabajo que pediste.');
@@ -48,6 +54,21 @@ test('partial por tecnología', function () {
     expect(noticeFor(classificationFor(EvidenceStatus::PARTIAL, reason: 'technology', details: ['technology' => 'CO2'])))
         ->toContain('ninguna indica usar CO2.');
 });
+
+test('el aviso describe la limitación del respaldo', function (string $reason, string $expected) {
+    $notice = noticeFor(classificationFor(EvidenceStatus::PARTIAL, reason: $reason));
+
+    expect($notice)->toBe($expected);
+})->with([
+    'coincidencias repartidas' => [
+        EvidenceStatus::REASON_SPLIT_MATCH,
+        'Respaldo parcial: la tecnología y el tipo de trabajo pedidos aparecen en experiencias distintas. Ninguna reúne ambos criterios.',
+    ],
+    'cobertura incompleta' => [
+        EvidenceStatus::REASON_INCOMPLETE_COVERAGE,
+        'Respaldo parcial: las experiencias disponibles solo respaldan una parte de lo pedido o no permiten comprobar todas las combinaciones.',
+    ],
+]);
 
 test('partial por material genérico', function () {
     expect(noticeFor(classificationFor(EvidenceStatus::PARTIAL, reason: 'generic_material', details: ['material' => 'Madera', 'materials_found' => ['Madera (Pino, 3 mm)']])))
