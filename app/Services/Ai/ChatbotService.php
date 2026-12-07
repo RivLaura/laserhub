@@ -232,7 +232,13 @@ class ChatbotService
             default => self::HEALTH_UNAVAILABLE,
         };
 
-        $notice = config("ai.messages.health.{$status}");
+        $noticeKey = $status;
+        if ($status === self::HEALTH_DEGRADED && array_any($providers, fn (array $provider): bool => $provider['role'] === 'fallback'
+            && $provider['configured'] && $provider['reachable'] && ! $provider['cooling_down'])) {
+            $noticeKey = 'degraded_fallback';
+        }
+
+        $notice = config("ai.messages.health.{$noticeKey}");
 
         return [
             'status' => $status,

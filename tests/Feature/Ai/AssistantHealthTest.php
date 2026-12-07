@@ -18,6 +18,8 @@ use Tests\Support\FakeAiProvider;
  */
 
 const HEALTH_FAKE_KEY = 'clave-falsa-de-test';
+const HEALTH_LIMITED_NOTICE = 'El asistente de Inteligencia Artificial presenta una disponibilidad limitada. Algunas consultas podrían no completarse en este momento.';
+const HEALTH_FALLBACK_NOTICE = 'El proveedor principal presenta inconvenientes. El asistente dispone de un proveedor alternativo para atender las consultas.';
 
 beforeEach(function () {
     Http::preventStrayRequests();
@@ -73,30 +75,53 @@ test('el principal falla y el alternativo responde: degraded, 200', function () 
     $response = healthGet()->assertOk();
 
     expect($response->json('status'))->toBe(ChatbotService::HEALTH_DEGRADED)
-        ->and($response->json('notice'))->toBe(config('ai.messages.health.degraded'))
+        ->and($response->json('notice'))->toBe(HEALTH_FALLBACK_NOTICE)
         ->and($response->json('providers.0.reachable'))->toBeFalse()
         ->and($response->json('providers.0.detail'))->toBe('Gemini respondió HTTP 503.')
         ->and($response->json('providers.1.reachable'))->toBeTrue();
 });
 
-test('el principal responde pero está en pausa: degraded', function () {
-    healthFake();
-    // Una falla reintentable real del chat pone a Gemini en pausa.
-    Http::fake(['*/interactions' => Http::response([], 503)]);
+test('con el principal alcanzable pero en pausa el aviso refleja la disponibilidad del alternativo', function (?bool $fallbackReachable, bool $fallbackCoolingDown, string $notice) {
+    $this->freezeTime();
+    config(['ai.fallback_provider' => $fallbackReachable === null ? null : 'ollama']);
+    healthFake(ollama: $fallbackReachable ?? false);
+    Http::fake([
+        '*/interactions' => Http::response([], 503),
+        '*/api/chat' => Http::response([], 503),
+    ]);
 
-    try {
-        app(AiManager::class)->chat('sistema', [['role' => 'user', 'content' => 'hola']], ['gemini']);
-    } catch (AiProviderException) {
-        // Esperado: Gemini falló y quedó en pausa.
+    $manager = app(AiManager::class);
+    expect($manager->isCoolingDown('gemini'))->toBeFalse()
+        ->and($manager->isCoolingDown('ollama'))->toBeFalse();
+
+    $messages = [['role' => 'user', 'content' => 'hola']];
+    expect(fn () => $manager->chat('sistema', $messages, ['gemini']))->toThrow(AiProviderException::class);
+    if ($fallbackCoolingDown) {
+        expect(fn () => $manager->chat('sistema', $messages, ['ollama']))->toThrow(AiProviderException::class);
     }
 
     $response = healthGet()->assertOk();
 
-    expect(app(AiManager::class)->isCoolingDown('gemini'))->toBeTrue()
-        ->and($response->json('status'))->toBe(ChatbotService::HEALTH_DEGRADED)
+    expect($response->json('status'))->toBe(ChatbotService::HEALTH_DEGRADED)
+        ->and($response->json('notice'))->toBe($notice)
+        ->and($response->json('providers'))->toHaveCount($fallbackReachable === null ? 1 : 2)
         ->and($response->json('providers.0.reachable'))->toBeTrue()
         ->and($response->json('providers.0.cooling_down'))->toBeTrue();
-});
+
+    if ($fallbackReachable !== null) {
+        expect($response->json('providers.1'))->toMatchArray([
+            'role' => 'fallback',
+            'configured' => true,
+            'reachable' => $fallbackReachable,
+            'cooling_down' => $fallbackCoolingDown,
+        ]);
+    }
+})->with([
+    'sin alternativo configurado' => [null, false, HEALTH_LIMITED_NOTICE],
+    'con alternativo inalcanzable' => [false, false, HEALTH_LIMITED_NOTICE],
+    'con alternativo alcanzable y sin pausa' => [true, false, HEALTH_FALLBACK_NOTICE],
+    'con alternativo alcanzable pero en pausa' => [true, true, HEALTH_LIMITED_NOTICE],
+]);
 
 test('ninguno responde: unavailable, 503, con fuentes disponibles', function () {
     healthFake(gemini: false, ollama: false);
