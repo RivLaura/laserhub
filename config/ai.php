@@ -110,7 +110,8 @@ return [
         // Aun sin IA, la búsqueda de experiencias funciona: el asistente devuelve fuentes.
         'health' => [
             'ok' => 'El asistente de IA está disponible.',
-            'degraded' => 'El asistente de IA funciona con el proveedor de respaldo: las respuestas pueden tardar más de lo habitual.',
+            'degraded' => 'El asistente de Inteligencia Artificial presenta una disponibilidad limitada. Algunas consultas podrían no completarse en este momento.',
+            'degraded_fallback' => 'El proveedor principal presenta inconvenientes. El asistente dispone de un proveedor alternativo para atender las consultas.',
             'unavailable' => 'El asistente de IA no está disponible en este momento. Igual podés consultar: te mostramos las experiencias aprobadas que coinciden, sin redacción de la IA.',
         ],
 
