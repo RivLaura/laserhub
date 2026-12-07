@@ -62,6 +62,7 @@ test('user can delete their account', function () {
 
 test('correct password must be provided to delete account', function () {
     $user = User::factory()->create();
+    $originalPassword = $user->getAuthPassword();
 
     $this->actingAs($user);
 
@@ -71,5 +72,24 @@ test('correct password must be provided to delete account', function () {
 
     $response->assertHasErrors(['password']);
 
-    expect($user->fresh())->not->toBeNull();
+    expect($user->fresh()?->getAuthPassword())->toBe($originalPassword);
+});
+
+test('account cannot be deleted after it loses email verification', function () {
+    $user = User::factory()->create();
+    $originalPassword = $user->getAuthPassword();
+
+    $this->actingAs($user);
+
+    $component = Livewire::test('pages::settings.delete-user-modal');
+
+    $user->forceFill(['email_verified_at' => null])->save();
+
+    $component
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertForbidden();
+
+    expect($user->fresh()?->getAuthPassword())->toBe($originalPassword);
+    expect(auth()->id())->toBe($user->id);
 });

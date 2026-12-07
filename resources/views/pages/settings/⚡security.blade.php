@@ -1,9 +1,10 @@
 <?php
 
 use App\Concerns\PasswordValidationRules;
+use App\Models\User;
 use Flux\Flux;
+use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
@@ -30,24 +31,37 @@ new #[Title('Configuración de seguridad')] class extends Component {
     /**
      * Update the password for the currently authenticated user.
      */
-    public function updatePassword(): void
+    public function updatePassword(RequirePassword $requirePassword): void
     {
         try {
+            $user = Auth::guard('web')->user();
+
+            abort_unless($user instanceof User, 401);
+            abort_unless($user->hasVerifiedEmail(), 403);
+
+            $request = clone request();
+            $request->headers->set('Accept', 'application/json');
+
+            if (! $request->hasSession()) {
+                $request->setLaravelSession(app('session.store'));
+            }
+
+            abort_if(
+                $requirePassword->handle($request, static fn (): null => null) !== null,
+                423,
+                __('Password confirmation required.'),
+            );
+
             $validated = $this->validate([
                 'current_password' => $this->currentPasswordRules(),
                 'password' => $this->passwordRules(),
             ]);
-        } catch (ValidationException $e) {
+            $user->update([
+                'password' => $validated['password'],
+            ]);
+        } finally {
             $this->reset('current_password', 'password', 'password_confirmation');
-
-            throw $e;
         }
-
-        Auth::user()->update([
-            'password' => $validated['password'],
-        ]);
-
-        $this->reset('current_password', 'password', 'password_confirmation');
 
         Flux::toast(variant: 'success', text: __('Password updated.'));
     }
