@@ -16,14 +16,20 @@ use App\Services\Ai\AiManager;
 use App\Services\Ai\EmbeddingService;
 use App\Services\Ai\Exceptions\AiProviderException;
 use Database\Seeders\AiExperienceSeeder;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Queue\MaxAttemptsExceededException;
+use Illuminate\Queue\WorkerOptions;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Tests\Support\FakeAiProvider;
 
 /*
@@ -269,7 +275,7 @@ test('con una cola distinta de sync se encola el job y no se indexa en línea', 
 
     Queue::assertPushed(IndexExperienceEmbedding::class, fn (IndexExperienceEmbedding $job): bool => $job->experienceId === $experience->id
         && $job->connection === 'database'
-        && $job->tries === 3
+        && $job->maxExceptions === 3
         && $job->backoff === 60);
 
     expect(indexedRevisionIds($experience))->toBe([])
@@ -289,6 +295,10 @@ test('el job indexa, y lanza para reintentar si fallan todos los proveedores', f
 
     expect(fn () => app()->call([new IndexExperienceEmbedding($experience->id), 'handle']))
         ->toThrow(RuntimeException::class, "experiencia {$experience->id}");
+
+    $lock = Cache::store('database')->lock("ai:embeddings:experience:{$experience->id}", 30);
+    expect($lock->get())->toBeTrue();
+    $lock->release();
 });
 
 test('el job no lanza si la experiencia no es publicable o ya no existe', function () {
@@ -309,4 +319,258 @@ test('los cambios que no tocan status no sincronizan', function () {
 
     expect(indexedRevisionIds($experience))->toBe([])
         ->and($this->uno->embedCalls)->toBe([]);
+});
+
+test('la conexión dedicada publica en su propia cola y conserva la reserva de database', function () {
+    Queue::fake();
+    config([
+        'ai.embeddings.queue_connection' => 'embeddings',
+        'queue.connections.database.retry_after' => 91,
+        'queue.connections.embeddings.retry_after' => 241,
+    ]);
+
+    $experience = approvePending();
+
+    Queue::assertPushedOn('embeddings', IndexExperienceEmbedding::class, fn (IndexExperienceEmbedding $job): bool => $job->experienceId === $experience->id
+        && $job->connection === 'embeddings'
+        && ! property_exists($job, 'timeout'));
+    expect(config('queue.connections.database.retry_after'))->toBe(91)
+        ->and(config('queue.connections.embeddings.retry_after'))->toBe(241)
+        ->and($this->uno->embedCalls)->toBe([]);
+});
+
+test('la contención preserva el job que indexa la revisión nueva y la repetición evita HTTP', function () {
+    config([
+        'ai.embeddings.auto_generate' => false,
+        'ai.embeddings.lock_wait_seconds' => 5,
+        'ai.embeddings.lock_seconds' => 225,
+    ]);
+    $origin = now()->startOfSecond();
+    $this->travelTo($origin);
+    Sleep::fake(true, true);
+    $experience = approvePending();
+    $old = latestRevisionOf($experience);
+    $first = new IndexExperienceEmbedding($experience->id);
+    $second = new IndexExperienceEmbedding($experience->id);
+    $cache = Cache::store('database');
+    $owner = $cache->lock("ai:embeddings:experience:{$experience->id}", 225);
+    $queue = Queue::connection('embeddings');
+    $worker = app('queue.worker')->setCache($cache);
+    $queue->push($second, '', 'embeddings');
+
+    expect($owner->get())->toBeTrue();
+
+    try {
+        $revision = app(ResubmitApprovedExperience::class)->execute($experience->user, $old, [
+            'observations' => 'Se repitió el corte con otra lente.',
+        ]);
+        app(StorePhoto::class)->execute(
+            $experience->user,
+            $revision,
+            new UploadedFile(database_path('seeders/images/acrilico-corte.jpg'), 'acrilico-corte.jpg', 'image/jpeg', null, true),
+            'Resultado de la nueva prueba',
+            1,
+        );
+        app(SubmitExperienceRevision::class)->execute($experience->user, $revision->refresh());
+        app(ApproveExperienceRevision::class)->execute($this->moderator, $revision->refresh(), 'Aprobada la versión nueva.');
+
+        foreach ([1000, 65750, 130500] as $milliseconds) {
+            $this->travelTo($origin->copy()->addMilliseconds($milliseconds));
+            $reserved = $queue->pop('embeddings');
+            $worker->process('embeddings', $reserved, new WorkerOptions);
+
+            expect($reserved->isReleased())->toBeTrue()
+                ->and($reserved->hasFailed())->toBeFalse()
+                ->and($cache->get('job-exceptions:'.$reserved->uuid()))->toBeNull()
+                ->and($queue->size('embeddings'))->toBe(1);
+        }
+
+        expect($this->uno->embedCalls)->toBe([]);
+        $this->travelTo($origin->copy()->addSeconds(148));
+    } finally {
+        $owner->release();
+        Sleep::fake(false);
+    }
+
+    $this->travelTo($origin->copy()->addMilliseconds(195250));
+    $reserved = $queue->pop('embeddings');
+    $worker->process('embeddings', $reserved, new WorkerOptions);
+    $this->travelBack();
+    app()->call([$first, 'handle']);
+
+    expect(indexedRevisionIds($experience))->toBe([$revision->id])
+        ->and($this->uno->embedCalls)->toHaveCount(1)
+        ->and($queue->size('embeddings'))->toBe(0);
+});
+
+test('la cola conserva tres fallos reales y el backoff aunque la ventana permita más reservas', function () {
+    config(['ai.embeddings.auto_generate' => false]);
+    $experience = approvePending();
+    syncFake(AiProviderException::timeout('uno'));
+    $queue = Queue::connection('embeddings');
+    $worker = app('queue.worker')->setCache(Cache::store('database'));
+    $origin = now()->startOfSecond();
+    $this->travelTo($origin);
+    $queue->push(new IndexExperienceEmbedding($experience->id), '', 'embeddings');
+
+    foreach ([0, 60, 120] as $seconds) {
+        $this->travelTo($origin->copy()->addSeconds($seconds));
+        $reserved = $queue->pop('embeddings');
+        expect(fn () => $worker->process('embeddings', $reserved, new WorkerOptions))
+            ->toThrow(RuntimeException::class, 'Ningún proveedor pudo generar el embedding');
+        expect($reserved->hasFailed())->toBe($seconds === 120);
+
+        if ($seconds < 120) {
+            $this->travel(59)->seconds();
+            expect($queue->pop('embeddings'))->toBeNull();
+        }
+    }
+
+    expect($queue->size('embeddings'))->toBe(0);
+    $this->travelBack();
+});
+
+test('la ventana vencida falla el job antes de llamar a los proveedores', function () {
+    config(['ai.embeddings.auto_generate' => false]);
+    $experience = approvePending();
+    $queue = Queue::connection('embeddings');
+    $worker = app('queue.worker')->setCache(Cache::store('database'));
+    $queue->push(new IndexExperienceEmbedding($experience->id), '', 'embeddings');
+    $this->travel(21)->minutes();
+
+    $reserved = $queue->pop('embeddings');
+    expect(fn () => $worker->process('embeddings', $reserved, new WorkerOptions))
+        ->toThrow(MaxAttemptsExceededException::class);
+    expect($reserved->hasFailed())->toBeTrue()
+        ->and($this->uno->embedCalls)->toBe([])
+        ->and($queue->size('embeddings'))->toBe(0);
+    $this->travelBack();
+});
+
+test('la readquisición contabiliza la terminación abrupta anterior como tercer fallo', function () {
+    config(['ai.embeddings.auto_generate' => false, 'queue.connections.embeddings.retry_after' => 15]);
+    $experience = approvePending();
+    $queue = Queue::connection('embeddings');
+    $cache = Cache::store('database');
+    $worker = app('queue.worker')->setCache($cache);
+    $queue->push(new IndexExperienceEmbedding($experience->id), '', 'embeddings');
+    $abandoned = $queue->pop('embeddings');
+    $cache->put('job-exceptions:'.$abandoned->uuid(), 2, now()->addDay());
+    $cache->put('job-processing:'.$abandoned->uuid(), true, now()->addDay());
+
+    $this->travel(16)->seconds();
+    $reserved = $queue->pop('embeddings');
+
+    expect($reserved->uuid())->toBe($abandoned->uuid());
+    expect(fn () => $worker->process('embeddings', $reserved, new WorkerOptions))
+        ->toThrow(MaxAttemptsExceededException::class);
+    expect($reserved->hasFailed())->toBeTrue()
+        ->and($this->uno->embedCalls)->toBe([])
+        ->and($queue->size('embeddings'))->toBe(0);
+    $this->travelBack();
+});
+
+test('un resultado tardío conserva el vector nuevo incluso en una pasada completa', function (bool $pass) {
+    config(['ai.embeddings.auto_generate' => false]);
+    $experience = approvePending();
+    $old = latestRevisionOf($experience);
+    config([
+        'ai.provider' => 'ollama',
+        'ai.providers.ollama.url' => 'http://ollama.test',
+    ]);
+    $next = null;
+    $currentEmbedding = null;
+
+    Http::fake(['*/api/embed' => function (Request $request) use ($experience, $old, &$next, &$currentEmbedding) {
+        if ($next !== null || ! str_contains($request['input'], $old->title)) {
+            return Http::response(['embeddings' => [[0.0, 1.0, 0.0]]]);
+        }
+
+        $next = app(ResubmitApprovedExperience::class)->execute($experience->user, $old, [
+            'observations' => 'Se repitió el corte con otra lente.',
+        ]);
+        app(StorePhoto::class)->execute(
+            $experience->user,
+            $next,
+            new UploadedFile(database_path('seeders/images/acrilico-corte.jpg'), 'acrilico-corte.jpg', 'image/jpeg', null, true),
+            'Resultado de la nueva prueba',
+            1,
+        );
+        app(SubmitExperienceRevision::class)->execute($experience->user, $next->refresh());
+        app(ApproveExperienceRevision::class)->execute($this->moderator, $next->refresh(), 'Aprobada la versión nueva.');
+        expect(app(EmbeddingService::class)->index($experience->fresh()))->toBe(1);
+        $currentEmbedding = $next->embeddings()->sole();
+
+        return Http::response(['embeddings' => [[1.0, 0.0, 0.0]]]);
+    }]);
+
+    $service = app(EmbeddingService::class);
+
+    if ($pass) {
+        $service->sync();
+    } else {
+        expect($service->index($experience))->toBe(0);
+    }
+
+    expect($currentEmbedding)->not->toBeNull()
+        ->and(indexedRevisionIds($experience))->toBe([$next->id])
+        ->and($next->embeddings()->sole()->getAttributes())->toBe($currentEmbedding->getAttributes())
+        ->and($old->embeddings()->exists())->toBeFalse()
+        ->and($service->hasIndex('ollama', $currentEmbedding->model))->toBeTrue();
+})->with([false, true]);
+
+test('el resultado se descarta si cambia el hash o la publicabilidad sin cambiar la revisión', function (bool $staysPublishable) {
+    config(['ai.embeddings.auto_generate' => false]);
+    $experience = approvePending();
+    $revision = latestRevisionOf($experience);
+    config([
+        'ai.provider' => 'ollama',
+        'ai.providers.ollama.url' => 'http://ollama.test',
+    ]);
+
+    Http::fake(['*/api/embed' => function () use ($experience, $revision, $staysPublishable) {
+        if ($staysPublishable) {
+            $revision->newQuery()->whereKey($revision->id)->update(['title' => 'Corte con documento modificado']);
+        } else {
+            app(DeleteExperience::class)->execute($experience->user, $experience);
+        }
+
+        return Http::response(['embeddings' => [[1.0, 0.0, 0.0]]]);
+    }]);
+
+    expect(app(EmbeddingService::class)->index($experience))->toBe(0)
+        ->and(indexedRevisionIds($experience))->toBe([]);
+    Http::assertSentCount(1);
+})->with([true, false]);
+
+test('si el modo de embeddings no está configurado se indexa en línea', function () {
+    Queue::fake();
+    config(['ai.embeddings.queue_connection' => null]);
+
+    $experience = approvePending();
+
+    Queue::assertNothingPushed();
+    expect(indexedRevisionIds($experience))->toBe([latestRevisionOf($experience)->id])
+        ->and($this->uno->embedCalls)->toHaveCount(1);
+});
+
+test('un job puede recuperarse cuando vence el lock abandonado', function () {
+    config(['ai.embeddings.auto_generate' => false, 'ai.embeddings.lock_wait_seconds' => 0]);
+    $experience = approvePending();
+    $owner = Cache::store('database')->lock("ai:embeddings:experience:{$experience->id}", 10);
+    $job = new IndexExperienceEmbedding($experience->id);
+
+    expect($owner->get())->toBeTrue();
+    expect(fn () => app()->call([$job, 'handle']))->toThrow(LockTimeoutException::class);
+
+    $this->travel(11)->seconds();
+
+    try {
+        app()->call([$job, 'handle']);
+
+        expect(indexedRevisionIds($experience))->toBe([latestRevisionOf($experience)->id])
+            ->and($this->uno->embedCalls)->toHaveCount(1);
+    } finally {
+        $this->travelBack();
+    }
 });

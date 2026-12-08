@@ -47,7 +47,7 @@ class ExperienceEmbeddingObserver implements ShouldHandleEventsAfterCommit
         }
 
         try {
-            $this->embeddings->forget($experience);
+            $this->embeddings->forgetIfNotPublishable($experience);
         } catch (Throwable $e) {
             $this->logFailure($experience, 'deleted', $e);
         }
@@ -73,7 +73,7 @@ class ExperienceEmbeddingObserver implements ShouldHandleEventsAfterCommit
             $fresh = Experience::withTrashed()->find($experience->id);
 
             if ($fresh === null || ! $this->publishable->isPublishable($fresh)) {
-                $this->embeddings->forget($fresh ?? $experience);
+                $this->embeddings->forgetIfNotPublishable($fresh ?? $experience);
 
                 return;
             }
@@ -86,7 +86,11 @@ class ExperienceEmbeddingObserver implements ShouldHandleEventsAfterCommit
                 return;
             }
 
-            IndexExperienceEmbedding::dispatch((int) $fresh->id)->onConnection($connection);
+            $dispatch = IndexExperienceEmbedding::dispatch((int) $fresh->id)->onConnection($connection);
+
+            if ($connection === 'embeddings') {
+                $dispatch->onQueue(config('queue.connections.embeddings.queue'));
+            }
         } catch (Throwable $e) {
             $this->logFailure($experience, $action, $e);
         }

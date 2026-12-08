@@ -28,7 +28,7 @@ Hay un embedding por revisión + proveedor + modelo. Los vectores de modelos dis
 
 - Al indexar una experiencia, los embeddings de sus **revisiones anteriores** (una revisión nueva aprobada reemplaza a la anterior).
 - En cada pasada completa (`generate` o `regenerate`), los de experiencias que **ya no son publicables**: rechazadas, eliminadas o con una revisión nueva sin aprobar.
-- `forget($experience)` borra los de todas sus revisiones (lo usa la sincronización al moderar).
+- La limpieza posterior a moderación o eliminación lógica comprueba bajo bloqueo que la experiencia siga sin ser publicable. `forget($experience)` queda disponible para el borrado explícito.
 
 ## Comandos
 
@@ -69,7 +69,7 @@ SCRUM-193. `App\Observers\ExperienceEmbeddingObserver`, registrado en `AppServic
 | `restored` | Igual que `updated`: si es publicable, la indexa. |
 
 - **Después del commit** (`ShouldHandleEventsAfterCommit`): las Actions de moderación cambian el estado dentro de `DB::transaction`. Si la transacción hace rollback, el índice no se toca.
-- **Sync o cola:** con `AI_EMBEDDINGS_QUEUE=sync` (por defecto) indexa en línea, al terminar la moderación. Con otra conexión encola `App\Jobs\IndexExperienceEmbedding` (3 intentos, 60 s entre cada uno; reintenta si fallaron todos los proveedores) y necesita un worker (`queue:work`). Quitar del índice no necesita la IA: siempre es en línea.
+- **Sync o cola:** con `AI_EMBEDDINGS_QUEUE=sync` (por defecto) indexa en línea, al terminar la moderación. Con otra conexión encola `App\Jobs\IndexExperienceEmbedding` y necesita un worker (`queue:work`). El trabajo admite tres fallos de ejecución con 60 s de backoff y una ventana de reintentos de 20 minutos. Quitar del índice no necesita la IA: siempre es en línea.
 - **Una falla nunca afecta la moderación:** todo está en `try/catch`. Se registra solo `experience_id`, la acción y la clase de la excepción. Si un proveedor falla, la aprobación se completa igual y la experiencia queda sin indexar hasta el próximo `generate`.
 - **Se apaga** con `AI_EMBEDDINGS_AUTO_GENERATE=false` (en los tests está forzado así; `EmbeddingSyncTest` lo activa).
 - **Borrado físico:** la FK de `experience_embeddings` es `restrictOnDelete`, así que `App\Observers\ExperienceEmbeddingCleanup` borra los embeddings **en línea, antes** de borrar una revisión (`ExperienceRevision::deleting`) y antes de un `forceDelete` de la experiencia. Corre siempre, aunque `auto_generate` esté apagado. No puede esperar al commit: con `ShouldHandleEventsAfterCommit` el borrado llegaría primero y la FK lo bloquearía.
@@ -78,6 +78,50 @@ SCRUM-193. `App\Observers\ExperienceEmbeddingObserver`, registrado en `AppServic
 - experiencias que quedaron sin indexar porque el proveedor estaba caído al aprobar;
 - cambios de estado con un update masivo (`Experience::where(...)->update(...)`), que no disparan eventos de Eloquent;
 - cambios de catálogo: renombrar un material, una máquina o un tipo de trabajo cambia el texto técnico (y su hash) sin cambiar el `status` de la experiencia.
+
+## Transporte HTTP de documentos
+
+Gemini y Ollama requieren el endpoint final para `embedDocument()`. El cliente deshabilita redirecciones en esa solicitud y exige estado 2xx antes de leer el vector. El error conserva el estado y la clasificación del proveedor, sin URL, cabeceras, cuerpo ni documento. Las consultas, chat, salud y precarga conservan su política HTTP anterior.
+
+El timeout de conexión forma parte del tiempo total de la transferencia. En embeddings de documentos, cada proveedor tiene un plazo monotónico desde que se prepara el primer handle de cURL. Si Guzzle reenvía el documento, la fábrica del mismo handler aplica el tiempo restante a la transferencia. Cuando queda menos de un milisegundo, el reenvío falla como timeout sin abrir otro handle. Así, los timeouts de 30 s para Gemini y 120 s para Ollama acotan a 150 s el presupuesto nominal acumulado de sus transferencias sucesivas. La preparación local y las operaciones SQL se presupuestan por separado.
+
+## Conexión dedicada y presupuesto candidato
+
+`AI_EMBEDDINGS_QUEUE=sync` es el valor predeterminado. Para el modo asíncrono aprobado se usará `AI_EMBEDDINGS_QUEUE=embeddings`, con la conexión database `embeddings`, cola `embeddings` y reserva `AI_EMBEDDINGS_RETRY_AFTER`. Comparte la tabla configurada de jobs con la conexión general, pero usa otro nombre de cola y reserva propia. Las otras conexiones siguen disponibles para configuraciones existentes y requieren coordinar sus propios límites. El job admite tres fallos de ejecución y usa 60 s de backoff para excepciones. Laravel aplica el timeout explícito del worker porque el job no declara uno. El timeout de Laravel cuenta como excepción. Una terminación abrupta sin ejecutar ese manejador se contabiliza al readquirir la reserva mediante la marca de procesamiento de Laravel. Si el intento aún no es terminal, la fila puede quedar reservada hasta `retry_after`. Los workers dedicados deben compartir `CACHE_STORE=database` y el prefijo de caché para conservar estos contadores entre procesos.
+
+| Componente | Aceptación aislada propuesta | Candidato operativo |
+|---|---:|---:|
+| Timeout total HTTP por proveedor | 2 s | Gemini 30 s, Ollama 120 s |
+| Timeout de conexión | 1 s | Gemini 5 s, Ollama 3 s |
+| Espera de lock (`AI_EMBEDDINGS_LOCK_WAIT_SECONDS`) | 1 s | 5 s |
+| Timeout de worker (`--timeout`) | 8 s | 210 s |
+| Expiración del lock (`AI_EMBEDDINGS_LOCK_SECONDS`) | 12 s | 225 s |
+| Reserva (`AI_EMBEDDINGS_RETRY_AFTER`) | 15 s | 240 s |
+
+El candidato parte de 150 s nominales para dos solicitudes directas sucesivas, más 5 s de espera lógica y un margen local estrictamente menor de 55 s para sostener un timeout de 210 s. El margen incluye arranque, preparación, acceso a caché, SQL y manejo de respuestas. Las expiraciones se cuentan desde eventos distintos: reserva, temporizador del worker y adquisición del lock. Medir esos desfases y mantener márgenes para finalizar antes de que venzan el lock y la reserva.
+
+Configurar `AI_EMBEDDINGS_WORKER_MYSQL_LOCK_WAIT_SECONDS=2` solo en el entorno del grupo dedicado. PDO aplica `SET SESSION innodb_lock_wait_timeout` al abrir cada conexión MySQL, incluidas las reconexiones. Si se usa configuración cacheada, generar un caché separado para estos procesos con esa variable efectiva. El límite opera por espera de lock de fila de InnoDB. Varias esperas pueden acumularse y los locks de metadatos o los bloqueos de red quedan fuera de esa cota. Si MySQL devuelve el error 1205, Laravel revierte la transacción de persistencia, el job libera el lock por experiencia y el worker aplica la política de fallos y backoff. El valor de sesión no modifica la configuración global de MySQL. Mantener desactivada cualquier operación administrativa incompatible mientras se consumen jobs.
+
+### Exclusión y consistencia
+
+Ambos workers deben compartir el almacén database de caché, su tabla de locks y su prefijo. El job adquiere un lock por ID de experiencia antes de leer el estado vigente. Laravel libera el lock por propietario al terminar el callback o ante una excepción. Ante terminación abrupta, el lock vence por TTL. Al superar la espera del lock, el job vuelve a la cola con 60 s de demora. La reserva incrementa `attempts()` y la liberación por contención no incrementa el contador de excepciones. El plazo de 20 minutos queda fijo en el payload al encolar y limita la admisión de nuevos intentos. Un intento ya iniciado conserva el límite del worker. El tercer fallo de ejecución o el vencimiento del plazo termina en `failed_jobs` con el driver de fallidos configurado. El reintento relee la experiencia, la revisión y el hash vigentes. Los payloads anteriores a este cambio conservan sus límites anteriores hasta que se drenen.
+
+HTTP ocurre antes de abrir la transacción. Para escribir se bloquea primero la fila de experiencia, como al publicar, y luego se releen publicabilidad, revisión e identidad preparada. Un resultado obsoleto termina sin escritura ni limpieza. Los vectores válidos obtenidos en esa pasada y la limpieza de revisiones anteriores se confirman juntos. Un proveedor fallido permite guardar los vectores válidos de otros cuando termina la pasada. Si el worker se interrumpe antes de la transacción, vuelve a intentar también los vectores que solo había obtenido en memoria. El índice único existente sigue vigente.
+
+El barrido de `generate` y `regenerate` también relee bajo bloqueo cada experiencia antes de borrar. Estos comandos pueden repetir HTTP que esté haciendo un worker. Programarlos fuera de la ventana de consumo asíncrono y mantener apagado el scheduler durante la activación inicial. Los borrados físicos explícitos conservan sus hooks previos a la FK. Una herramienta administrativa que los ejecute debe pausar y drenar los workers o mantener el bloqueo de la experiencia durante toda su transacción; una limpieza explícita fuera de ese orden podría borrar el vector vigente o interferir con el borrado físico.
+
+### Arranque, reinicio y recuperación
+
+1. Validar con MySQL aislado la contención, la revisión tardía, el límite efectivo, el backoff y la recuperación. Antes del despliegue acordar los valores, confirmar `pcntl`, verificar la tabla de locks y `failed_jobs`, y comprobar que existe un supervisor dedicado con gracia de detención mayor que el timeout del worker. Evitar que los workers generales escuchen la cola `embeddings`.
+2. Desplegar con `sync`. Conservar el scheduler apagado. Cargar la configuración coordinada y comprobarla en el mismo entorno y con el mismo binario PHP que ejecutará el supervisor. Comando candidato, sujeto a autorización operativa:
+
+   ```bash
+   php artisan queue:work embeddings --queue=embeddings --timeout=210 --no-interaction
+   ```
+
+3. Tras aprobar la aceptación y verificar el worker, cambiar el despacho a `embeddings` y recargar la configuración de los productores. Para cambios posteriores de código o plazos, reiniciar solo el grupo dedicado mediante su supervisor. Aplicar detención con señal de terminación y esperar que finalicen los jobs en curso antes de reemplazar los procesos.
+4. Revisar `php artisan queue:failed --no-interaction`. Confirmar que el UUID pertenece a la conexión y cola dedicadas. Una vez resuelta la causa y vencido o liberado el lock, ejecutar `php artisan queue:retry UUID --no-interaction` para ese trabajo y comprobar el resultado. Conservar los fallidos y pendientes como evidencia hasta resolverlos.
+5. Para volver a sync sin solapar productores, pausar temporalmente las operaciones que despachan indexaciones. Mantener el grupo dedicado activo hasta drenar las filas listas, reservadas y diferidas de la cola `embeddings`, incluida la recuperación de fallidos que corresponda. Confirmar el estado desde SQL y detener únicamente ese grupo. Los trabajos reservados o diferidos pueden no verse en un recuento de trabajos listos. Configurar `AI_EMBEDDINGS_QUEUE=sync`, recargar la configuración en todos los productores y reanudar sus operaciones.
 
 ## Búsqueda
 

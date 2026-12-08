@@ -526,6 +526,9 @@ return [
         'auto_generate' => (bool) env('AI_EMBEDDINGS_AUTO_GENERATE', true),
 
         'queue_connection' => env('AI_EMBEDDINGS_QUEUE', 'sync'),
+
+        'lock_seconds' => (int) env('AI_EMBEDDINGS_LOCK_SECONDS', 225),
+        'lock_wait_seconds' => (int) env('AI_EMBEDDINGS_LOCK_WAIT_SECONDS', 5),
     ],
 
 ];

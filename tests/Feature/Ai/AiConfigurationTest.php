@@ -1,6 +1,37 @@
 <?php
 
 use Illuminate\Support\Facades\File;
+use Pdo\Mysql;
+
+test('el límite SQL de embeddings solo se incorpora a MySQL cuando el proceso lo configura', function () {
+    if (! extension_loaded('pdo_mysql')) {
+        $this->markTestSkipped('La opción de sesión requiere PDO MySQL.');
+    }
+
+    $key = 'AI_EMBEDDINGS_WORKER_MYSQL_LOCK_WAIT_SECONDS';
+    $previous = $_SERVER[$key] ?? null;
+
+    try {
+        $_SERVER[$key] = '';
+        $config = require config_path('database.php');
+        expect($config['connections']['mysql']['options'])->not->toHaveKey(Mysql::ATTR_INIT_COMMAND);
+
+        $_SERVER[$key] = '2';
+        $config = require config_path('database.php');
+        expect($config['connections']['mysql']['options'][Mysql::ATTR_INIT_COMMAND])
+            ->toBe('SET SESSION innodb_lock_wait_timeout = 2')
+            ->and($config['connections']['mariadb']['options'])->not->toHaveKey(Mysql::ATTR_INIT_COMMAND);
+
+        $_SERVER[$key] = '0';
+        expect(fn () => require config_path('database.php'))->toThrow(InvalidArgumentException::class);
+    } finally {
+        if ($previous === null) {
+            unset($_SERVER[$key]);
+        } else {
+            $_SERVER[$key] = $previous;
+        }
+    }
+});
 
 test('la configuración de ia carga los proveedores ollama y gemini', function () {
     expect(config('ai.provider'))->toBe('ollama')

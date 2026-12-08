@@ -82,9 +82,12 @@ class EmbeddingService
      */
     public function forget(Experience $experience): void
     {
-        ExperienceEmbedding::query()
-            ->whereIn('experience_revision_id', $experience->revisions()->select('id'))
-            ->delete();
+        $this->removeOldEmbeddings($experience, null);
+    }
+
+    public function forgetIfNotPublishable(Experience $experience): void
+    {
+        $this->reconcileStoredEmbeddings($experience, onlyUnpublishable: true);
     }
 
     /**
@@ -113,26 +116,25 @@ class EmbeddingService
     public function sync(bool $force = false): array
     {
         $report = $this->emptyReport();
-        $current = [];
         $chunk = max(1, (int) config('ai.embeddings.chunk_size', 50));
 
-        $this->publishable->query()->chunkById($chunk, function (Collection $experiences) use ($force, &$report, &$current): void {
+        $this->publishable->query()->chunkById($chunk, function (Collection $experiences) use ($force, &$report): void {
             foreach ($experiences as $experience) {
                 /** @var Experience $experience */
                 $revisionId = $this->indexInto($experience, $force, $report);
 
                 if ($revisionId !== null) {
                     $report['experiences']++;
-                    $current[] = $revisionId;
                 }
             }
         }, 'experiences.id', 'id');
 
-        // Experiencias que ya no son publicables (rechazadas, eliminadas, con una
-        // revisión nueva sin aprobar…): salen del índice.
-        $report['removed'] = ExperienceEmbedding::query()
-            ->when($current !== [], fn ($query) => $query->whereNotIn('experience_revision_id', $current))
-            ->delete();
+        Experience::withTrashed()->whereHas('revisions.embeddings')
+            ->chunkById($chunk, function (Collection $experiences) use (&$report): void {
+                foreach ($experiences as $experience) {
+                    $report['removed'] += $this->reconcileStoredEmbeddings($experience);
+                }
+            });
 
         return $report;
     }
@@ -343,7 +345,7 @@ class EmbeddingService
 
     /**
      * Indexa una experiencia y suma al reporte. Devuelve el id de la revisión vigente
-     * publicable, o null si no es publicable (y entonces la saca del índice).
+     * publicable, o null si dejó de ser publicable o cambió durante la indexación.
      *
      * @param  SyncReport  $report
      */
@@ -352,32 +354,86 @@ class EmbeddingService
         $revision = $this->publishable->revisionFor($experience);
 
         if ($revision === null) {
-            $this->forget($experience);
+            $this->forgetIfNotPublishable($experience);
 
             return null;
         }
 
         $document = $this->prepareDocument($revision);
 
-        if ($document !== null) {
-            $this->indexDocument($experience, $revision, $document, $force, $report);
+        $pending = $document === null ? [] : $this->generateEmbeddings($experience, $revision, $document, $force, $report);
+
+        $hash = $document['hash'] ?? null;
+
+        return $experience->getConnection()->transaction(function () use ($experience, $revision, $hash, $pending, &$report): ?int {
+            // Mismo primer lock que la publicación de revisiones.
+            $fresh = Experience::withTrashed()->lockForUpdate()->find($experience->id);
+            $current = $fresh === null ? null : $this->publishable->revisionFor($fresh);
+
+            if ($fresh === null || $current === null || $current->id !== $revision->id
+                || ($this->prepareDocument($current)['hash'] ?? null) !== $hash) {
+                return null;
+            }
+
+            foreach ($pending as $name => $embedding) {
+                ExperienceEmbedding::query()->updateOrCreate(
+                    ['experience_revision_id' => $current->id, 'provider' => $embedding['provider'], 'model' => $embedding['model']],
+                    [
+                        'dimensions' => count($embedding['vector']),
+                        'vector' => $embedding['vector'],
+                        'content_hash' => $hash,
+                        'metadata' => ['experience_id' => (int) $fresh->id, 'version_number' => (int) $current->version_number],
+                    ],
+                );
+
+                $report['providers'][$name]['written']++;
+                $report['written']++;
+            }
+
+            $this->removeOldEmbeddings($fresh, (int) $current->id);
+
+            return (int) $current->id;
+        });
+    }
+
+    private function reconcileStoredEmbeddings(Experience $experience, bool $onlyUnpublishable = false): int
+    {
+        return $experience->getConnection()->transaction(function () use ($experience, $onlyUnpublishable): int {
+            $fresh = Experience::withTrashed()->lockForUpdate()->find($experience->id);
+
+            if ($fresh === null) {
+                return 0;
+            }
+
+            $current = $this->publishable->revisionFor($fresh);
+
+            if ($onlyUnpublishable && $current !== null) {
+                return 0;
+            }
+
+            return $this->removeOldEmbeddings($fresh, $current === null ? null : (int) $current->id);
+        });
+    }
+
+    private function removeOldEmbeddings(Experience $experience, ?int $keepRevisionId): int
+    {
+        $revisions = $experience->revisions()->select('id');
+
+        if ($keepRevisionId !== null) {
+            $revisions->where('id', '!=', $keepRevisionId);
         }
 
-        // Las revisiones anteriores de la misma experiencia ya no se usan.
-        ExperienceEmbedding::query()
-            ->whereIn('experience_revision_id', $experience->revisions()->where('id', '!=', $revision->id)->select('id'))
-            ->delete();
-
-        return (int) $revision->id;
+        return ExperienceEmbedding::query()->whereIn('experience_revision_id', $revisions)->delete();
     }
 
     /**
      * @param  array{text: string, title: ?string, hash: string}  $document
      * @param  SyncReport  $report
+     * @return array<string, array{provider: string, model: string, vector: array<int, float>}>
      */
-    private function indexDocument(Experience $experience, ExperienceRevision $revision, array $document, bool $force, array &$report): void
+    private function generateEmbeddings(Experience $experience, ExperienceRevision $revision, array $document, bool $force, array &$report): array
     {
-        $hash = $document['hash'];
+        $pending = [];
 
         foreach ($this->ai->embeddingProviders() as $provider) {
             $name = $provider->name();
@@ -385,7 +441,7 @@ class EmbeddingService
             $report['providers'][$name] ??= ['model' => $model, 'written' => 0, 'skipped' => 0, 'failed' => 0];
 
             $stored = $force ? null : $this->embeddingRows($name, $model)
-                ->where(['experience_revision_id' => $revision->id, 'content_hash' => $hash])
+                ->where(['experience_revision_id' => $revision->id, 'content_hash' => $document['hash']])
                 ->first();
 
             if ($stored !== null && $this->vectorFromRow($stored) !== []) {
@@ -395,7 +451,7 @@ class EmbeddingService
             }
 
             try {
-                $embedding = $this->ai->embedDocument($document['text'], $document['title'], [$name]);
+                $pending[$name] = $this->ai->embedDocument($document['text'], $document['title'], [$name]);
             } catch (AiProviderException $e) {
                 // Sin el texto: solo el proveedor y el motivo.
                 Log::warning('No se pudo generar el embedding de una experiencia', [
@@ -404,23 +460,10 @@ class EmbeddingService
                     'reason' => $e->reason,
                 ]);
                 $report['providers'][$name]['failed']++;
-
-                continue;
             }
-
-            ExperienceEmbedding::query()->updateOrCreate(
-                ['experience_revision_id' => $revision->id, 'provider' => $embedding['provider'], 'model' => $embedding['model']],
-                [
-                    'dimensions' => count($embedding['vector']),
-                    'vector' => $embedding['vector'],
-                    'content_hash' => $hash,
-                    'metadata' => ['experience_id' => (int) $experience->id, 'version_number' => (int) $revision->version_number],
-                ],
-            );
-
-            $report['providers'][$name]['written']++;
-            $report['written']++;
         }
+
+        return $pending;
     }
 
     /**
