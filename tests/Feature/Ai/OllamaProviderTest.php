@@ -111,6 +111,45 @@ test('embedDocument aplica el prefijo de documento y devuelve el vector', functi
     Http::assertSent(fn (Request $request): bool => $request['input'] === 'search_document: Grabado en cuero');
 });
 
+test('rechaza una redirección de documento antes de interpretar el vector', function (int $status) {
+    Http::fake(['*' => Http::response(['embeddings' => [[1.0, 0.0]]], $status)]);
+
+    try {
+        ollamaProvider()->embedDocument('Documento sin datos reales');
+        test()->fail('La respuesta 3xx no debe producir un vector.');
+    } catch (AiProviderException $exception) {
+        expect($exception->reason)->toBe('http')
+            ->and($exception->getMessage())->toContain((string) $status)
+            ->not->toContain('Documento sin datos reales');
+    }
+
+    Http::assertSentCount(1);
+})->with([302, 307]);
+
+test('la opción de redirecciones cambia solo para documentos', function () {
+    $redirectsDisabled = [];
+    Http::globalMiddleware(function (callable $handler) use (&$redirectsDisabled): Closure {
+        return function ($request, array $options) use ($handler, &$redirectsDisabled) {
+            $redirectsDisabled[] = ($options['allow_redirects'] ?? null) === false;
+
+            return $handler($request, $options);
+        };
+    });
+    Http::fake([
+        '*/api/chat' => Http::response(['message' => ['content' => 'OK']]),
+        '*/api/tags' => Http::response(ollamaTags('llama3.2', 'nomic-embed-text')),
+        '*' => Http::response(['embeddings' => [[1.0, 0.0]]]),
+    ]);
+
+    ollamaProvider()->embedDocument('Documento');
+    ollamaProvider()->embedQuery('Consulta');
+    ollamaProvider()->chat('Sistema', [['role' => 'user', 'content' => 'Consulta']]);
+    ollamaProvider()->health();
+    ollamaProvider()->warmUp();
+
+    expect($redirectsDisabled)->toBe([true, false, false, false, false, false]);
+});
+
 test('un embedding vacío o inválido lanza una excepción', function (array $body) {
     Http::fake(['*/api/embed' => Http::response($body)]);
 

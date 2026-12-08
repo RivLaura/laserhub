@@ -3,6 +3,15 @@
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
+$workerLockWait = env('AI_EMBEDDINGS_WORKER_MYSQL_LOCK_WAIT_SECONDS');
+$workerLockWaitSeconds = filter_var($workerLockWait, FILTER_VALIDATE_INT, [
+    'options' => ['min_range' => 1, 'max_range' => 1_073_741_824],
+]);
+
+if ($workerLockWait !== null && $workerLockWait !== '' && $workerLockWaitSeconds === false) {
+    throw new InvalidArgumentException('AI_EMBEDDINGS_WORKER_MYSQL_LOCK_WAIT_SECONDS debe ser un entero de MySQL mayor que cero.');
+}
+
 return [
 
     /*
@@ -61,6 +70,9 @@ return [
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                Mysql::ATTR_INIT_COMMAND => $workerLockWaitSeconds !== false
+                    ? 'SET SESSION innodb_lock_wait_timeout = '.$workerLockWaitSeconds
+                    : null,
             ]) : [],
         ],
 

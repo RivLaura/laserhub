@@ -188,6 +188,44 @@ test('embedDocument usa el título o none', function (?string $title, string $ex
     'sin título' => [null, 'title: none | text: Grabado en cuero'],
 ]);
 
+test('rechaza una redirección de documento antes de interpretar el vector', function (int $status) {
+    Http::fake(['*' => Http::response(geminiEmbedding(), $status)]);
+
+    try {
+        geminiProvider()->embedDocument('Documento sin datos reales');
+        test()->fail('La respuesta 3xx no debe producir un vector.');
+    } catch (AiProviderException $exception) {
+        expect($exception->reason)->toBe('http')
+            ->and($exception->getMessage())->toContain((string) $status)
+            ->not->toContain('Documento sin datos reales');
+    }
+
+    Http::assertSentCount(1);
+})->with([302, 307]);
+
+test('la opción de redirecciones cambia solo para documentos', function () {
+    $redirectsDisabled = [];
+    Http::globalMiddleware(function (callable $handler) use (&$redirectsDisabled): Closure {
+        return function ($request, array $options) use ($handler, &$redirectsDisabled) {
+            $redirectsDisabled[] = ($options['allow_redirects'] ?? null) === false;
+
+            return $handler($request, $options);
+        };
+    });
+    Http::fake([
+        '*/interactions' => Http::response(geminiInteraction('OK')),
+        '*/models/*:embedContent' => Http::response(geminiEmbedding()),
+        '*/models/*' => Http::response([]),
+    ]);
+
+    geminiProvider()->embedDocument('Documento');
+    geminiProvider()->embedQuery('Consulta');
+    geminiProvider()->chat('Sistema', [['role' => 'user', 'content' => 'Consulta']]);
+    geminiProvider()->health();
+
+    expect($redirectsDisabled)->toBe([true, false, false, false]);
+});
+
 test('rechaza embeddings vacíos, inválidos o de otra dimensión', function (array $body) {
     Http::fake(['*:embedContent' => Http::response($body)]);
 
@@ -335,4 +373,22 @@ test('ai:ping con gemini sin clave termina con código 1', function () {
     $this->artisan('ai:ping', ['--provider' => 'gemini'])
         ->expectsOutputToContain('Configurado: no')
         ->assertExitCode(1);
+});
+
+test('un 307 de Gemini activa la contingencia de documentos hacia Ollama', function () {
+    config([
+        'ai.provider' => 'gemini',
+        'ai.fallback_provider' => 'ollama',
+        'ai.providers.ollama.url' => 'http://ollama-prueba:11434',
+    ]);
+    Http::fake([
+        '*/models/*:embedContent' => Http::response(geminiEmbedding(), 307),
+        '*/api/embed' => Http::response(['embeddings' => [[1.0, 0.0]]]),
+    ]);
+
+    $result = app(AiManager::class)->embedDocument('Corte de acrílico con una lente de dos pulgadas.');
+
+    expect($result['provider'])->toBe('ollama')
+        ->and($result['vector'])->toBe([1.0, 0.0]);
+    Http::assertSentCount(2);
 });

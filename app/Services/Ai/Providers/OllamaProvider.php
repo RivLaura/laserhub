@@ -4,6 +4,7 @@ namespace App\Services\Ai\Providers;
 
 use App\Services\Ai\Contracts\AiProvider;
 use App\Services\Ai\Exceptions\AiProviderException;
+use GuzzleHttp\Handler\CurlHandler;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
@@ -54,7 +55,7 @@ class OllamaProvider implements AiProvider
 
     public function embedDocument(string $text, ?string $title = null): array
     {
-        return $this->embed($this->string('document_prefix').$text);
+        return $this->embed($this->string('document_prefix').$text, document: true);
     }
 
     public function chat(string $system, array $messages): string
@@ -140,12 +141,12 @@ class OllamaProvider implements AiProvider
      *
      * @throws AiProviderException
      */
-    private function embed(string $text): array
+    private function embed(string $text, bool $document = false): array
     {
         $data = $this->post('/api/embed', [
             'model' => $this->string('embed_model'),
             'input' => $text,
-        ]);
+        ], document: $document);
 
         $embeddings = $data['embeddings'] ?? null;
         $vector = is_array($embeddings) ? ($embeddings[0] ?? null) : null;
@@ -173,13 +174,18 @@ class OllamaProvider implements AiProvider
      *
      * @throws AiProviderException
      */
-    private function post(string $path, array $payload, ?int $timeout = null): array
+    private function post(string $path, array $payload, ?int $timeout = null, bool $document = false): array
     {
         try {
             $client = $this->client();
 
             if ($timeout !== null) {
                 $client->timeout($timeout);
+            }
+
+            if ($document) {
+                $client->withoutRedirecting()
+                    ->setHandler(new CurlHandler(['handle_factory' => new DocumentCurlFactory]));
             }
 
             $response = $client->post($path, $payload);
@@ -189,7 +195,7 @@ class OllamaProvider implements AiProvider
             throw AiProviderException::unexpected('Ollama', $e);
         }
 
-        if ($response->failed()) {
+        if ($document ? ! $response->successful() : $response->failed()) {
             throw AiProviderException::http('Ollama', $response->status());
         }
 

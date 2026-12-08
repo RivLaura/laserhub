@@ -4,6 +4,7 @@ namespace App\Services\Ai\Providers;
 
 use App\Services\Ai\Contracts\AiProvider;
 use App\Services\Ai\Exceptions\AiProviderException;
+use GuzzleHttp\Handler\CurlHandler;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
@@ -70,7 +71,7 @@ class GeminiProvider implements AiProvider
     {
         $title = $title !== null && trim($title) !== '' ? $title : 'none';
 
-        return $this->embed("title: {$title} | text: {$text}");
+        return $this->embed("title: {$title} | text: {$text}", document: true);
     }
 
     public function chat(string $system, array $messages): string
@@ -119,12 +120,12 @@ class GeminiProvider implements AiProvider
      *
      * @throws AiProviderException
      */
-    private function embed(string $text): array
+    private function embed(string $text, bool $document = false): array
     {
         $data = $this->post("/models/{$this->embeddingModel()}:embedContent", [
             'content' => ['parts' => [['text' => $text]]],
             'output_dimensionality' => $this->dimensions(),
-        ]);
+        ], document: $document);
 
         $embedding = $data['embedding'] ?? null;
         $vector = is_array($embedding) ? ($embedding['values'] ?? null) : null;
@@ -212,21 +213,28 @@ class GeminiProvider implements AiProvider
      *
      * @throws AiProviderException
      */
-    private function post(string $path, array $payload): array
+    private function post(string $path, array $payload, bool $document = false): array
     {
         if (! $this->isConfigured()) {
             throw AiProviderException::notConfigured('Gemini', 'la clave');
         }
 
         try {
-            $response = $this->client()->post($path, $payload);
+            $client = $this->client();
+
+            if ($document) {
+                $client->withoutRedirecting()
+                    ->setHandler(new CurlHandler(['handle_factory' => new DocumentCurlFactory]));
+            }
+
+            $response = $client->post($path, $payload);
         } catch (ConnectionException $e) {
             throw AiProviderException::fromConnectionFailure('Gemini', $e);
         } catch (Throwable $e) {
             throw AiProviderException::unexpected('Gemini', $e);
         }
 
-        if ($response->failed()) {
+        if ($document ? ! $response->successful() : $response->failed()) {
             throw $this->httpFailure($response->status());
         }
 
