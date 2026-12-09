@@ -1,6 +1,8 @@
 # Módulo de IA: punto de entrada (SCRUM-204)
 
-El asistente de Comunidad Láser responde consultas de grabado y corte láser usando como conocimiento **solo experiencias aprobadas** de la comunidad (RAG). Laravel decide qué evidencia hay y qué se le muestra al usuario. El modelo (Gemini u Ollama) solo redacta el texto, y su respuesta se valida antes de entregarla.
+> **SCRUM-250 mantiene suspendida la evaluación experimental.** Estas guías describen el funcionamiento y la configuración existentes. Las guías históricas no autorizan las actividades suspendidas. La alternativa B del 09/12/2026 limita CA09 a la evaluación documental y difiere la validación experimental integral de Gemini y Ollama a [SCRUM-257](https://comunidad-laser.atlassian.net/browse/SCRUM-257). El acuerdo no habilita ejecuciones. Consultá el [estado vigente](estado-implementacion.md).
+
+Las respuestas comunitarias del asistente de Comunidad Láser se respaldan únicamente en experiencias aprobadas (RAG). Ante evidencia insuficiente, la orientación general opcional se identifica con otro origen (`ai_orientation`). Laravel determina el respaldo disponible y valida la redacción del proveedor antes de entregarla.
 
 Esta guía alcanza para levantar y probar el asistente. El detalle de cada parte está en las guías enlazadas; acá solo hay resúmenes.
 
@@ -226,7 +228,7 @@ Más detalle: [embeddings.md](embeddings.md#comandos), [criterio-de-relevancia.m
 
 Cada punto se verificó contra el código o los docs indicados.
 
-- **Latencia según el proveedor** (evidencia manual del 30/11/2026, [evidencia-manual.md](evidencia-manual.md#5-resultados-de-la-corrida-del-30112026)). Con Gemini, alrededor de 1,1 s. Con Ollama en CPU, entre 5 y 8 s con el modelo cargado, y unos 32 s en la primera consulta tras levantarlo. Sin evidencia, menos de 100 ms, porque no se llama al modelo. Con todos los proveedores caídos, menos de 400 ms (solo fuentes).
+- **Latencia según el proveedor** (evidencia manual del 30/11/2026, [evidencia-manual.md](evidencia-manual.md#5-resultados-de-la-corrida-del-30112026)). Con Gemini, alrededor de 1,1 s. Con Ollama, entre 5 y 8 s con el modelo cargado, y unos 32 s en la primera consulta tras levantarlo. La aceleración efectiva de Ollama en esa corrida no está verificada. Ver [Aceleración histórica y alcance temporal](evaluacion-semantica-v2.md#aceleración-histórica-y-alcance-temporal). Sin evidencia, menos de 100 ms, porque no se llama al modelo. Con todos los proveedores caídos, menos de 400 ms (solo fuentes).
 - **Latencia de la corrección.** Si falla la validación, `RagService` puede solicitar una única corrección al mismo proveedor. Esa segunda llamada añade latencia. Si la respuesta sigue siendo inválida, se descarta el texto ([rag.md](rag.md#validación-de-valores-técnicos)).
 - **Una consulta por vez.** No hay conversación (RFC05 está fuera del MVP). Si el pedido trae un `history`, se ignora: el modelo recibe un solo mensaje (`AssistantEndpointTest::un history extra se ignora…`).
 - **El tope diario es una ventana de 24 h.** `Limit::perDay` del limitador de Laravel cuenta 24 h desde la primera consulta de la ventana; no se reinicia a medianoche (`AppServiceProvider::configureAssistantRateLimit`).
@@ -271,3 +273,5 @@ La propuesta está en borrador. Para retomar el trabajo consultá el [estado de 
 - [Especificación funcional y arquitectónica](especificacion-v2.md)
 - [Roadmap y decisiones pendientes](roadmap-v2.md)
 - [Criterios funcionales y evidencia requerida](criterios-aceptacion-v2.md)
+- [Auditoría de línea base y clasificación arquitectónica](auditoria-linea-base-v2.md)
+- [Evaluación semántica, resultados y limitaciones](evaluacion-semantica-v2.md)

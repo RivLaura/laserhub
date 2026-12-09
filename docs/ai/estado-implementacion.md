@@ -2,11 +2,33 @@
 
 ## Retomar
 
+Corte del 09/12/2026 · [SCRUM-250](https://comunidad-laser.atlassian.net/browse/SCRUM-250) en curso · etapa 0 del [roadmap](roadmap-v2.md).
+**Dictamen técnico: PARCIALMENTE ALINEADA.** Revisión funcional `197f4ff0610171cd90e95b6d840b246a5685d2ba`.
+Rama de trabajo `SCRUM-250-auditar-arquitectura-y-linea-base-del-asistente-ia`. Antes de continuar, contrastá rama, HEAD, cambios locales y estado de Jira.
+
+- A, B y C revisados. P2 concluyó documentalmente. Los entregables del bloque E para CA12 y CA13 fueron aprobados por Laura tras la revisión técnica de ChatGPT. Consultá la [auditoría de línea base](auditoria-linea-base-v2.md) para las 17 brechas, las 25 decisiones y la matriz de SCRUM-250.
+- D0 sin cierre completo. E0 y E0-b tienen aceptación metodológica condicionada. Gemini aporta evidencia diagnóstica provisional. H-01 bloquea la aceptación de seguridad por nueve registros con SE = 0. La [evaluación semántica](evaluacion-semantica-v2.md) conserva los casos, la rúbrica y las limitaciones H-02 a H-10.
+- **Evaluación suspendida.** Ollama, E2 y las demás actividades experimentales siguen suspendidas. No se realizaron nuevas corridas en F.3.
+
+### Alcance vigente y revisión de F.3
+
+F.1 recibió observaciones y F.2 tuvo revisión técnica favorable. El 09/12/2026 Laura comunicó la conformidad de los tres integrantes con la alternativa B. Jira registra el CA09 reformulado y el diferimiento a los CA03–CA06 existentes de [SCRUM-257](https://comunidad-laser.atlassian.net/browse/SCRUM-257). El criterio original de resultados experimentales de ambos proveedores sigue incompleto. El alcance vigente exige evaluar la evidencia disponible, separar antecedentes y línea base y documentar limitaciones y pendientes.
+
+| Evaluación técnica de SCRUM-250 | Criterios |
+|---|---|
+| Cumplidos en el corte anterior | CA01, CA02, CA03, CA04, CA07, CA12, CA13 y CA15 |
+| Suficiencia favorable de F.2 para ratificación | CA05, CA06, CA08, CA10 y CA11 |
+| Favorable propuesto para el alcance documental reformulado | CA09 |
+| Pendiente de revisión definitiva e integración | CA14 |
+
+**Próxima actividad.** Revisión del consultor y ratificación de Laura sobre la matriz y la Definition of Done de la [auditoría §15](auditoria-linea-base-v2.md). Quedan la revisión de diferencias completas, la aceptación de las validaciones autorizadas con evidencia y la integración según el flujo Git del equipo. El acuerdo no cierra la tarea ni resuelve H-01. Registrar por separado la futura corrección de la atribución de CPU del 30/11 en [evidencia manual](evidencia-manual.md#5-resultados-de-la-corrida-del-30112026). La aceleración de esa corrida no está verificada.
+
+**No iniciar SCRUM-251 antes del cierre formal de SCRUM-250.** SCRUM-257 mantiene sus dependencias y condiciones de inicio. No está habilitada por este diferimiento.
+
+## Antecedente integrado · SCRUM-249
+
 Corte documental del 08/12/2026 · [SCRUM-249](https://comunidad-laser.atlassian.net/browse/SCRUM-249) · épica SCRUM-248.
-**Aprobación documental definitiva.** Se cumplieron los 12 criterios de aceptación de SCRUM-249 (CA01 a CA12).
-**Próxima actividad.** Volver a incorporar este registro al índice y validar el diff preparado antes del commit.
-Luego corresponde abrir el Pull Request hacia `develop` y, tras su aprobación, integrar los cambios.
-La etapa 0 del [roadmap](roadmap-v2.md) queda sujeta a autorización independiente.
+Se aprobaron sus doce criterios documentales y se integró el [PR #162](https://github.com/RivLaura/comunidad-laser/pull/162) en `develop` mediante `197f4ff`. Los resultados de continuidad y revisión que siguen corresponden a ese corte histórico.
 
 AGENTS.md y la Skill son personales, ignorados por Git y disponibles solo donde se hayan instalado.
 Un clon nuevo requiere configurarlos localmente. El índice versionado permite consultar las guías.
@@ -49,7 +71,7 @@ actualizada y recuperó la tarea, el estado, las restricciones y la actividad pe
 
 La aprobación se limita a SCRUM-249. La especificación v2.0 sigue en borrador y los 13 criterios funcionales IA-V2 siguen pendientes de verificación.
 
-## Evidencia y alcance
+## Evidencia y alcance del corte de SCRUM-249
 
 | Referencia | Implementación | Validación y límites |
 |---|---|---|
