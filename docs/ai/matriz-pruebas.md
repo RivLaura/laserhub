@@ -188,6 +188,25 @@ Logs:
 
 **Nota sobre 3a con la búsqueda vectorial encendida.** `PlanAcceptanceTest` verifica que, después de fallar Gemini, Ollama vectorice la consulta con su modelo. Que la búsqueda use el índice y el umbral de Ollama lo prueba `HybridRetrieverTest::usa el umbral y el modelo del proveedor que vectorizó`, porque la similitud no forma parte de la respuesta del asistente.
 
+## SCRUM-251 · Línea base de garantías (CA06 y CA07)
+
+Trazabilidad documental de garantías existentes que SCRUM-251 debe conservar. **No declara satisfechos el CA06 ni el CA07 originales:** el CA06 original exige demostrar la conservación después de un cambio funcional autorizado, y el CA07 original exige además pruebas de clasificación, que no forman parte de esta línea base. El control temático del CA06 original queda fuera de esta sección. Los CA06 y CA07 reformulados se evalúan en el [diseño conceptual](diseno-conceptual-v2.md#9-matriz-de-trazabilidad-de-ca01ca07-reformulados).
+
+| Garantía | Garantía documentada | Cobertura existente identificada |
+|---|---|---|
+| Autenticación y autorización | [Contrato HTTP](../assistant-http-contract.md), «Operaciones y sesión» y «Errores» | Punto [a](#a-acceso-solo-para-usuarios-autenticados-y-verificados). Widget: `AssistantWidgetTest::rechaza con 403 el componente montado a mano por un invitado`, `AssistantWidgetTest::rechaza con 403 el componente montado a mano por un no verificado` (dataset) y `AssistantWidgetTest::rechaza con 403 la consulta si el usuario dejó de estar verificado` |
+| Privacidad y minimización de datos | Fila Privacidad de [Fuentes de los requisitos](#fuentes-de-los-requisitos) | Punto [f](#f-privacidad): texto sanitizado hacia los proveedores y logs sin la consulta, el answer ni el prompt |
+| Protección de información personal | [Contrato HTTP](../assistant-http-contract.md): las fuentes no traen datos del autor | Punto [f](#f-privacidad) (texto técnico y embeddings sin datos personales ni del autor). `RagServiceTest::el contexto nunca incluye experiencias no publicables ni datos de usuarios` (punto [c](#c-exclusión-de-no-publicables-estructurada-y-vectorial)) |
+| Compatibilidad contractual | [Contrato HTTP](../assistant-http-contract.md), «Pedido», «Respuesta» y «Errores» | `AssistantEndpointTest::usuario verificado: 200 con el contrato completo, en orden` (punto [d](#d-respuesta-con-evidencia)), `AssistantEndpointTest::consulta inválida: 422` (dataset), `AssistantEndpointTest::GET: 405`, `AssistantEndpointTest::un history extra se ignora: el modelo recibe un solo mensaje` y `ChatbotServiceTest::si también falla unavailable(), devuelve el mínimo con las mismas claves`. Fallas de la IA en `POST /assistant/ask`: punto [g](#g-errores-y-timeouts) |
+
+**Evidencia histórica de CI.** El [CI #182](https://github.com/RivLaura/comunidad-laser/actions/runs/48431642085), de la integración de SCRUM-250 en `5428716`, ejecutó la suite con resultado satisfactorio. Es evidencia histórica del conjunto ejecutado, no una demostración individual de cada garantía ni de su conservación ante cambios posteriores.
+
+**Comprobaciones pendientes:**
+- Paridad entre los consumidores HTTP y Livewire. Que ambos usen `ChatbotService::ask()` no la demuestra por sí solo. La revisión estática de D.1 no identificó una prueba que compare los dos consumidores; falta confirmarlo de forma exhaustiva.
+- Diferenciación de las salidas `insufficient` que no evalúan evidencia. No se identificó cobertura específica. Corresponde a la separación funcional pendiente entre comprensión y evidencia del CA03 original, que no queda satisfecho.
+- Nueva ejecución de esta línea base después de cualquier cambio funcional autorizado, a cargo de la persona usuaria.
+- Pruebas de clasificación del CA07 original, que dependen del incremento funcional.
+
 ## Escenarios de TifTEST descartados
 
 Comparación con `TifTEST/tests/Feature/Ai/ChatbotRequirementsTest.php`. Quedan afuera:
