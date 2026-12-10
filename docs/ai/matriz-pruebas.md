@@ -263,3 +263,24 @@ Solo los casos de aceptación:
 ```bash
 ./vendor/bin/sail bash -c 'ulimit -v 3000000; php -d memory_limit=512M vendor/bin/pest tests/Feature/Ai/PlanAcceptanceTest.php'
 ```
+
+## SCRUM-253 · Trazabilidad documental de garantías y verificaciones pendientes
+
+Sección de la alternativa B de [SCRUM-253](https://comunidad-laser.atlassian.net/browse/SCRUM-253), aprobada por el equipo y de alcance exclusivamente documental. Se vincula con los CA04 y CA07 reformulados ([pertinencia y recuperación §9](pertinencia-recuperacion-v2.md#9-trazabilidad-de-ca01ca07-reformulados)) y complementa las [garantías documentadas](pertinencia-recuperacion-v2.md#7-garantías-documentadas) y el [inventario de antecedentes](pertinencia-recuperacion-v2.md#6-inventario-documental-de-antecedentes-históricos) de ese documento. Distingue garantías documentadas, cobertura previamente identificada, resultados históricos y verificaciones pendientes. Referencia los puntos de esta matriz sin repetir sus listados.
+
+| Garantía o aspecto | Referencia documental existente | Cobertura previamente identificada | Limitaciones | Verificaciones pendientes fuera del alcance reformulado | CA reformulado |
+|---|---|---|---|---|---|
+| Moderación y elegibilidad | [Recuperación](recuperacion.md), «Qué es "publicable"»; auditoría C09 | Puntos [b](#b-solo-experiencias-aprobadas-con-la-versión-vigente) y [c](#c-exclusión-de-no-publicables-estructurada-y-vectorial) | Garantía documentada; no acredita integralmente el CA04 original | Las del CA04 original | CA04, CA07 |
+| Vigencia histórica de referencias | Auditoría C10 y BRECHA-006; evaluación F06 | No se identificó cobertura del ciclo histórico completo | F06 con «P/I, N integral»: solo estado previo, falta secuencia histórica. Se conserva la recomendación de C10 sin reasignar responsabilidades | Vigencia al reutilizar fuentes | CA04 |
+| Autorización | [Contrato HTTP](../assistant-http-contract.md), «Operaciones y sesión» | Punto [a](#a-acceso-solo-para-usuarios-autenticados-y-verificados) | Identificada por lectura; sin verificaciones nuevas ni garantía universal | — | CA07 |
+| Privacidad | Fila Privacidad de [Fuentes de los requisitos](#fuentes-de-los-requisitos) | Punto [f](#f-privacidad) | Ídem | — | CA07 |
+| Trazabilidad | Contrato HTTP, «Respuesta» (referencias de experiencia y revisión) | Punto [d](#d-respuesta-con-evidencia) | Ídem | — | CA07 |
+| Relevancia | [Criterio de relevancia](criterio-de-relevancia.md); evaluación R01–R08 | Puntos [d](#d-respuesta-con-evidencia) y [e](#e-evidencia-insuficiente) | Sin mediciones nuevas ni mejoras atribuidas. Cada antecedente R conserva su propia clasificación y limitación ([inventario](pertinencia-recuperacion-v2.md#6-inventario-documental-de-antecedentes-históricos)); R07 no evaluado | Regresión de relevancia medida | CA07 |
+| Contingencia | [Contingencia](contingencia.md) | Puntos [g](#g-errores-y-timeouts) y [h](#h-contingencia) | Antecedentes documentados; validación integral pendiente; E2 suspendido | Alternancia real de proveedores | CA07 |
+| Compatibilidad contractual | Contrato HTTP | Líneas base de [SCRUM-251](#scrum-251--línea-base-de-garantías-ca06-y-ca07) y [SCRUM-252](#scrum-252--trazabilidad-documental-de-garantías-y-verificaciones-pendientes) | Contrato vigente preservado; paridad integral entre consumidores no demostrada | Paridad entre consumidores | CA07 |
+
+**Alcance de las referencias a pruebas.** Esta sección es un inventario documental. No implica la revisión funcional, la modificación ni la ejecución de pruebas en SCRUM-253.
+
+**Evidencias históricas.** Los CI #182 a #185 son evidencias generales de integración de sus respectivas incidencias. El [CI #185](https://github.com/RivLaura/comunidad-laser/actions/runs/48470242128/job/148892344971) corresponde a SCRUM-252: 9/9 pasos exitosos, 2.783 pruebas aprobadas, 17.506 aserciones y análisis estático sin errores. Ninguno se atribuye a SCRUM-253 ni acredita individualmente sus criterios originales. Clasificación histórica: E0 y E0-b, aceptación metodológica condicionada, incluido el ensayo; ensayo en seco, sin evaluación de la respuesta de un proveedor; E1 (Gemini), diagnóstico provisional; Ollama y E2, suspendidos; H-01, abierto y crítico.
+
+**Estado.** CA04 y CA07 reformulados cuentan con dictamen documental favorable del consultor y aceptación formal del equipo dentro del alcance reformulado. Las verificaciones funcionales pendientes conservan su condición, y los criterios originales conservan sus limitaciones y obligaciones pendientes ([pertinencia y recuperación §10](pertinencia-recuperacion-v2.md#10-obligaciones-originales-pendientes)). La evaluación experimental sigue suspendida y el diferimiento a SCRUM-257 no habilita su inicio.
