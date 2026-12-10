@@ -1,6 +1,6 @@
 # Módulo de IA: punto de entrada (SCRUM-204)
 
-> **SCRUM-250 mantiene suspendida la evaluación experimental.** Estas guías describen el funcionamiento y la configuración existentes. Las guías históricas no autorizan las actividades suspendidas. La alternativa B del 09/12/2026 limita CA09 a la evaluación documental y difiere la validación experimental integral de Gemini y Ollama a [SCRUM-257](https://comunidad-laser.atlassian.net/browse/SCRUM-257). El acuerdo no habilita ejecuciones. Consultá el [estado vigente](estado-implementacion.md).
+> **La evaluación experimental sigue suspendida.** Estas guías describen el funcionamiento y la configuración existentes. Las guías históricas no autorizan las actividades suspendidas. Consultá el [estado vigente](estado-implementacion.md) para retomar el trabajo y revisar el diferimiento experimental a SCRUM-257.
 
 Las respuestas comunitarias del asistente de Comunidad Láser se respaldan únicamente en experiencias aprobadas (RAG). Ante evidencia insuficiente, la orientación general opcional se identifica con otro origen (`ai_orientation`). Laravel determina el respaldo disponible y valida la redacción del proveedor antes de entregarla.
 

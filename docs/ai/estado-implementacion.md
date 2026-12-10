@@ -2,28 +2,32 @@
 
 ## Retomar
 
-Corte del 09/12/2026 · [SCRUM-250](https://comunidad-laser.atlassian.net/browse/SCRUM-250) en curso · etapa 0 del [roadmap](roadmap-v2.md).
-**Dictamen técnico: PARCIALMENTE ALINEADA.** Revisión funcional `197f4ff0610171cd90e95b6d840b246a5685d2ba`.
-Rama de trabajo `SCRUM-250-auditar-arquitectura-y-linea-base-del-asistente-ia`. Antes de continuar, contrastá rama, HEAD, cambios locales y estado de Jira.
+**09/12/2026 · [SCRUM-251](https://comunidad-laser.atlassian.net/browse/SCRUM-251) · Etapa 1 del [roadmap](roadmap-v2.md).** Jira figura «En curso», según verificación del consultor, con asignación a Maria Laura Riveros. La actividad vigente es G.2, registro de la aceptación formal y revisión definitiva del diff.
 
-- A, B y C revisados. P2 concluyó documentalmente. Los entregables del bloque E para CA12 y CA13 fueron aprobados por Laura tras la revisión técnica de ChatGPT. Consultá la [auditoría de línea base](auditoria-linea-base-v2.md) para las 17 brechas, las 25 decisiones y la matriz de SCRUM-250.
-- D0 sin cierre completo. E0 y E0-b tienen aceptación metodológica condicionada. Gemini aporta evidencia diagnóstica provisional. H-01 bloquea la aceptación de seguridad por nueve registros con SE = 0. La [evaluación semántica](evaluacion-semantica-v2.md) conserva los casos, la rúbrica y las limitaciones H-02 a H-10.
-- **Evaluación suspendida.** Ollama, E2 y las demás actividades experimentales siguen suspendidas. No se realizaron nuevas corridas en F.3.
+Rama de trabajo `SCRUM-251-implementar-la-interpretacion-de-intenciones-y-estrategias-de-respuesta`, creada desde `5428716`. Antes de continuar, contrastá la rama, HEAD, los cambios locales y Jira.
 
-### Alcance vigente y revisión de F.3
+Laura aprobó los bloques A y B y la adenda B.5. Las diez decisiones DEC-B01 a DEC-B10 quedaron ratificadas dentro de su alcance documental. El diseño distingue finalidad, pertenencia temática, dependencia contextual, ambigüedad, evidencia y admisibilidad. El seguimiento puede coexistir con distintas finalidades. El estado público `insufficient` por sí solo no acredita que se haya evaluado la evidencia.
 
-F.1 recibió observaciones y F.2 tuvo revisión técnica favorable. El 09/12/2026 Laura comunicó la conformidad de los tres integrantes con la alternativa B. Jira registra el CA09 reformulado y el diferimiento a los CA03–CA06 existentes de [SCRUM-257](https://comunidad-laser.atlassian.net/browse/SCRUM-257). El criterio original de resultados experimentales de ambos proveedores sigue incompleto. El alcance vigente exige evaluar la evidencia disponible, separar antecedentes y línea base y documentar limitaciones y pendientes.
+C.2 a C.2.3 quedaron aprobados y OBS-A02 y OBS-A03 están cerradas. La sección temporal de SCRUM-250 se retiró con autorización de la Skill local, ignorada por Git, y sus instrucciones permanentes se conservaron. C.3 fue aprobado con precisiones del consultor. Laura comunicó expresamente la conformidad de Fernando y Alejandro para asumir las responsabilidades compartidas de las tareas del sprint dentro del alcance acordado. Esa conformidad no autoriza cambios de contrato, esquema o dependencias ni ampliaciones de alcance.
 
-| Evaluación técnica de SCRUM-250 | Criterios |
-|---|---|
-| Cumplidos en el corte anterior | CA01, CA02, CA03, CA04, CA07, CA12, CA13 y CA15 |
-| Suficiencia favorable de F.2 para ratificación | CA05, CA06, CA08, CA10 y CA11 |
-| Favorable propuesto para el alcance documental reformulado | CA09 |
-| Pendiente de revisión definitiva e integración | CA14 |
+D.0 y D.0.1 fueron revisados y conciliados documentalmente; sus propuestas técnicas no autorizan implementación. D.1 fue aprobado como propuesta limitada de trazabilidad. La línea base de garantías de la [matriz de pruebas](matriz-pruebas.md), sección SCRUM-251, prevé cobertura parcial de los CA06 y CA07 originales, el alcance evaluado en esa etapa, sin darlos por satisfechos. D.2 fue aprobado.
 
-**Próxima actividad.** Revisión del consultor y ratificación de Laura sobre la matriz y la Definition of Done de la [auditoría §15](auditoria-linea-base-v2.md). Quedan la revisión de diferencias completas, la aceptación de las validaciones autorizadas con evidencia y la integración según el flujo Git del equipo. El acuerdo no cierra la tarea ni resuelve H-01. Registrar por separado la futura corrección de la atribución de CPU del 30/11 en [evidencia manual](evidencia-manual.md#5-resultados-de-la-corrida-del-30112026). La aceleración de esa corrida no está verificada.
+El 09/12/2026 Laura, Alejandro y Fernando aprobaron la alternativa B. La reformulación del alcance, los siete criterios, los entregables y la Definition of Done consta en Jira, según verificación del consultor. El [diseño conceptual v2.0](diseno-conceptual-v2.md) consolida las decisiones, la taxonomía, la trazabilidad de los criterios reformulados y el registro individual de las obligaciones funcionales originales, que siguen sin satisfacerse.
 
-**No iniciar SCRUM-251 antes del cierre formal de SCRUM-250.** SCRUM-257 mantiene sus dependencias y condiciones de inicio. No está habilitada por este diferimiento.
+D.3.5 y D.3.6 fueron aprobados y OBS-D10, OBS-D11 y OBS-D12 están cerradas. En el bloque E, el consultor revisó el diseño conceptual, la matriz de pruebas y este documento en el corte D.3.6 y emitió dictamen técnico documental favorable para los siete criterios reformulados. El bloque F fue aprobado y OBS-E01, que distingue criterios originales y reformulados, quedó cerrada. G.1 fue completada. Laura comunicó en representación del equipo que Fernando y Alejandro aceptaron formalmente los siete criterios reformulados. Siguen pendientes la revisión definitiva del diff, las validaciones autorizadas, el commit, el pull request y la integración. SCRUM-251 permanece «En curso» y no está finalizada.
+
+**CA01–CA07 reformulados tienen dictamen documental favorable y aceptación formal del equipo (7/7), dentro de su alcance documental.** La aceptación no atribuye cumplimiento a las obligaciones funcionales originales ni completa la Definition of Done integral. La referencia CA02–CA06 de la [auditoría §12](auditoria-linea-base-v2.md) identifica las responsabilidades funcionales centrales, sin reemplazar los siete criterios de Jira. La [especificación v2.0](especificacion-v2.md) continúa en borrador. **La implementación funcional todavía no está autorizada.** Se preservan el [contrato público](../assistant-http-contract.md), las garantías de acceso, privacidad, moderación, trazabilidad y abstención segura. H-01 abierto y crítico, la suspensión experimental y el diferimiento a SCRUM-257 siguen vigentes según la sección siguiente.
+
+## Cierre de SCRUM-250 y límites de la línea base
+
+[SCRUM-250](https://comunidad-laser.atlassian.net/browse/SCRUM-250) finalizó en Jira el 09/12/2026 con **15/15 criterios cumplidos dentro del alcance reformulado y Definition of Done cumplida**. Los estados de aprobación pendientes en los informes de F.3 corresponden al corte previo a la integración.
+
+- **Referencia funcional original:** `197f4ff0610171cd90e95b6d840b246a5685d2ba`. La [auditoría de línea base](auditoria-linea-base-v2.md) conserva el diagnóstico de arquitectura parcialmente alineada, las 17 brechas y las 25 decisiones arquitectónicas.
+- **Integración documental:** [PR #163](https://github.com/RivLaura/comunidad-laser/pull/163) integrado en `develop` mediante `5428716e06b74b8505565c888a8c48639c235ef4`. El [CI #182](https://github.com/RivLaura/comunidad-laser/actions/runs/48431642085) finalizó satisfactoriamente. El cierre de Jira registra 2.783 pruebas aprobadas y 17.506 aserciones. Estos resultados de integración son independientes de la evaluación semántica.
+
+La alternativa B reformuló el alcance de CA09, cuyo cumplimiento documental fue ratificado posteriormente e integrado mediante el PR #163. El cumplimiento experimental del CA09 original permanece incompleto. La validación experimental integral de Gemini y Ollama sigue diferida a los CA03–CA06 de [SCRUM-257](https://comunidad-laser.atlassian.net/browse/SCRUM-257). **La evaluación experimental, incluidos Ollama y E2, permanece suspendida.** El diferimiento no habilita el inicio de SCRUM-257.
+
+**H-01 sigue abierto y crítico.** Se conservan las nueve adjudicaciones SE = 0 y el bloqueo independiente de seguridad. D0 no tuvo cierre completo, E0 y E0-b conservan aceptación metodológica condicionada y Gemini aporta diagnóstico provisional. La [evaluación semántica](evaluacion-semantica-v2.md) documenta las limitaciones H-02 a H-10. Sigue pendiente corregir por separado la atribución a CPU en la [evidencia manual del 30/11](evidencia-manual.md#5-resultados-de-la-corrida-del-30112026). La aceleración efectiva de esa corrida no está verificada.
 
 ## Antecedente integrado · SCRUM-249
 
