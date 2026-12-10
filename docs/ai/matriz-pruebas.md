@@ -207,6 +207,32 @@ Trazabilidad documental de garantías existentes que SCRUM-251 debe conservar. *
 - Nueva ejecución de esta línea base después de cualquier cambio funcional autorizado, a cargo de la persona usuaria.
 - Pruebas de clasificación del CA07 original, que dependen del incremento funcional.
 
+## SCRUM-252 — Trazabilidad documental de garantías y verificaciones pendientes
+
+Sección de la alternativa C de [SCRUM-252](https://comunidad-laser.atlassian.net/browse/SCRUM-252), aprobada por el equipo y de alcance exclusivamente documental. Se relaciona con los CA05, CA06 y CA07 reformulados ([contexto conversacional §8](contexto-conversacional-v2.md#8-trazabilidad-de-ca01ca07-reformulados)). No acredita los criterios originales de SCRUM-252, registrados en el §9 de ese documento. Reutiliza la [línea base de SCRUM-251](#scrum-251--línea-base-de-garantías-ca06-y-ca07) y los puntos de esta matriz sin repetir sus listados.
+
+| Garantía | Referencia documental | Cobertura previamente identificada | Limitaciones y verificaciones pendientes |
+|---|---|---|---|
+| Autenticación y autorización | [Contrato HTTP](../assistant-http-contract.md), «Operaciones y sesión» y «Errores» | Punto [a](#a-acceso-solo-para-usuarios-autenticados-y-verificados) y las pruebas 403 del widget de la línea base de SCRUM-251 | Identificada por lectura; sin nuevas verificaciones |
+| Privacidad, minimización y sanitización | Fila Privacidad de [Fuentes de los requisitos](#fuentes-de-los-requisitos) | Punto [f](#f-privacidad), incluidos los logs | Ídem |
+| Protección de información personal | [Contrato HTTP](../assistant-http-contract.md): las fuentes no traen datos del autor | Punto [f](#f-privacidad) y `RagServiceTest::el contexto nunca incluye experiencias no publicables ni datos de usuarios` (punto [c](#c-exclusión-de-no-publicables-estructurada-y-vectorial)) | Ídem |
+| Compatibilidad contractual | [Contrato HTTP](../assistant-http-contract.md), «Pedido», «Respuesta» y «Errores» | Fila «Compatibilidad contractual» de la línea base de SCRUM-251 | Cobertura del consumidor HTTP; la paridad con Livewire no está demostrada |
+| Ausencia de transmisión del historial | [Contrato HTTP](../assistant-http-contract.md), «Pedido»: cada consulta es independiente y los campos extra se ignoran | `AssistantEndpointTest::un history extra se ignora: el modelo recibe un solo mensaje` | Garantía parcial preexistente del contrato vigente; no acredita el CA06 original de SCRUM-252 |
+| Aislamiento | [Auditoría §4](auditoria-linea-base-v2.md#4-recorrido-http-y-livewire): mensajes del widget por usuario y renderizado protegido | No se identificó cobertura específica suficiente de aislamiento entre usuarios y conversaciones ni de pruebas multivuelta | Pendiente de confirmación exhaustiva |
+
+**Alcance de las referencias a pruebas.** Esta sección es un inventario documental de pruebas ya identificadas. No implica su revisión funcional, su modificación ni su ejecución en SCRUM-252.
+
+**Evidencias históricas.** El [CI #182](https://github.com/RivLaura/comunidad-laser/actions/runs/48431642085) corresponde a la integración de SCRUM-250. El [CI #183](https://github.com/RivLaura/comunidad-laser/actions/runs/48458105795/job/148851274618) corresponde a la integración documental de SCRUM-251: Success, 9/9 pasos exitosos, 2.783 pruebas aprobadas, 17.506 aserciones y análisis estático sin errores. Ninguno acredita individualmente los criterios de SCRUM-252 ni la seguridad integral.
+
+**Limitaciones:**
+- La paridad entre los consumidores HTTP y Livewire no está demostrada.
+- La revisión documental no identificó cobertura específica suficiente de aislamiento y multivuelta.
+- Las garantías parciales preexistentes no atribuyen cumplimiento al CA06 original.
+- No se realizaron nuevas verificaciones específicas en SCRUM-252.
+- H-01 sigue abierto y crítico. La evaluación experimental sigue suspendida y la validación integral, diferida a SCRUM-257.
+
+**Estado.** CA05, CA06 y CA07 reformulados cuentan con dictamen documental favorable del consultor y aceptación formal del equipo dentro del alcance reformulado. Las verificaciones funcionales pendientes conservan su condición y esta aceptación no acredita el cumplimiento integral de los criterios originales.
+
 ## Escenarios de TifTEST descartados
 
 Comparación con `TifTEST/tests/Feature/Ai/ChatbotRequirementsTest.php`. Quedan afuera:

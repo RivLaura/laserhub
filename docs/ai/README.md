@@ -275,3 +275,5 @@ La propuesta está en borrador. Para retomar el trabajo consultá el [estado de 
 - [Criterios funcionales y evidencia requerida](criterios-aceptacion-v2.md)
 - [Auditoría de línea base y clasificación arquitectónica](auditoria-linea-base-v2.md)
 - [Evaluación semántica, resultados y limitaciones](evaluacion-semantica-v2.md)
+- [Diseño conceptual del asistente IA v2.0 — SCRUM-251](diseno-conceptual-v2.md): alcance documental reformulado, decisiones ratificadas y obligaciones funcionales pendientes.
+- [Contexto conversacional del asistente IA v2.0 — SCRUM-252](contexto-conversacional-v2.md): delimitación documental, garantías existentes, restricciones y verificaciones pendientes.

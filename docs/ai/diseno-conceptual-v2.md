@@ -120,9 +120,14 @@ Precisiones:
 
 ## 9. Matriz de trazabilidad de CA01–CA07 reformulados
 
-En el bloque E, el consultor emitió dictamen técnico documental favorable para los siete criterios reformulados, tras contrastarlos con Jira. OBS-E01 quedó cerrada en el bloque F. Después, Laura comunicó en representación del equipo que Fernando y Alejandro aceptaron formalmente los siete criterios reformulados. **La aceptación se limita al alcance documental reformulado:** no atribuye cumplimiento a los criterios funcionales originales (§10) y no completa la Definition of Done integral (§12). La evidencia indicada es documental; no hay resultados de pruebas atribuibles a SCRUM-251.
+En el bloque E, el consultor emitió dictamen técnico documental favorable para los siete criterios reformulados, tras contrastarlos con Jira. OBS-E01 quedó cerrada en el bloque F. Después, Laura comunicó en representación del equipo que Fernando y Alejandro aceptaron formalmente los siete criterios reformulados. **La aceptación se limita al alcance documental reformulado:** no atribuye cumplimiento a los criterios funcionales originales (§10). El estado de la Definition of Done figura en el §12. La evidencia de aceptación de los criterios reformulados es documental. No se ejecutaron pruebas específicas de SCRUM-251. El CI #183 corresponde a la validación general de integración registrada en el §12.
 
-Integridad del corte D.3.6: el consultor comprobó directamente los tres archivos adjuntos de ese corte (este documento, la matriz de pruebas y el estado de implementación). Coincidieron exactamente los tres SHA-256, los tamaños y la cantidad de líneas; los tres son UTF-8 válido sin BOM, con finales LF, salto de línea final y sin espacios finales. La comprobación se hizo sobre esos adjuntos, no sobre el repositorio local, y no valida versiones posteriores al corte D.3.6, incluida la edición del bloque F.
+Integridad de los archivos, por corte:
+
+- **Corte D.3.6:** el ejecutor informó los SHA-256, los tamaños, la cantidad de líneas y el formato de este documento, la matriz de pruebas y el estado de implementación (UTF-8 sin BOM, finales LF, salto de línea final y sin espacios finales). El consultor revisó documentalmente los archivos de ese corte y comunicó su coincidencia con los valores informados. No consta evidencia de que haya recalculado los hashes de forma independiente.
+- **Corte G.2:** el ejecutor informó los hashes finales de los cuatro documentos antes del commit.
+- **Corte G.3:** Laura comprobó manualmente los hashes SHA-256 de los cuatro documentos incorporados al índice de Git antes del commit, confirmando su coincidencia con los valores finales informados en G.2.
+- **Después del merge:** el comentario de cierre registrado por Laura en Jira indica que no hay diferencias de contenido entre el commit documental aprobado y `develop`. En el reconocimiento de SCRUM-252, el ejecutor comprobó que los cuatro documentos de `develop` coinciden con los hashes del corte G.2.
 
 | CA | Redacción vigente en Jira | DEC | Referencias | Evidencia disponible | Limitaciones | Estado |
 |---|---|---|---|---|---|---|
@@ -132,7 +137,7 @@ Integridad del corte D.3.6: el consultor comprobó directamente los tres archivo
 | CA04 | Documentar la distinción entre ambigüedad informativa y dependencia contextual, conservando las restricciones aplicables. | B05 | §6; IA-V2-CA03 | Distinción y restricciones documentadas | Sin implementación de aclaraciones | Favorable documentalmente (bloque E); aceptado formalmente por el equipo dentro del alcance documental |
 | CA05 | Consolidar las restricciones preventivas, las exclusiones de alcance y las limitaciones de seguridad pendientes, sin declarar resuelto H-01. | B09 | §7; IA-V2-CA09; evaluación §14 | Restricciones y limitaciones documentadas | H-01 abierto y crítico; controles sin verificación efectiva en SCRUM-251 | Favorable documentalmente (bloque E); aceptado formalmente por el equipo dentro del alcance documental |
 | CA06 | Consolidar la línea base documental de privacidad, autorización y compatibilidad contractual, diferenciando garantías documentadas, cobertura identificada y comprobaciones pendientes. | B06, B08 | §8; matriz de pruebas, sección SCRUM-251; contrato HTTP | Línea base de garantías | Paridad entre consumidores sin demostrar; cobertura identificada por lectura estática | Favorable documentalmente (bloque E); aceptado formalmente por el equipo dentro del alcance documental |
-| CA07 | Consolidar la trazabilidad de las pruebas existentes, las evidencias históricas disponibles y las verificaciones pendientes, sin atribuir resultados a pruebas no ejecutadas. | B10 | §11; matriz de pruebas | Referencias a pruebas existentes y CI #182 como evidencia histórica | Ninguna prueba ejecutada en SCRUM-251 | Favorable documentalmente (bloque E); aceptado formalmente por el equipo dentro del alcance documental |
+| CA07 | Consolidar la trazabilidad de las pruebas existentes, las evidencias históricas disponibles y las verificaciones pendientes, sin atribuir resultados a pruebas no ejecutadas. | B10 | §11; matriz de pruebas | Referencias a pruebas existentes y CI #182 como evidencia histórica | Sin pruebas específicas de SCRUM-251; CI #183 como evidencia general de integración. | Favorable documentalmente (bloque E); aceptado formalmente por el equipo dentro del alcance documental |
 
 ## 10. Registro individual de obligaciones originales pendientes
 
@@ -170,6 +175,17 @@ Condiciones de la Definition of Done reformulada:
 
 Finalizar SCRUM-251 dentro de su alcance reformulado no implica aceptar la implementación funcional original ni habilita automáticamente las etapas posteriores.
 
-Estado: los siete criterios reformulados tienen dictamen técnico documental favorable (bloque E) y aceptación formal del equipo dentro de su alcance documental. **La Definition of Done integral no está cumplida:** faltan la revisión definitiva del diff, las validaciones autorizadas, el commit, el pull request y la integración en `develop`.
+Estado al cierre (09/12/2026), distinguido por plano:
 
-Limitaciones pendientes: las obligaciones funcionales originales (§10) siguen sin satisfacerse, los informes originales de B y B.5 no están en el repositorio y no se ejecutaron pruebas en SCRUM-251.
+| Plano | Estado | Evidencia |
+|---|---|---|
+| Aprobación conceptual | DEC-B01 a DEC-B10 ratificadas en C.1 (10/10) | §3 |
+| Aceptación documental | CA01–CA07 reformulados con dictamen técnico favorable (bloque E) y aceptación formal del equipo (7/7). Definition of Done reformulada cumplida y SCRUM-251 «Finalizado» en Jira el 09/12/2026 a las 23:47:53 | §9; comentario de cierre en [Jira](https://comunidad-laser.atlassian.net/browse/SCRUM-251) |
+| Integración | [PR #164](https://github.com/RivLaura/comunidad-laser/pull/164) integrado en `develop` mediante `59214c0`; commit documental `738ceb5` | [Estado de implementación](estado-implementacion.md#cierre-de-scrum-251) |
+| Validación general de integración | [CI #183](https://github.com/RivLaura/comunidad-laser/actions/runs/48458105795/job/148851274618) en Success: 2.783 pruebas, 17.506 aserciones y análisis estático sin errores. Es evidencia histórica de la suite, no una validación semántica ni de seguridad integral | Jira y estado de implementación |
+| Obligaciones funcionales originales | Pendientes, sin cumplimiento atribuido | §10 |
+| Seguridad y evaluación experimental | H-01 abierto y crítico; evaluación experimental suspendida; validación integral diferida a SCRUM-257, sin habilitarla | §7 |
+
+Corte G.2 (antes del merge): la revisión definitiva del diff no encontró observaciones bloqueantes. OBS-G01, que el índice documental no lista este documento, quedó como mejora no bloqueante.
+
+Limitaciones: las obligaciones funcionales originales (§10) siguen sin satisfacerse, los informes originales de B y B.5 no están en el repositorio y no se ejecutaron pruebas específicas de SCRUM-251.
