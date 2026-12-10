@@ -152,10 +152,12 @@ Condiciones registradas en Jira:
 - Pull Request revisado e integrado en develop.
 - Cierre formal en Jira dentro del alcance reformulado.
 
-Situación al cierre de F.3: 8 condiciones acreditadas documentalmente (1, 2, 3, 4, 5, 7, 8 y 10), 1 parcial (6, documentación de continuidad) y 3 pendientes (9, validaciones autorizadas; 11, Pull Request e integración; 12, cierre en Jira). La condición 8 corresponde al incremento revisado en F.2; las modificaciones de F.4 deben contrastarse antes del commit.
+Antecedente histórico, corte F.3, previo a la integración: 8 condiciones acreditadas documentalmente (1, 2, 3, 4, 5, 7, 8 y 10), 1 parcial (6, documentación de continuidad) y 3 pendientes (9, validaciones autorizadas; 11, Pull Request e integración; 12, cierre en Jira). En ese corte, la Definition of Done no estaba cumplida.
 
-**La Definition of Done no está cumplida.** La finalización de SCRUM-252 dentro de este alcance no implicará la aceptación de la implementación funcional original ni habilitará automáticamente las etapas posteriores.
+Tras F.4 quedaron acreditadas las condiciones 6 (documentación de continuidad), 8 (revisión documental y del diff, incluidas las modificaciones de F.4) y 9 (comprobaciones documentales autorizadas). La condición 11 quedó acreditada con la integración del [PR #166](https://github.com/RivLaura/comunidad-laser/pull/166) en `develop` el 10/12/2026, y la condición 12, con el cierre formal en Jira el mismo día.
+
+**Estado definitivo: 12/12 condiciones acreditadas dentro del alcance reformulado.** Las evidencias de integración y de validación general de integración figuran en el [cierre de SCRUM-252](estado-implementacion.md#cierre-de-scrum-252). La finalización de SCRUM-252 dentro de este alcance no implica la aceptación de la implementación funcional original ni habilita automáticamente las etapas posteriores.
 
 ## 12. Continuidad documental
 
-El [estado de implementación](estado-implementacion.md) es el punto central de continuidad. Los bloques A, B, C, D y E fueron completados, y F.1, F.2 y F.3 fueron aprobadas. Las 15 observaciones documentales están cerradas y los siete criterios reformulados fueron aceptados formalmente por el equipo (7/7). La actividad vigente es F.4, pendiente de revisión del consultor; siguen F.5, F.6 y F.7, cuyo alcance definirá la responsable con autorización expresa. Las obligaciones originales de SCRUM-251 y SCRUM-252 siguen pendientes, y el alcance es exclusivamente documental.
+El [estado de implementación](estado-implementacion.md) es el punto central de continuidad. Los bloques A a F fueron completados, los siete criterios reformulados fueron aceptados formalmente por el equipo (7/7) y las 15 observaciones documentales están cerradas. SCRUM-252 se integró en `develop` mediante el PR #166 y finalizó formalmente en Jira el 10/12/2026 ([cierre de SCRUM-252](estado-implementacion.md#cierre-de-scrum-252)). Después, `develop` se sincronizó con `83388b0`, la rama de SCRUM-252 se eliminó de forma controlada en local y en el remoto, y se conservó la rama SCRUM-235. Las obligaciones originales de SCRUM-251 y SCRUM-252 siguen pendientes, sin cumplimiento atribuido.

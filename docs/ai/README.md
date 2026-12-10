@@ -277,3 +277,4 @@ La propuesta está en borrador. Para retomar el trabajo consultá el [estado de 
 - [Evaluación semántica, resultados y limitaciones](evaluacion-semantica-v2.md)
 - [Diseño conceptual del asistente IA v2.0 — SCRUM-251](diseno-conceptual-v2.md): alcance documental reformulado, decisiones ratificadas y obligaciones funcionales pendientes.
 - [Contexto conversacional del asistente IA v2.0 — SCRUM-252](contexto-conversacional-v2.md): delimitación documental, garantías existentes, restricciones y verificaciones pendientes.
+- [Pertinencia y recuperación v2.0](pertinencia-recuperacion-v2.md): delimitación conceptual y trazabilidad documental de SCRUM-253, garantías existentes, antecedentes, limitaciones y obligaciones originales pendientes (alternativa B exclusivamente documental).
