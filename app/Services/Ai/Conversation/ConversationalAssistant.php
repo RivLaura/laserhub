@@ -83,7 +83,7 @@ class ConversationalAssistant
         $questions = $this->policy->next($state);
 
         if ($questions !== []) {
-            $state['pending'] = array_values(array_map(fn (array $item): string => $item['slot'], $questions));
+            $state['pending'] = array_map(fn (array $item): string => $item['slot'], $questions);
             $state['rounds']++;
             $state['updated_at'] = time();
 
@@ -253,7 +253,7 @@ class ConversationalAssistant
             }
         }
 
-        return [implode(' ', $parts), array_values(array_filter($notes))];
+        return [implode(' ', $parts), array_filter($notes)];
     }
 
     private function hasPublishable(string $material, string $work): bool

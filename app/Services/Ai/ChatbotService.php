@@ -30,7 +30,6 @@ use Throwable;
  * askInConversation() (asistente conversacional, laboratorio) recibe además la ficha del trabajo
  * de la persona y devuelve la ficha actualizada; con ai.conversation.enabled en false se
  * comporta como ask().
- *
  * @phpstan-import-type Clarification from RagService
  * @phpstan-import-type Interpretation from RagService
  * @phpstan-import-type State from ConversationState

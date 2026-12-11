@@ -90,7 +90,7 @@ class SuggestionValidator
                     return null;
                 }
 
-                if ($unit !== null && $unit !== '') {
+                if ($unit !== null) {
                     if (! isset($settings[$value.'|'.$this->unitKey($unit)])) {
                         return null;
                     }

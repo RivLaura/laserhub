@@ -776,6 +776,8 @@ class RagService
 
     /**
      * @param  list<Source>  $sources
+     * @param  ?Clarification  $clarification
+     * @param  ?Interpretation  $interpretation
      * @return RagResponse
      */
     private function response(
