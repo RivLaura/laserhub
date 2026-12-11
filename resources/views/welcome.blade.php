@@ -393,26 +393,24 @@
                     </div>
                     <ul role="list" class="grid grid-cols-2 gap-x-4 gap-y-5 min-[420px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-7">
                         @foreach ([
-                            ['Madera', 'madera', 'Superficie de madera oscura con veta visible', 322, 360],
-                            ['MDF', 'mdf', 'Muestras de tableros de fibra con cantos lisos', 480, 360],
-                            ['Cartón', 'carton', 'Superficie de cartón marrón de grano fino', 480, 319],
-                            ['Papel', 'papel', 'Detalle de la textura del papel con letras rojas impresas', 480, 360],
-                            ['Corcho', 'corcho', 'Superficie granulada de un tablero de corcho', 480, 337],
-                            ['Acrílico', 'acrilico', 'Piezas transparentes de distintos contornos', 480, 360],
-                            ['Goma', 'goma', 'Dos láminas de goma, una clara y otra oscura', 480, 360],
-                            ['Metal', 'metal', 'Textura lineal de aluminio cepillado', 360, 360],
-                            ['Vidrio', 'vidrio', 'Muestrario de piezas de vidrio de distintos colores', 270, 360],
-                            ['Cerámica', 'ceramica', 'Baldosas claras moteadas con juntas visibles', 360, 360],
-                            ['Piedra', 'piedra', 'Detalle granulado de una superficie de granito', 360, 360],
-                            ['Cuero', 'cuero', 'Muestra esférica de textura de cuero marrón rojizo', 360, 360],
-                            ['Tela', 'tela', 'Tejido rojizo con una trama visible', 299, 360],
+                            ['Madera', 'madera', 'Muestra cuadrada de madera maciza clara con un pequeño diseño de montañas grabado con láser', 640, 480],
+                            ['MDF', 'mdf', 'Placa cuadrada de MDF de canto liso sobre una mesa de taller', 640, 480],
+                            ['Cartón', 'carton', 'Plancha cuadrada de cartón corrugado marrón con el canto ondulado visible', 640, 480],
+                            ['Papel', 'papel', 'Hoja cuadrada de papel blanco grueso con textura', 640, 480],
+                            ['Corcho', 'corcho', 'Plancha cuadrada de corcho natural granulado', 640, 480],
+                            ['Acrílico', 'acrilico', 'Placa cuadrada de acrílico transparente con cantos pulidos', 640, 480],
+                            ['Goma', 'goma', 'Lámina cuadrada de goma negra mate', 640, 480],
+                            ['Metal', 'metal', 'Chapa cuadrada de acero inoxidable cepillado', 640, 480],
+                            ['Vidrio', 'vidrio', 'Placa cuadrada de vidrio transparente con canto verdoso', 640, 480],
+                            ['Cerámica', 'ceramica', 'Azulejo cuadrado de cerámica blanca esmaltada', 640, 480],
+                            ['Piedra', 'piedra', 'Laja cuadrada de pizarra negra con bordes irregulares', 640, 480],
+                            ['Cuero', 'cuero', 'Retazo cuadrado de cuero natural color suela', 640, 480],
+                            ['Tela', 'tela', 'Retazo cuadrado de tela de jean con bordes deshilachados', 640, 480],
                         ] as [$label, $image, $description, $width, $height])
                             <li>
                                 <figure>
                                     <img src="{{ asset('images/landing/materiales/'.$image.'.webp') }}" alt="{{ $description }}" width="{{ $width }}" height="{{ $height }}" loading="lazy" decoding="async" @class([
-                                        'aspect-4/3 w-full rounded-lg bg-[#F0F0F7]',
-                                        'object-contain' => $image === 'vidrio',
-                                        'object-cover' => $image !== 'vidrio',
+                                        'aspect-4/3 w-full rounded-lg bg-[#F0F0F7] object-cover',
                                     ])>
                                     <figcaption class="mt-1 text-sm font-semibold text-[#172554]">{{ $label }}</figcaption>
                                 </figure>
