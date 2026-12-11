@@ -497,7 +497,7 @@ it('una consulta inválida en el widget no consume el límite', function () {
 
 // --- SCRUM-163: sesión y Limpiar ----------------------------------------------------------------------
 
-it('no acepta otra consulta ni Limpiar mientras hay una pendiente', function () {
+it('no acepta otra consulta mientras hay una pendiente, pero Limpiar la descarta', function () {
     $fake = assistantWidgetFake();
 
     $component = Livewire::actingAs(assistantWidgetUser())->test('assistant')
@@ -505,14 +505,18 @@ it('no acepta otra consulta ni Limpiar mientras hay una pendiente', function () 
         ->call('ask')
         ->set('question', 'cortar acrílico con CO2')
         ->call('ask')
-        ->call('clearChat')
         ->assertSet('pendingQuestion', 'grabar madera de pino con diodo');
 
     expect($component->get('messages'))->toHaveCount(1)
         ->and($component->html())->toContain('disabled');
 
+    // Limpiar funciona aunque la respuesta no haya llegado: el panel nunca queda bloqueado.
+    $component->call('clearChat')
+        ->assertSet('pendingQuestion', null)
+        ->assertSet('messages', []);
+
     $component->call('generateAnswer');
-    expect($fake->chatCalls)->toHaveCount(1);
+    expect($fake->chatCalls)->toBe([]);
 });
 
 it('generateAnswer sin una consulta pendiente no hace nada', function () {

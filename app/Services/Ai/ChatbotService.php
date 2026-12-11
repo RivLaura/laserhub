@@ -2,6 +2,8 @@
 
 namespace App\Services\Ai;
 
+use App\Services\Ai\Conversation\ConversationalAssistant;
+use App\Services\Ai\Conversation\ConversationState;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -25,7 +27,15 @@ use Throwable;
  * @phpstan-import-type RagResponse from RagService
  * @phpstan-import-type Source from RagService
  *
- * @phpstan-type ChatbotResponse array{question: string, status: string, origin: string, backed_by_community: bool, notice: string, answer: ?string, orientation_label: ?string, disclaimer: string, unverified_warning: ?string, sources: list<Source>, sources_label: ?string, provider: ?string, degraded: bool, timestamp: string, response_time_ms: int}
+ * askInConversation() (asistente conversacional, laboratorio) recibe además la ficha del trabajo
+ * de la persona y devuelve la ficha actualizada; con ai.conversation.enabled en false se
+ * comporta como ask().
+ *
+ * @phpstan-import-type Clarification from RagService
+ * @phpstan-import-type Interpretation from RagService
+ * @phpstan-import-type State from ConversationState
+ *
+ * @phpstan-type ChatbotResponse array{question: string, status: string, origin: string, backed_by_community: bool, notice: string, answer: ?string, orientation_label: ?string, disclaimer: string, unverified_warning: ?string, sources: list<Source>, sources_label: ?string, provider: ?string, degraded: bool, timestamp: string, clarification: ?Clarification, interpretation: ?Interpretation, response_time_ms: int}
  * @phpstan-type ProviderHealth array{name: string, role: string, configured: bool, reachable: bool, cooling_down: bool, simulated: bool, indexed_experiences: int, detail: ?string}
  * @phpstan-type HealthResponse array{status: string, notice: string, sources_available: bool, providers: list<ProviderHealth>, checked_at: string}
  */
@@ -47,6 +57,7 @@ class ChatbotService
         private readonly RagService $rag,
         private readonly AiManager $ai,
         private readonly EmbeddingService $embeddings,
+        private readonly ConversationalAssistant $conversation,
     ) {}
 
     /**
@@ -64,6 +75,45 @@ class ChatbotService
             $result = $this->unavailable($question);
         }
 
+        return $this->finish($result, $start);
+    }
+
+    /**
+     * Consulta dentro de una conversación (asistente conversacional). Nunca lanza: ante una
+     * falla inesperada responde unavailable y conserva la ficha anterior.
+     *
+     * @return array{response: ChatbotResponse, state: State}
+     */
+    public function askInConversation(string $question, mixed $state): array
+    {
+        $state = ConversationState::normalize($state);
+
+        if (! (bool) config('ai.conversation.enabled', false)) {
+            return ['response' => $this->ask($question), 'state' => $state];
+        }
+
+        $start = hrtime(true);
+
+        try {
+            $turn = $this->conversation->turn($question, $state);
+            $result = $turn['response'];
+            $state = $turn['state'];
+        } catch (Throwable $e) {
+            $this->log('error', 'Error inesperado en el asistente', ['exception' => $e::class]);
+            $result = $this->unavailable($question);
+        }
+
+        return ['response' => $this->finish($result, $start), 'state' => $state];
+    }
+
+    /**
+     * Agrega el tiempo de respuesta y registra la consulta, sin datos del usuario.
+     *
+     * @param  RagResponse  $result
+     * @return ChatbotResponse
+     */
+    private function finish(array $result, int $start): array
+    {
         $result['response_time_ms'] = max(0, intdiv(hrtime(true) - $start, 1_000_000));
 
         $this->log('info', 'Consulta al asistente', [
@@ -305,6 +355,8 @@ class ChatbotService
             'provider' => null,
             'degraded' => true,
             'timestamp' => date(DATE_ATOM),
+            'clarification' => null,
+            'interpretation' => null,
         ];
     }
 

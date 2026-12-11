@@ -47,6 +47,8 @@ respuesta JSON: notice, answer, rótulos, fuentes, disclaimer, provider, degrade
 | `Http\Controllers\AssistantHealthController` | `GET /assistant/health` | [contrato](../assistant-http-contract.md#disponibilidad-del-asistente) |
 | `Services\Ai\ChatbotService` | Fachada del endpoint: nunca lanza, agrega `response_time_ms`, registra sin la consulta y arma la salud | [rag.md](rag.md) |
 | `Services\Ai\RagService` | Orquesta el flujo completo y arma la respuesta | [rag.md](rag.md) |
+| `Services\Ai\Conversation\*` | Asistente conversacional: ficha del trabajo, interpretación, preguntas de aclaración (laboratorio) | [asistente-conversacional.md](asistente-conversacional.md) |
+| `Services\Ai\SuggestionValidator`, `SuggestionRenderer` | Verifican la sugerencia redactada y arman la de respaldo con los valores registrados | [asistente-conversacional.md](asistente-conversacional.md) |
 | `Services\Ai\TopicGuard` | Decide si la consulta es del dominio, sin modelo ni base | [fuera-de-tema.md](fuera-de-tema.md) |
 | `Services\Ai\Retrieval\StructuredRetriever` | Detecta material, tecnología y trabajo, y puntúa las publicables | [recuperacion.md](recuperacion.md) |
 | `Services\Ai\Retrieval\HybridRetriever` | Suma los resultados vectoriales a los estructurados (opcional) | [recuperacion.md](recuperacion.md#búsqueda-híbrida-scrum-203) |
