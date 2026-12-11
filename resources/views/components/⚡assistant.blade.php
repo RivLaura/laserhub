@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Services\Ai\ChatbotService;
+use App\Services\Ai\Conversation\ConversationMemory;
 use App\Services\Ai\EvidenceEvaluator;
 use App\Services\Ai\RagService;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -39,6 +40,11 @@ use Livewire\Component;
  * (el contrato no los trae): título con enlace a la experiencia aprobada (community.experiences.show), datos,
  * relevancia y parámetros. Primero las citadas y aparte las demás ("También consultadas"). Las citas [E1]… del
  * answer enlazan a su tarjeta dentro del panel (citedAnswerHtml()).
+ *
+ * Asistente conversacional (laboratorio): generateAnswer() usa ChatbotService::askInConversation() con la ficha
+ * del trabajo de ConversationMemory (la misma sesión que POST /assistant/ask). Una respuesta con status
+ * clarification muestra las preguntas con opciones rápidas, que se agregan al campo de consulta; toda respuesta
+ * puede traer interpretation (lo que entendió el asistente y las advertencias). "Limpiar" borra también la ficha.
  *
  * Uso (layouts/app/sidebar): @persist('assistant') <livewire:assistant /> @endpersist
  *
@@ -163,7 +169,7 @@ new class extends Component
      * no la espera de red, así que una respuesta lenta de Ollama con CPU no lo agota; el endpoint HTTP tampoco lo
      * cambia. El tope real de la espera son los timeouts de cada proveedor (config/ai.php).
      */
-    public function generateAnswer(ChatbotService $chatbot): void
+    public function generateAnswer(ChatbotService $chatbot, ConversationMemory $memory): void
     {
         if ($this->pendingQuestion === null) {
             return;
@@ -172,7 +178,9 @@ new class extends Component
         $question = $this->pendingQuestion;
 
         try {
-            $this->messages[] = ['role' => 'assistant', 'result' => $chatbot->ask($question)];
+            $turn = $chatbot->askInConversation($question, $memory->get());
+            $memory->put($turn['state']);
+            $this->messages[] = ['role' => 'assistant', 'result' => $turn['response']];
         } finally {
             // Aunque algo fallara fuera del servicio, el envío no queda deshabilitado para siempre.
             $this->pendingQuestion = null;
@@ -215,16 +223,21 @@ new class extends Component
         return app(ChatbotService::class)->suggestions();
     }
 
-    /** Vacía el panel y la sesión (botón "Limpiar" de la cabecera). */
+    /**
+     * Vacía el panel, la sesión y la ficha de la conversación (botón "Limpiar" de la cabecera). Funciona siempre,
+     * también con una consulta pendiente: si la respuesta no llegó (por ejemplo, el pedido se cortó), el panel no
+     * queda bloqueado. Livewire procesa los pedidos de un componente en orden, así que un generateAnswer() en curso
+     * termina antes y el siguiente ya no encuentra consulta pendiente.
+     */
     public function clearChat(): void
     {
-        if ($this->pendingQuestion !== null) {
-            return;
-        }
-
         session()->forget($this->sessionKey());
+        app(ConversationMemory::class)->forget();
         $this->resetValidation();
-        $this->reset('question', 'messages');
+        $this->question = '';
+        $this->messages = [];
+        $this->pendingQuestion = null;
+        $this->dispatch('assistant-state', state: 'idle');
     }
 
     public function maxQuestionLength(): int
@@ -437,7 +450,7 @@ new class extends Component
                 <h2 class="font-semibold text-[#172554] dark:text-zinc-100">Asistente Láser</h2>
                 <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">Prioriza experiencias de la comunidad</p>
             </div>
-            <button type="button" wire:click="clearChat" @disabled($pendingQuestion !== null) class="text-sm font-medium text-zinc-500 hover:text-zinc-700 disabled:opacity-50 dark:text-zinc-400 dark:hover:text-zinc-200">Limpiar</button>
+            <button type="button" wire:click="clearChat" wire:loading.attr="disabled" wire:target="clearChat" class="text-sm font-medium text-zinc-500 hover:text-zinc-700 disabled:opacity-50 dark:text-zinc-400 dark:hover:text-zinc-200" data-assistant-clear>Limpiar</button>
             <button type="button" x-on:click="close()" aria-label="Cerrar el asistente" class="p-1 text-2xl leading-none text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200">&times;</button>
         </div>
 
@@ -494,9 +507,11 @@ new class extends Component
                         $sourcesVisible = $result['origin'] !== 'ai_orientation' && $result['sources_label'] !== null && $result['sources'] !== [];
                         $sourceAnchors = $sourcesVisible ? $this->sourceAnchors($index, $result['sources']) : [];
                         // [clases, título, role, ícono de advertencia]. Cualquier otro status se trata como unavailable.
-                        [$bandClasses, $bandTitle, $bandRole, $bandWarning] = match ($result['status']) {
+                        [$bandClasses, $bandTitle, $bandRole, $bandWarning] = $result['notice'] === config('ai.messages.conceptual') ? ['border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-800/60 dark:bg-sky-950/40 dark:text-sky-100', 'Explicación general', 'status', false] : match ($result['status']) {
                             'community' => ['border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200', 'Respaldada por la comunidad', 'status', false],
                             'partial' => ['border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800/60 dark:bg-blue-950/40 dark:text-blue-200', 'Respaldo parcial', 'status', false],
+                            'general' => ['border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-800/60 dark:bg-sky-950/40 dark:text-sky-100', 'Respuesta general', 'status', false],
+                            'clarification' => ['border-indigo-200 bg-indigo-50 text-indigo-900 dark:border-indigo-800/60 dark:bg-indigo-950/40 dark:text-indigo-100', 'Necesito algunos datos más', 'status', false],
                             'insufficient' => ['border-amber-300 border-l-4 border-l-amber-500 bg-amber-50 text-amber-900 dark:border-amber-700/60 dark:border-l-amber-400 dark:bg-amber-950/50 dark:text-amber-100', 'Sin evidencia suficiente', 'status', true],
                             // SCRUM-171: en modo claro, borde izquierdo y gris más marcado para separarla del fondo de la tarjeta.
                             'out_of_scope' => ['border-zinc-300 border-l-4 border-l-zinc-500 bg-zinc-200 text-zinc-800 dark:border-zinc-700 dark:border-l-zinc-400 dark:bg-zinc-700/60 dark:text-zinc-100', 'Fuera de tema', 'status', false],
@@ -516,6 +531,55 @@ new class extends Component
                             </div>
 
                             {{--
+                                Asistente conversacional: lo que entendió el asistente (interpretation.summary), los datos sin
+                                confirmar y las advertencias por material y láser. Todo texto de Laravel, escapado.
+                            --}}
+                            @php
+                                $interpretation = $result['interpretation'] ?? null;
+                                $clarification = $result['clarification'] ?? null;
+                            @endphp
+                            @if (is_array($interpretation) && (($interpretation['summary'] ?? '') !== '' || ($interpretation['unknown'] ?? []) !== [] || ($interpretation['notes'] ?? []) !== []))
+                                <div class="mx-4 mt-3 space-y-1 text-xs text-zinc-600 dark:text-zinc-300" data-assistant-block="interpretation">
+                                    @if (($interpretation['summary'] ?? '') !== '')
+                                        <p><span class="font-semibold">Entendí:</span> {{ $interpretation['summary'] }}</p>
+                                    @endif
+                                    @if (($interpretation['unknown'] ?? []) !== [])
+                                        <p><span class="font-semibold">Sin confirmar:</span> {{ implode(', ', $interpretation['unknown']) }}</p>
+                                    @endif
+                                    @foreach ($interpretation['notes'] ?? [] as $note)
+                                        <p class="rounded-md bg-sky-50 px-2 py-1 text-sky-900 dark:bg-sky-950/40 dark:text-sky-100" data-assistant-note><span aria-hidden="true">ℹ️ </span>{{ $note }}</p>
+                                    @endforeach
+                                </div>
+                            @endif
+
+                            {{-- Asistente conversacional: preguntas de aclaración. Las opciones se agregan al campo de consulta. --}}
+                            @if (is_array($clarification) && ($clarification['questions'] ?? []) !== [])
+                                @php
+                                    $isLastMessage = $index === array_key_last($messages);
+                                @endphp
+                                <div class="m-3 space-y-3 rounded-xl border-2 border-indigo-200 bg-white p-3 dark:border-indigo-800/60 dark:bg-zinc-900/60" data-assistant-block="clarification">
+                                    @foreach ($clarification['questions'] as $clarificationQuestion)
+                                        <div data-assistant-clarification="{{ $clarificationQuestion['slot'] }}">
+                                            <p class="font-medium text-[#172554] dark:text-zinc-100">{{ $clarificationQuestion['text'] }}</p>
+                                            @if ($isLastMessage && $pendingQuestion === null && ($clarificationQuestion['options'] ?? []) !== [])
+                                                <div class="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Opciones de respuesta">
+                                                    @foreach ($clarificationQuestion['options'] as $option)
+                                                        <button type="button"
+                                                            x-on:click="$wire.question = ($wire.question ? $wire.question + ', ' : '') + @js($option); $nextTick(() => $refs.question?.focus())"
+                                                            class="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs text-indigo-900 transition-colors hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050c7] dark:border-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-100 dark:hover:bg-indigo-900/60"
+                                                            data-assistant-option>{{ $option }}</button>
+                                                    @endforeach
+                                                </div>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                    @if ($isLastMessage && $pendingQuestion === null)
+                                        <p class="text-xs text-zinc-500 dark:text-zinc-400">Podés tocar las opciones o responder con tus palabras, y después tocá Enviar. Si no sabés algún dato, decímelo.</p>
+                                    @endif
+                                </div>
+                            @endif
+
+                            {{--
                                 SCRUM-171: answer con su orientation_label arriba, como en TifTEST (rótulo en negrita y
                                 Markdown con listas), armado por answerHtml(): el HTML que traiga el modelo se escapa, los
                                 saltos simples se conservan y solo quedan p, ul, ol, li, strong, em, code, pre y br. Sin
@@ -526,8 +590,8 @@ new class extends Component
                             --}}
                             @if ($result['answer'] !== null)
                                 @php
-                                    $isOrientation = $result['origin'] === 'ai_orientation';
-                                    $isCommunity = $result['origin'] === 'community_context';
+                                    $isOrientation = in_array($result['origin'], ['ai_orientation', 'ai_knowledge'], true);
+                                    $isCommunity = in_array($result['origin'], ['community_context', 'community_summary'], true);
                                 @endphp
                                 <div @class([
                                         'm-3 space-y-2 break-words rounded-xl border-2 bg-white p-3 dark:bg-zinc-900/60',

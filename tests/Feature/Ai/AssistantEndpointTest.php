@@ -16,7 +16,7 @@ use Tests\Support\FakeAiProvider;
  */
 
 const ASSISTANT_CONTRACT_KEYS = ['question', 'status', 'origin', 'backed_by_community', 'notice', 'answer', 'orientation_label',
-    'disclaimer', 'unverified_warning', 'sources', 'sources_label', 'provider', 'degraded', 'timestamp', 'response_time_ms'];
+    'disclaimer', 'unverified_warning', 'sources', 'sources_label', 'provider', 'degraded', 'timestamp', 'clarification', 'interpretation', 'response_time_ms'];
 
 beforeEach(function () {
     Http::preventStrayRequests();

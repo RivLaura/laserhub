@@ -34,6 +34,10 @@ class ResponseLabels
                 // el más prudente para no afirmar más respaldo del que hay.
                 default => $this->labels('partial_answer', 'backing_sources'),
             },
+            // Sugerencia armada por Laravel con los valores registrados (asistente conversacional).
+            RagService::ORIGIN_COMMUNITY_SUMMARY => $this->labels('summary_answer', 'backing_sources'),
+            // Respuesta general sobre láser (asistente conversacional): nunca tiene fuentes.
+            RagService::ORIGIN_AI_KNOWLEDGE => $this->labels('general_answer', null),
             // Sin answer: solo se rotulan las experiencias.
             RagService::ORIGIN_SOURCES_ONLY => $this->labels(null, 'matching_sources'),
             // Orientación general sin evidencia (SCRUM-198): nunca tiene fuentes.

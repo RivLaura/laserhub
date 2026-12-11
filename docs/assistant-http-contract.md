@@ -36,8 +36,9 @@ X-XSRF-TOKEN: …
 | Campo | Tipo y restricciones |
 |---|---|
 | `question` | Cadena obligatoria, de hasta 1000 caracteres después de recortar espacios (configurable con `AI_MAX_QUESTION_LENGTH`). Vacía o solo espacios da `422`. |
+| `reset` | Booleano opcional. `true` empieza una conversación nueva (asistente conversacional). |
 
-**Sin historial:** cada consulta es independiente y el asistente no recuerda las anteriores. Los campos extra (por ejemplo `history`) se ignoran.
+**Conversación (laboratorio):** con `AI_CONVERSATION_ENABLED=true`, el servidor guarda en la sesión de cada usuario una ficha del trabajo (material, láser, forma de la pieza…), compartida con el widget. El cliente no la envía ni la recibe, y el historial nunca se reenvía al proveedor: los campos extra (por ejemplo `history`) se siguen ignorando. Con la conversación apagada, cada consulta es independiente. Ver [asistente conversacional](ai/asistente-conversacional.md).
 
 ## Respuesta
 
@@ -67,6 +68,8 @@ Siempre `200` con este objeto, incluso si la IA falla: el estado va en `status` 
 | `provider` | cadena o `null` | `null` si el modelo no respondió. Informativo: no mostrarlo como respaldo. |
 | `degraded` | booleano | `true` si el modelo no estuvo disponible o hubo una falla inesperada. |
 | `timestamp` | cadena ISO 8601 | Nunca. |
+| `clarification` | objeto o `null` | `null` salvo con `status` `clarification`: `{questions: [{slot, text, options}], round}`. |
+| `interpretation` | objeto o `null` | `null` fuera de una conversación: `{summary, unknown, notes}` con lo que entendió el asistente, los datos sin confirmar y las advertencias. |
 | `response_time_ms` | entero | Nunca: tiempo total del servidor, en milisegundos. |
 
 Las fuentes no traen datos del autor.
@@ -80,12 +83,14 @@ Las fuentes no traen datos del autor.
 | `insufficient` | La consulta es del tema, pero no hay experiencias que la respalden. |
 | `out_of_scope` | La consulta no es de grabado o corte láser. |
 | `unavailable` | Falla inesperada del asistente. `degraded: true`, sin `answer` ni fuentes. |
+| `clarification` | Faltan datos del trabajo: el asistente pregunta antes de buscar. Sin `answer` ni fuentes, con `clarification`. |
+| `general` | Pregunta de láser que no pide parámetros, respondida con conocimiento general (`origin: ai_knowledge`), sin fuentes ni cifras de configuración. |
 
 Si el modelo de IA está caído pero hay evidencia, **no** es `unavailable`: viene `community` o `partial` con `origin: sources_only` y `degraded: true`.
 
 ### Valores de origin
 
-`community_context` (el modelo redactó con las experiencias), `sources_only` (solo las experiencias: modelo caído o texto descartado), `ai_orientation` (orientación general sin evidencia, apagada por defecto) y `none` (sin `answer` ni fuentes). Detalle en [rag.md, Origen de la respuesta](ai/rag.md#origen-de-la-respuesta).
+`community_context` (el modelo redactó con las experiencias), `ai_knowledge` (respuesta general sobre láser, sin experiencias), `community_summary` (modo suggestion: Laravel armó la sugerencia con los valores registrados porque el modelo no respondió o su texto no se pudo verificar), `sources_only` (solo las experiencias: modelo caído o texto descartado), `ai_orientation` (orientación general sin evidencia, apagada por defecto) y `none` (sin `answer` ni fuentes). Detalle en [rag.md, Origen de la respuesta](ai/rag.md#origen-de-la-respuesta).
 
 ## Ejemplos
 

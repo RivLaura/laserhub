@@ -58,6 +58,13 @@
         <env name="AI_VALUE_VALIDATION" value="true" force="true"/>
         <env name="AI_EMBEDDINGS_AUTO_GENERATE" value="false" force="true"/>
         <env name="AI_VECTOR_RETRIEVAL" value="false" force="true"/>
+        <!--
+            Asistente conversacional (laboratorio): la suite existente prueba el comportamiento de una
+            consulta por vez con la respuesta en atribuciones JSON. ConversationalAssistantTest y
+            SuggestionValidatorTest activan la conversación y el modo suggestion con config().
+        -->
+        <env name="AI_CONVERSATION_ENABLED" value="false" force="true"/>
+        <env name="AI_ANSWER_MODE" value="claims" force="true"/>
         <server name="AI_PROVIDER" value="ollama" force="true"/>
         <server name="AI_FALLBACK_PROVIDER" value="" force="true"/>
         <server name="GEMINI_API_KEY" value="" force="true"/>
@@ -66,5 +73,7 @@
         <server name="AI_VALUE_VALIDATION" value="true" force="true"/>
         <server name="AI_EMBEDDINGS_AUTO_GENERATE" value="false" force="true"/>
         <server name="AI_VECTOR_RETRIEVAL" value="false" force="true"/>
+        <server name="AI_CONVERSATION_ENABLED" value="false" force="true"/>
+        <server name="AI_ANSWER_MODE" value="claims" force="true"/>
     </php>
 </phpunit>

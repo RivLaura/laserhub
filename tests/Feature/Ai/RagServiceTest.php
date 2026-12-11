@@ -192,7 +192,7 @@ test('el contrato de respuesta tiene todas las claves', function () {
     $response = rag('grabar madera de pino con diodo');
 
     expect(array_keys($response))->toBe(['question', 'status', 'origin', 'backed_by_community', 'notice', 'answer', 'orientation_label',
-        'disclaimer', 'unverified_warning', 'sources', 'sources_label', 'provider', 'degraded', 'timestamp'])
+        'disclaimer', 'unverified_warning', 'sources', 'sources_label', 'provider', 'degraded', 'timestamp', 'clarification', 'interpretation'])
         ->and($response['orientation_label'])->toBe(config('ai.messages.labels.community_answer'))
         ->and($response['disclaimer'])->toBe(config('ai.messages.disclaimer'))
         ->and($response['unverified_warning'])->toBeNull()

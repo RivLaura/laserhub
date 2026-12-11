@@ -61,7 +61,17 @@ use Illuminate\Support\Facades\Log;
  * @phpstan-type Orientation array{reply: ?Reply, discarded: bool}
  * @phpstan-type EffectiveBlock array{ref: string, experience_id: int, revision_id: int, local_title: string, fields: array<string, ContextField>, hit: EvaluatedResult}
  * @phpstan-type Source array{ref: string, experience_id: int, revision_id: int, title: string, material: string, work_type: ?string, technology: ?string, machine: ?string, parameters: list<string>, relevance: string, relevance_reason: string, cited: bool, url: string}
- * @phpstan-type RagResponse array{question: string, status: string, origin: string, backed_by_community: bool, notice: string, answer: ?string, orientation_label: ?string, disclaimer: string, unverified_warning: ?string, sources: list<Source>, sources_label: ?string, provider: ?string, degraded: bool, timestamp: string}
+ * @phpstan-type ClarificationQuestion array{slot: string, text: string, options: list<string>}
+ * @phpstan-type Clarification array{questions: list<ClarificationQuestion>, round: int}
+ * @phpstan-type Interpretation array{summary: string, unknown: list<string>, notes: list<string>}
+ * @phpstan-type Task array{consulta: string, task: string, interpretation: Interpretation}
+ * @phpstan-type RagResponse array{question: string, status: string, origin: string, backed_by_community: bool, notice: string, answer: ?string, orientation_label: ?string, disclaimer: string, unverified_warning: ?string, sources: list<Source>, sources_label: ?string, provider: ?string, degraded: bool, timestamp: string, clarification: ?Clarification, interpretation: ?Interpretation}
+ *
+ * Asistente conversacional (laboratorio): status clarification cuando faltan datos del trabajo
+ * (lo arma clarification() a pedido de ConversationalAssistant), interpretation con la ficha
+ * entendida, y en modo suggestion (config('ai.rag.answer_mode')) el modelo redacta la
+ * sugerencia, SuggestionValidator la verifica y, si no se puede verificar o el proveedor no
+ * responde, SuggestionRenderer arma una con los valores registrados (origin community_summary).
  */
 class RagService
 {
@@ -96,6 +106,35 @@ class RagService
     /** Sin respaldo y sin respuesta (insufficient y out_of_scope). */
     public const ORIGIN_NONE = 'none';
 
+    /**
+     * Sugerencia armada por Laravel con los valores registrados de las experiencias citadas
+     * (modo suggestion), cuando la IA no respondió o su texto no se pudo verificar.
+     */
+    public const ORIGIN_COMMUNITY_SUMMARY = 'community_summary';
+
+    /** El asistente necesita datos del trabajo antes de buscar (asistente conversacional). */
+    public const CLARIFICATION = 'clarification';
+
+    /** Pregunta de láser que no pide parámetros, respondida con conocimiento general (asistente conversacional). */
+    public const GENERAL = 'general';
+
+    /** Respuesta general de la IA sobre tecnología láser, sin experiencias ni cifras de configuración. */
+    public const ORIGIN_AI_KNOWLEDGE = 'ai_knowledge';
+
+    public const ANSWER_MODE_CLAIMS = 'claims';
+
+    public const ANSWER_MODE_SUGGESTION = 'suggestion';
+
+    private const TASK_PREFIX = "FICHA DEL TRABAJO:\n";
+
+    /**
+     * Interpretación de la ficha mientras respond() arma una respuesta: response() la adjunta
+     * a todas las respuestas de esa consulta.
+     *
+     * @var array{summary: string, unknown: list<string>, notes: list<string>}|null
+     */
+    private ?array $currentInterpretation = null;
+
     /** Respaldo de la advertencia permanente si config('ai.messages.disclaimer') falta o está vacío. */
     public const FALLBACK_DISCLAIMER = 'Respuesta orientativa: no garantiza resultados.';
 
@@ -116,6 +155,8 @@ class RagService
         private readonly TechnicalValueValidator $validator,
         private readonly EvidenceEvaluator $evaluator,
         private readonly PrivacySanitizer $sanitizer,
+        private readonly SuggestionValidator $suggestions,
+        private readonly SuggestionRenderer $renderer,
     ) {}
 
     /**
@@ -156,6 +197,38 @@ class RagService
             return $this->response($question, EvidenceStatus::INSUFFICIENT, (string) config('ai.messages.insufficient'));
         }
 
+        return $this->respond($question, $providerQuestion);
+    }
+
+    /**
+     * Recuperación, evaluación, contexto y respuesta a partir de una consulta ya admitida.
+     * query() la usa con la consulta de la persona; respondToTask(), con la consulta canónica
+     * armada a partir de la ficha del trabajo.
+     *
+     * @param  Task|null  $task
+     * @return RagResponse
+     */
+    private function respond(string $question, string $providerQuestion, ?array $task = null): array
+    {
+        $interpretation = $task['interpretation'] ?? null;
+        $this->currentInterpretation = $interpretation;
+
+        try {
+            return $this->respondWithInterpretation($question, $providerQuestion, $task, $interpretation);
+        } finally {
+            $this->currentInterpretation = null;
+        }
+    }
+
+    /**
+     * @param  Task|null  $task
+     * @param  Interpretation|null  $interpretation
+     * @return RagResponse
+     */
+    private function respondWithInterpretation(string $question, string $providerQuestion, ?array $task, ?array $interpretation): array
+    {
+        $consulta = $task['consulta'] ?? $providerQuestion;
+
         $assessment = $this->evidenceStatus->assess($providerQuestion);
         $classification = $assessment['classification'];
         $context = '';
@@ -177,7 +250,7 @@ class RagService
         if ($classification['status'] === EvidenceStatus::INSUFFICIENT) {
             // Las relacionadas no se muestran como respaldo. La orientación, si está
             // habilitada y responde, va después del mismo aviso (RNF09).
-            $orientation = $this->orientation($providerQuestion);
+            $orientation = $this->orientation($consulta);
             $reply = $orientation['reply'];
 
             if ($orientation['discarded']) {
@@ -189,13 +262,23 @@ class RagService
                 );
             }
 
+            // Modo suggestion: una pregunta conceptual con orientación no es falta de evidencia.
+            if ($reply !== null && $this->suggestionMode() && $this->isConceptual($question)) {
+                $notice = (string) config('ai.messages.conceptual');
+            }
+
             return $reply === null
                 ? $this->response($question, EvidenceStatus::INSUFFICIENT, $notice)
                 : $this->response($question, EvidenceStatus::INSUFFICIENT, $notice, $reply['text'], [], $reply['provider']);
         }
 
         $sources = $this->sources($blocks);
-        $messages = [['role' => 'user', 'content' => self::CONTEXT_PREFIX.$context.self::QUESTION_SEPARATOR.$providerQuestion]];
+
+        if ($this->suggestionMode()) {
+            return $this->suggest($question, $classification, $notice, $context, $blocks, $sources, $consulta, $task['task'] ?? '', $interpretation);
+        }
+
+        $messages = [['role' => 'user', 'content' => self::CONTEXT_PREFIX.$context.self::QUESTION_SEPARATOR.$consulta]];
 
         $system = $this->systemPrompt($classification);
 
@@ -218,7 +301,7 @@ class RagService
 
         $verified = $this->verified(
             $system, $messages, $reply,
-            fn (string $text): ?array => $this->validator->verifyCommunity($text, $blocks, $providerQuestion),
+            fn (string $text): ?array => $this->validator->verifyCommunity($text, $blocks, $consulta),
             'correction_request', 'answer',
         );
 
@@ -243,6 +326,164 @@ class RagService
             $this->markCited($sources, $verified['refs']),
             $verified['provider'],
         );
+    }
+
+    /**
+     * Respuesta a una ficha del trabajo completa (asistente conversacional). $retrievalQuestion
+     * es la consulta canónica que arma Laravel con términos del catálogo; $consulta, la
+     * consulta original sanitizada; $taskText, la ficha en texto para el modelo.
+     *
+     * @param  Interpretation  $interpretation
+     * @return RagResponse
+     */
+    public function respondToTask(string $displayQuestion, string $retrievalQuestion, string $consulta, string $taskText, array $interpretation): array
+    {
+        return $this->respond($displayQuestion, $retrievalQuestion, [
+            'consulta' => $consulta,
+            'task' => $taskText,
+            'interpretation' => $interpretation,
+        ]);
+    }
+
+    /**
+     * Pedido de datos del trabajo (asistente conversacional): status clarification, sin
+     * answer ni fuentes, con las preguntas y la ficha entendida hasta el momento.
+     *
+     * @param  Clarification  $clarification
+     * @param  Interpretation  $interpretation
+     * @return RagResponse
+     */
+    public function clarification(string $question, array $clarification, array $interpretation): array
+    {
+        return $this->response($question, self::CLARIFICATION, (string) config('ai.messages.clarification'),
+            clarification: $clarification, interpretation: $interpretation);
+    }
+
+    /**
+     * Respuesta general sobre tecnología láser (asistente conversacional): status general,
+     * origin ai_knowledge, sin fuentes. El texto ya fue verificado por GeneralAnswerer.
+     *
+     * @param  Interpretation|null  $interpretation
+     * @return RagResponse
+     */
+    public function general(string $question, string $answer, string $provider, ?array $interpretation = null): array
+    {
+        return $this->response($question, self::GENERAL, (string) config('ai.messages.general'), $answer,
+            provider: $provider, origin: self::ORIGIN_AI_KNOWLEDGE, interpretation: $interpretation);
+    }
+
+    /**
+     * Controles previos de query() que no dependen del tema: consulta vacía, contenido que la
+     * sanitización no puede conservar y texto de control. Devuelve la respuesta temprana, o
+     * null si la consulta puede seguir.
+     *
+     * @return RagResponse|null
+     */
+    public function guard(string $question): ?array
+    {
+        if (trim($question) === '') {
+            return $this->response($question, self::OUT_OF_SCOPE, (string) config('ai.messages.out_of_scope'));
+        }
+
+        $providerQuestion = $this->sanitizedQuestion($question);
+        if ($providerQuestion === PrivacySanitizer::OMITTED) {
+            return $this->response(PrivacySanitizer::OMITTED, EvidenceStatus::INSUFFICIENT, (string) config('ai.messages.insufficient'));
+        }
+
+        if ($this->validator->hasControlText($question) || $this->validator->hasControlText($providerQuestion)) {
+            return $this->response($question, EvidenceStatus::INSUFFICIENT, (string) config('ai.messages.insufficient'));
+        }
+
+        return null;
+    }
+
+    /** La consulta en una línea y sanitizada, como la recibe el proveedor. */
+    public function sanitizedQuestion(string $question): string
+    {
+        $line = preg_replace('/\R/u', ' ', $question);
+
+        return $line === null ? PrivacySanitizer::OMITTED : $this->sanitizer->clean($line);
+    }
+
+    /**
+     * Sugerencia redactada (modo suggestion): el modelo recibe la ficha, el contexto y la
+     * consulta; SuggestionValidator verifica cada cifra. Si el proveedor no responde o el
+     * texto no se verifica (ni con una corrección), Laravel arma la sugerencia con los
+     * valores registrados.
+     *
+     * @param  Classification  $classification
+     * @param  list<EffectiveBlock>  $blocks
+     * @param  list<Source>  $sources
+     * @param  Interpretation|null  $interpretation
+     * @return RagResponse
+     */
+    private function suggest(string $question, array $classification, string $notice, string $context, array $blocks, array $sources, string $consulta, string $taskText, ?array $interpretation): array
+    {
+        $system = $this->suggestionPrompt($classification);
+        $content = ($taskText !== '' ? self::TASK_PREFIX.$taskText."\n\n" : '').self::CONTEXT_PREFIX.$context.self::QUESTION_SEPARATOR.$consulta;
+        $messages = [['role' => 'user', 'content' => $content]];
+        $rendered = $this->renderer->render($blocks);
+        $summary = $rendered['text'] !== '' ? $rendered['text'] : null;
+
+        try {
+            $reply = $this->ai->chat($system, $messages);
+        } catch (AiProviderException) {
+            $fallbackNotice = (string) config('ai.messages.community_without_ai');
+            if ($classification['status'] === EvidenceStatus::PARTIAL || ($classification['details']['covered_alternative'] ?? null) !== null) {
+                $fallbackNotice = $notice.' '.$fallbackNotice;
+            }
+
+            return $this->response($question, $classification['status'], $fallbackNotice, $summary,
+                $this->markCited($sources, $rendered['refs']), degraded: true,
+                origin: $summary !== null ? self::ORIGIN_COMMUNITY_SUMMARY : null, interpretation: $interpretation);
+        }
+
+        $evidenceQuestion = trim($consulta."\n".$taskText);
+        $verified = $this->verified(
+            $system, $messages, $reply,
+            fn (string $text): ?array => $this->suggestions->verify($text, $blocks, $evidenceQuestion),
+            'suggestion_correction_request', 'suggestion',
+        );
+
+        if ($verified === null) {
+            return $this->response($question, $classification['status'], $notice, $summary,
+                $this->markCited($sources, $rendered['refs']), $reply['provider'],
+                origin: $summary !== null ? self::ORIGIN_COMMUNITY_SUMMARY : null, interpretation: $interpretation);
+        }
+
+        return $this->response($question, $classification['status'], $notice, $verified['text'],
+            $this->markCited($sources, $verified['refs']), $verified['provider'], interpretation: $interpretation);
+    }
+
+    /**
+     * Instrucción de la sugerencia redactada más la de cada motivo parcial.
+     *
+     * @param  Classification  $classification
+     */
+    public function suggestionPrompt(array $classification): string
+    {
+        $prompt = (string) config('ai.rag.suggestion_prompt');
+
+        foreach ($classification['partial_reasons'] as $reason) {
+            $instruction = config("ai.rag.suggestion_partial_instructions.{$reason}");
+
+            if (is_string($instruction) && $instruction !== '') {
+                $prompt .= ' '.$instruction;
+            }
+        }
+
+        return $prompt;
+    }
+
+    /** Pregunta conceptual: qué es, qué significa, para qué sirve, cómo funciona. */
+    private function isConceptual(string $question): bool
+    {
+        return preg_match('/^\s*¿?\s*(?:qu[eé]\s+(?:es|son|significa)|en\s+qu[eé]\s+consiste|para\s+qu[eé]\s+sirve|c[oó]mo\s+funciona)\b/iu', $question) === 1;
+    }
+
+    private function suggestionMode(): bool
+    {
+        return config('ai.rag.answer_mode', self::ANSWER_MODE_CLAIMS) === self::ANSWER_MODE_SUGGESTION;
     }
 
     /**
@@ -535,6 +776,8 @@ class RagService
 
     /**
      * @param  list<Source>  $sources
+     * @param  ?Clarification  $clarification
+     * @param  ?Interpretation  $interpretation
      * @return RagResponse
      */
     private function response(
@@ -546,8 +789,12 @@ class RagService
         ?string $provider = null,
         bool $degraded = false,
         ?string $unverifiedWarning = null,
+        ?string $origin = null,
+        ?array $clarification = null,
+        ?array $interpretation = null,
     ): array {
-        $origin = match (true) {
+        $interpretation ??= $this->currentInterpretation;
+        $origin ??= match (true) {
             $answer !== null && $sources !== [] => self::ORIGIN_COMMUNITY_CONTEXT,
             $sources !== [] => self::ORIGIN_SOURCES_ONLY,
             $answer !== null => self::ORIGIN_AI_ORIENTATION,
@@ -572,6 +819,8 @@ class RagService
             'provider' => $provider,
             'degraded' => $degraded,
             'timestamp' => now()->toIso8601String(),
+            'clarification' => $clarification,
+            'interpretation' => $interpretation,
         ];
     }
 

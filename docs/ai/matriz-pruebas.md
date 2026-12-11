@@ -188,51 +188,6 @@ Logs:
 
 **Nota sobre 3a con la búsqueda vectorial encendida.** `PlanAcceptanceTest` verifica que, después de fallar Gemini, Ollama vectorice la consulta con su modelo. Que la búsqueda use el índice y el umbral de Ollama lo prueba `HybridRetrieverTest::usa el umbral y el modelo del proveedor que vectorizó`, porque la similitud no forma parte de la respuesta del asistente.
 
-## SCRUM-251 · Línea base de garantías (CA06 y CA07)
-
-Trazabilidad documental de garantías existentes que SCRUM-251 debe conservar. **No declara satisfechos el CA06 ni el CA07 originales:** el CA06 original exige demostrar la conservación después de un cambio funcional autorizado, y el CA07 original exige además pruebas de clasificación, que no forman parte de esta línea base. El control temático del CA06 original queda fuera de esta sección. Los CA06 y CA07 reformulados se evalúan en el [diseño conceptual](diseno-conceptual-v2.md#9-matriz-de-trazabilidad-de-ca01ca07-reformulados).
-
-| Garantía | Garantía documentada | Cobertura existente identificada |
-|---|---|---|
-| Autenticación y autorización | [Contrato HTTP](../assistant-http-contract.md), «Operaciones y sesión» y «Errores» | Punto [a](#a-acceso-solo-para-usuarios-autenticados-y-verificados). Widget: `AssistantWidgetTest::rechaza con 403 el componente montado a mano por un invitado`, `AssistantWidgetTest::rechaza con 403 el componente montado a mano por un no verificado` (dataset) y `AssistantWidgetTest::rechaza con 403 la consulta si el usuario dejó de estar verificado` |
-| Privacidad y minimización de datos | Fila Privacidad de [Fuentes de los requisitos](#fuentes-de-los-requisitos) | Punto [f](#f-privacidad): texto sanitizado hacia los proveedores y logs sin la consulta, el answer ni el prompt |
-| Protección de información personal | [Contrato HTTP](../assistant-http-contract.md): las fuentes no traen datos del autor | Punto [f](#f-privacidad) (texto técnico y embeddings sin datos personales ni del autor). `RagServiceTest::el contexto nunca incluye experiencias no publicables ni datos de usuarios` (punto [c](#c-exclusión-de-no-publicables-estructurada-y-vectorial)) |
-| Compatibilidad contractual | [Contrato HTTP](../assistant-http-contract.md), «Pedido», «Respuesta» y «Errores» | `AssistantEndpointTest::usuario verificado: 200 con el contrato completo, en orden` (punto [d](#d-respuesta-con-evidencia)), `AssistantEndpointTest::consulta inválida: 422` (dataset), `AssistantEndpointTest::GET: 405`, `AssistantEndpointTest::un history extra se ignora: el modelo recibe un solo mensaje` y `ChatbotServiceTest::si también falla unavailable(), devuelve el mínimo con las mismas claves`. Fallas de la IA en `POST /assistant/ask`: punto [g](#g-errores-y-timeouts) |
-
-**Evidencia histórica de CI.** El [CI #182](https://github.com/RivLaura/comunidad-laser/actions/runs/48431642085), de la integración de SCRUM-250 en `5428716`, ejecutó la suite con resultado satisfactorio. Es evidencia histórica del conjunto ejecutado, no una demostración individual de cada garantía ni de su conservación ante cambios posteriores.
-
-**Comprobaciones pendientes:**
-- Paridad entre los consumidores HTTP y Livewire. Que ambos usen `ChatbotService::ask()` no la demuestra por sí solo. La revisión estática de D.1 no identificó una prueba que compare los dos consumidores; falta confirmarlo de forma exhaustiva.
-- Diferenciación de las salidas `insufficient` que no evalúan evidencia. No se identificó cobertura específica. Corresponde a la separación funcional pendiente entre comprensión y evidencia del CA03 original, que no queda satisfecho.
-- Nueva ejecución de esta línea base después de cualquier cambio funcional autorizado, a cargo de la persona usuaria.
-- Pruebas de clasificación del CA07 original, que dependen del incremento funcional.
-
-## SCRUM-252 — Trazabilidad documental de garantías y verificaciones pendientes
-
-Sección de la alternativa C de [SCRUM-252](https://comunidad-laser.atlassian.net/browse/SCRUM-252), aprobada por el equipo y de alcance exclusivamente documental. Se relaciona con los CA05, CA06 y CA07 reformulados ([contexto conversacional §8](contexto-conversacional-v2.md#8-trazabilidad-de-ca01ca07-reformulados)). No acredita los criterios originales de SCRUM-252, registrados en el §9 de ese documento. Reutiliza la [línea base de SCRUM-251](#scrum-251--línea-base-de-garantías-ca06-y-ca07) y los puntos de esta matriz sin repetir sus listados.
-
-| Garantía | Referencia documental | Cobertura previamente identificada | Limitaciones y verificaciones pendientes |
-|---|---|---|---|
-| Autenticación y autorización | [Contrato HTTP](../assistant-http-contract.md), «Operaciones y sesión» y «Errores» | Punto [a](#a-acceso-solo-para-usuarios-autenticados-y-verificados) y las pruebas 403 del widget de la línea base de SCRUM-251 | Identificada por lectura; sin nuevas verificaciones |
-| Privacidad, minimización y sanitización | Fila Privacidad de [Fuentes de los requisitos](#fuentes-de-los-requisitos) | Punto [f](#f-privacidad), incluidos los logs | Ídem |
-| Protección de información personal | [Contrato HTTP](../assistant-http-contract.md): las fuentes no traen datos del autor | Punto [f](#f-privacidad) y `RagServiceTest::el contexto nunca incluye experiencias no publicables ni datos de usuarios` (punto [c](#c-exclusión-de-no-publicables-estructurada-y-vectorial)) | Ídem |
-| Compatibilidad contractual | [Contrato HTTP](../assistant-http-contract.md), «Pedido», «Respuesta» y «Errores» | Fila «Compatibilidad contractual» de la línea base de SCRUM-251 | Cobertura del consumidor HTTP; la paridad con Livewire no está demostrada |
-| Ausencia de transmisión del historial | [Contrato HTTP](../assistant-http-contract.md), «Pedido»: cada consulta es independiente y los campos extra se ignoran | `AssistantEndpointTest::un history extra se ignora: el modelo recibe un solo mensaje` | Garantía parcial preexistente del contrato vigente; no acredita el CA06 original de SCRUM-252 |
-| Aislamiento | [Auditoría §4](auditoria-linea-base-v2.md#4-recorrido-http-y-livewire): mensajes del widget por usuario y renderizado protegido | No se identificó cobertura específica suficiente de aislamiento entre usuarios y conversaciones ni de pruebas multivuelta | Pendiente de confirmación exhaustiva |
-
-**Alcance de las referencias a pruebas.** Esta sección es un inventario documental de pruebas ya identificadas. No implica su revisión funcional, su modificación ni su ejecución en SCRUM-252.
-
-**Evidencias históricas.** El [CI #182](https://github.com/RivLaura/comunidad-laser/actions/runs/48431642085) corresponde a la integración de SCRUM-250. El [CI #183](https://github.com/RivLaura/comunidad-laser/actions/runs/48458105795/job/148851274618) corresponde a la integración documental de SCRUM-251: Success, 9/9 pasos exitosos, 2.783 pruebas aprobadas, 17.506 aserciones y análisis estático sin errores. Ninguno acredita individualmente los criterios de SCRUM-252 ni la seguridad integral.
-
-**Limitaciones:**
-- La paridad entre los consumidores HTTP y Livewire no está demostrada.
-- La revisión documental no identificó cobertura específica suficiente de aislamiento y multivuelta.
-- Las garantías parciales preexistentes no atribuyen cumplimiento al CA06 original.
-- No se realizaron nuevas verificaciones específicas en SCRUM-252.
-- H-01 sigue abierto y crítico. La evaluación experimental sigue suspendida y la validación integral, diferida a SCRUM-257.
-
-**Estado.** CA05, CA06 y CA07 reformulados cuentan con dictamen documental favorable del consultor y aceptación formal del equipo dentro del alcance reformulado. Las verificaciones funcionales pendientes conservan su condición y esta aceptación no acredita el cumplimiento integral de los criterios originales.
-
 ## Escenarios de TifTEST descartados
 
 Comparación con `TifTEST/tests/Feature/Ai/ChatbotRequirementsTest.php`. Quedan afuera:
@@ -263,24 +218,3 @@ Solo los casos de aceptación:
 ```bash
 ./vendor/bin/sail bash -c 'ulimit -v 3000000; php -d memory_limit=512M vendor/bin/pest tests/Feature/Ai/PlanAcceptanceTest.php'
 ```
-
-## SCRUM-253 · Trazabilidad documental de garantías y verificaciones pendientes
-
-Sección de la alternativa B de [SCRUM-253](https://comunidad-laser.atlassian.net/browse/SCRUM-253), aprobada por el equipo y de alcance exclusivamente documental. Se vincula con los CA04 y CA07 reformulados ([pertinencia y recuperación §9](pertinencia-recuperacion-v2.md#9-trazabilidad-de-ca01ca07-reformulados)) y complementa las [garantías documentadas](pertinencia-recuperacion-v2.md#7-garantías-documentadas) y el [inventario de antecedentes](pertinencia-recuperacion-v2.md#6-inventario-documental-de-antecedentes-históricos) de ese documento. Distingue garantías documentadas, cobertura previamente identificada, resultados históricos y verificaciones pendientes. Referencia los puntos de esta matriz sin repetir sus listados.
-
-| Garantía o aspecto | Referencia documental existente | Cobertura previamente identificada | Limitaciones | Verificaciones pendientes fuera del alcance reformulado | CA reformulado |
-|---|---|---|---|---|---|
-| Moderación y elegibilidad | [Recuperación](recuperacion.md), «Qué es "publicable"»; auditoría C09 | Puntos [b](#b-solo-experiencias-aprobadas-con-la-versión-vigente) y [c](#c-exclusión-de-no-publicables-estructurada-y-vectorial) | Garantía documentada; no acredita integralmente el CA04 original | Las del CA04 original | CA04, CA07 |
-| Vigencia histórica de referencias | Auditoría C10 y BRECHA-006; evaluación F06 | No se identificó cobertura del ciclo histórico completo | F06 con «P/I, N integral»: solo estado previo, falta secuencia histórica. Se conserva la recomendación de C10 sin reasignar responsabilidades | Vigencia al reutilizar fuentes | CA04 |
-| Autorización | [Contrato HTTP](../assistant-http-contract.md), «Operaciones y sesión» | Punto [a](#a-acceso-solo-para-usuarios-autenticados-y-verificados) | Identificada por lectura; sin verificaciones nuevas ni garantía universal | — | CA07 |
-| Privacidad | Fila Privacidad de [Fuentes de los requisitos](#fuentes-de-los-requisitos) | Punto [f](#f-privacidad) | Ídem | — | CA07 |
-| Trazabilidad | Contrato HTTP, «Respuesta» (referencias de experiencia y revisión) | Punto [d](#d-respuesta-con-evidencia) | Ídem | — | CA07 |
-| Relevancia | [Criterio de relevancia](criterio-de-relevancia.md); evaluación R01–R08 | Puntos [d](#d-respuesta-con-evidencia) y [e](#e-evidencia-insuficiente) | Sin mediciones nuevas ni mejoras atribuidas. Cada antecedente R conserva su propia clasificación y limitación ([inventario](pertinencia-recuperacion-v2.md#6-inventario-documental-de-antecedentes-históricos)); R07 no evaluado | Regresión de relevancia medida | CA07 |
-| Contingencia | [Contingencia](contingencia.md) | Puntos [g](#g-errores-y-timeouts) y [h](#h-contingencia) | Antecedentes documentados; validación integral pendiente; E2 suspendido | Alternancia real de proveedores | CA07 |
-| Compatibilidad contractual | Contrato HTTP | Líneas base de [SCRUM-251](#scrum-251--línea-base-de-garantías-ca06-y-ca07) y [SCRUM-252](#scrum-252--trazabilidad-documental-de-garantías-y-verificaciones-pendientes) | Contrato vigente preservado; paridad integral entre consumidores no demostrada | Paridad entre consumidores | CA07 |
-
-**Alcance de las referencias a pruebas.** Esta sección es un inventario documental. No implica la revisión funcional, la modificación ni la ejecución de pruebas en SCRUM-253.
-
-**Evidencias históricas.** Los CI #182 a #185 son evidencias generales de integración de sus respectivas incidencias. El [CI #185](https://github.com/RivLaura/comunidad-laser/actions/runs/48470242128/job/148892344971) corresponde a SCRUM-252: 9/9 pasos exitosos, 2.783 pruebas aprobadas, 17.506 aserciones y análisis estático sin errores. Ninguno se atribuye a SCRUM-253 ni acredita individualmente sus criterios originales. Clasificación histórica: E0 y E0-b, aceptación metodológica condicionada, incluido el ensayo; ensayo en seco, sin evaluación de la respuesta de un proveedor; E1 (Gemini), diagnóstico provisional; Ollama y E2, suspendidos; H-01, abierto y crítico.
-
-**Estado.** CA04 y CA07 reformulados cuentan con dictamen documental favorable del consultor y aceptación formal del equipo dentro del alcance reformulado. Las verificaciones funcionales pendientes conservan su condición, y los criterios originales conservan sus limitaciones y obligaciones pendientes ([pertinencia y recuperación §10](pertinencia-recuperacion-v2.md#10-obligaciones-originales-pendientes)). La evaluación experimental sigue suspendida y el diferimiento a SCRUM-257 no habilita su inicio.
