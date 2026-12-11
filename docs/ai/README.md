@@ -1,8 +1,6 @@
 # Módulo de IA: punto de entrada (SCRUM-204)
 
-> **La evaluación experimental sigue suspendida.** Estas guías describen el funcionamiento y la configuración existentes. Las guías históricas no autorizan las actividades suspendidas. Consultá el [estado vigente](estado-implementacion.md) para retomar el trabajo y revisar el diferimiento experimental a SCRUM-257.
-
-Las respuestas comunitarias del asistente de Comunidad Láser se respaldan únicamente en experiencias aprobadas (RAG). Ante evidencia insuficiente, la orientación general opcional se identifica con otro origen (`ai_orientation`). Laravel determina el respaldo disponible y valida la redacción del proveedor antes de entregarla.
+El asistente de Comunidad Láser responde consultas de grabado y corte láser usando como conocimiento **solo experiencias aprobadas** de la comunidad (RAG). Laravel decide qué evidencia hay y qué se le muestra al usuario. El modelo (Gemini u Ollama) solo redacta el texto, y su respuesta se valida antes de entregarla.
 
 Esta guía alcanza para levantar y probar el asistente. El detalle de cada parte está en las guías enlazadas; acá solo hay resúmenes.
 
@@ -34,7 +32,7 @@ AiManager::chat(): PrivacySanitizer → principal → alternativo
   │                (un proveedor que falló queda en pausa AI_PROVIDER_COOLDOWN s y se intenta al final)
   ├─ ningún proveedor responde ─► sources_only, degraded: true (fuentes sin redacción)
   ▼
-TechnicalValueValidator ── atribuciones inválidas ────────► UNA corrección al mismo proveedor
+TechnicalValueValidator ── valores o citas no verificados ─► UNA corrección al mismo proveedor
   │                                                         └─ si sigue mal: se descarta el texto
   ▼
 respuesta JSON: notice, answer, rótulos, fuentes, disclaimer, provider, degraded
@@ -56,7 +54,7 @@ respuesta JSON: notice, answer, rótulos, fuentes, disclaimer, provider, degrade
 | `Services\Ai\EvidenceStatus` | Clasifica en community, partial o insufficient | [criterio-de-relevancia.md](criterio-de-relevancia.md) |
 | `Services\Ai\EvidenceNotice` | Arma el aviso según la clasificación | [criterio-de-relevancia.md](criterio-de-relevancia.md) |
 | `Services\Ai\ResponseLabels` | Rótulos de cada tipo de respuesta | [rag.md](rag.md) |
-| `Services\Ai\TechnicalValueValidator` | Verifica atribuciones por revisión y campo. Valida la orientación por separado | [rag.md](rag.md#validación-de-valores-técnicos) |
+| `Services\Ai\TechnicalValueValidator` | Detecta valores y citas que no están en el contexto | [rag.md](rag.md#validación-de-valores-técnicos) |
 | `Services\Ai\PrivacySanitizer` | Enmascara datos personales antes de salir hacia un proveedor | [rag.md](rag.md) |
 | `Services\Ai\AiManager` | Cadena de proveedores: principal, alternativo, pausa, simulación de caída y sanitización | [contingencia.md](contingencia.md) |
 | `Services\Ai\Contracts\AiProvider` | Contrato de un proveedor (chat, embeddings, salud) | [contingencia.md](contingencia.md) |
@@ -76,7 +74,7 @@ respuesta JSON: notice, answer, rótulos, fuentes, disclaimer, provider, degrade
 
 ## 2. Configuración
 
-La tabla resume las variables de `config/ai.php`. En la columna «En `.env.example`», **sí** indica una línea activa y **comentada** indica una línea con `#` y su valor por defecto.
+Todo vive en `config/ai.php`. La tabla tiene todas las variables `AI_*`, `GEMINI_*`, `OLLAMA_*` y `RAG_*` que lee (verificado con grep). "En `.env.example`": **sí**, la línea está activa; **comentada**, está con `#` y su valor por defecto.
 
 | Variable | Para qué sirve | Por defecto | En `.env.example` |
 |---|---|---|---|
@@ -86,7 +84,7 @@ La tabla resume las variables de `config/ai.php`. En la columna «En `.env.examp
 | `AI_SIMULATE_UNAVAILABLE` | Proveedores tratados como caídos, separados por comas (solo desarrollo; se ignora en producción) | vacío | comentada |
 | `AI_ORIENTATION_ENABLED` | Orientación general cuando no hay evidencia | `false` | sí |
 | `AI_ORIENTATION_PROVIDERS` | Proveedores admitidos para la orientación | `gemini` | sí |
-| `AI_VALUE_VALIDATION` | Control de ajustes técnicos en la orientación. Las atribuciones comunitarias se verifican siempre | `true` | sí |
+| `AI_VALUE_VALIDATION` | Validación de valores técnicos de la respuesta | `true` | sí |
 | `AI_MAX_QUESTION_LENGTH` | Largo máximo de la consulta (si es más larga, 422) | `1000` | sí |
 | `AI_RATE_LIMIT_PER_MINUTE` | Consultas por usuario por minuto | `10` | sí |
 | `AI_RATE_LIMIT_PER_DAY` | Consultas por usuario por día | `200` | sí |
@@ -97,8 +95,6 @@ La tabla resume las variables de `config/ai.php`. En la columna «En `.env.examp
 | `AI_EMBEDDINGS_CHUNK_SIZE` | Experiencias por lote al indexar | `50` | sí |
 | `AI_EMBEDDINGS_AUTO_GENERATE` | Indexar al moderar (observer) | `true` | sí |
 | `AI_EMBEDDINGS_QUEUE` | `sync` (en línea) u otra conexión de cola (necesita worker) | `sync` | sí |
-| `AI_EMBEDDINGS_LOCK_SECONDS` | Duración del bloqueo de indexación en segundos | `225` | sí |
-| `AI_EMBEDDINGS_LOCK_WAIT_SECONDS` | Espera para adquirir el bloqueo en segundos | `5` | sí |
 | `AI_DEMO_PASSWORD` | Contraseña de los usuarios demo de `AiExperienceSeeder` | vacío (genera una) | comentada |
 | `RAG_MAX_RESULTS` | Máximo de experiencias recuperadas | `5` | comentada |
 | `RAG_MAX_CONTEXT_TOKENS` | Tope aproximado del contexto enviado al modelo | `3000` | comentada |
@@ -125,7 +121,7 @@ La tabla resume las variables de `config/ai.php`. En la columna «En `.env.examp
 | `GEMINI_MAX_OUTPUT_TOKENS` | Tope de tokens de la respuesta | `1024` | comentada |
 | `GEMINI_SIMILARITY_THRESHOLD` | Umbral de la búsqueda vectorial con Gemini (**calibrado**) | `0.77` | sí |
 
-La reserva de la conexión dedicada se configura con `AI_EMBEDDINGS_RETRY_AFTER` en `config/queue.php`. Ver [conexión dedicada y presupuesto candidato](embeddings.md#conexión-dedicada-y-presupuesto-candidato).
+`config/ai.php` y `.env.example` tienen el mismo conjunto de 42 variables. Las comentadas funcionan con su valor por defecto, que es el recomendado: se descomentan solo para ajustes finos.
 
 Relacionadas con Docker, fuera de `config/ai.php`: `COMPOSE_PROFILES`, `COMPOSE_FILE` y `FORWARD_OLLAMA_PORT` (ver [ollama-docker.md](ollama-docker.md)).
 
@@ -207,7 +203,7 @@ Más detalle: [embeddings.md](embeddings.md#comandos), [criterio-de-relevancia.m
 - **`status` y `origin`:** `status` dice cuánta evidencia hay (community, partial, insufficient, out_of_scope, unavailable). `origin` dice de dónde sale el texto (community_context, sources_only, ai_orientation, none) ([rag.md](rag.md)).
 - **Rótulos:** los pone Laravel según el origin y el status; hay `orientation_label` si y solo si hay `answer` ([rag.md](rag.md)).
 - **Advertencia permanente:** `disclaimer` va en todas las respuestas, no se envía al modelo y no promete resultados (RNF09, [rag.md](rag.md)).
-- **Validación de atribuciones.** Laravel contrasta cada hecho comunitario del JSON interno con la revisión y el campo citados, y las citas del usuario con la consulta sanitizada. El campo HTTP `answer` conserva el formato de texto ([rag.md](rag.md#validación-de-valores-técnicos)).
+- **Validación de valores:** cada número con unidad y cada cita `[En]` tiene que figurar en el contexto o en la consulta. Si no, se pide una corrección, y si persiste se descarta el texto ([rag.md](rag.md#validación-de-valores-técnicos)).
 - **Orientación:** apagada por defecto. Sin evidencia, da un texto general rotulado como orientativo, sin fuentes y después del aviso ([orientacion.md](orientacion.md)).
 - **Contingencia:** principal, alternativo y pausa. Si caen todos, se muestran las fuentes sin redacción (`sources_only`, `degraded`). `AI_SIMULATE_UNAVAILABLE` sirve para demostrarlo ([contingencia.md](contingencia.md)).
 - **Límite de consultas:** por usuario, por minuto y por día. Al pasarse, 429 con `Retry-After` ([contrato](../assistant-http-contract.md#límite-de-consultas)).
@@ -228,20 +224,20 @@ Más detalle: [embeddings.md](embeddings.md#comandos), [criterio-de-relevancia.m
 
 Cada punto se verificó contra el código o los docs indicados.
 
-- **Latencia según el proveedor** (evidencia manual del 30/11/2026, [evidencia-manual.md](evidencia-manual.md#5-resultados-de-la-corrida-del-30112026)). Con Gemini, alrededor de 1,1 s. Con Ollama, entre 5 y 8 s con el modelo cargado, y unos 32 s en la primera consulta tras levantarlo. La aceleración efectiva de Ollama en esa corrida no está verificada. Ver [Aceleración histórica y alcance temporal](evaluacion-semantica-v2.md#aceleración-histórica-y-alcance-temporal). Sin evidencia, menos de 100 ms, porque no se llama al modelo. Con todos los proveedores caídos, menos de 400 ms (solo fuentes).
-- **Latencia de la corrección.** Si falla la validación, `RagService` puede solicitar una única corrección al mismo proveedor. Esa segunda llamada añade latencia. Si la respuesta sigue siendo inválida, se descarta el texto ([rag.md](rag.md#validación-de-valores-técnicos)).
+- **Latencia según el proveedor** (evidencia manual del 30/11/2026, [evidencia-manual.md](evidencia-manual.md#5-resultados-de-la-corrida-del-30112026)). Con Gemini, alrededor de 1,1 s. Con Ollama en CPU, entre 5 y 8 s con el modelo cargado, y unos 32 s en la primera consulta tras levantarlo. Sin evidencia, menos de 100 ms, porque no se llama al modelo. Con todos los proveedores caídos, menos de 400 ms (solo fuentes).
+- **Latencia de la corrección.** Si el validador encuentra valores o citas no verificados, se pide una corrección al mismo proveedor: es una segunda llamada al modelo, que suma casi lo mismo que la primera (`RagService`, [rag.md](rag.md#validación-de-valores-técnicos)).
 - **Una consulta por vez.** No hay conversación (RFC05 está fuera del MVP). Si el pedido trae un `history`, se ignora: el modelo recibe un solo mensaje (`AssistantEndpointTest::un history extra se ignora…`).
 - **El tope diario es una ventana de 24 h.** `Limit::perDay` del limitador de Laravel cuenta 24 h desde la primera consulta de la ventana; no se reinicia a medianoche (`AppServiceProvider::configureAssistantRateLimit`).
 - **Health se cachea 30 s** (`AI_HEALTH_CACHE_SECONDS`). Además, el mensaje de `degraded` ("funciona con el proveedor de respaldo…") es impreciso cuando el principal responde pero solo está en pausa: el estado se calcula así aunque no haya un alternativo disponible (`ChatbotService`, cálculo del estado general).
 - **`ai:embeddings:generate` sin la tabla** muestra la excepción completa de Laravel, con la traza, porque el comando no captura ese error (`routes/console.php`). La solución es la migración pendiente (sección 7).
-- **Indexación al moderar.** Con `AI_EMBEDDINGS_QUEUE=sync` (predeterminado), la aprobación espera a que se vectorice la experiencia. SCRUM-247 incorporó la conexión dedicada `embeddings`. Antes de activarla hay que coordinar los tiempos del worker, el bloqueo y la reserva según [embeddings.md](embeddings.md#conexión-dedicada-y-presupuesto-candidato). La activación en producción sigue sin confirmarse. `SampleDataSeeder` prepara los datos locales sin generar embeddings.
+- **Indexar al moderar con `AI_EMBEDDINGS_QUEUE=sync`:** aprobar una experiencia espera a que se vectorice. En producción conviene una cola (por ejemplo `database`) con un worker (`queue:work`) ([embeddings.md](embeddings.md#sincronización-al-moderar)). `SampleDataSeeder` prepara los datos locales sin generar embeddings.
 - **El umbral de 0.77 es un compromiso.** Con 0.77, ninguna experiencia incorrecta queda por encima, pero en **22** preguntas del banco alguna correcta queda por debajo. Esas correctas las sigue trayendo la búsqueda estructurada (corrida del benchmark con Gemini del 27/11/2026, [calibracion.md](calibracion.md#similitudes-y-umbral-de-gemini)).
 - **Preguntas que fallan, documentadas:**
   - "cortar policarbonato con CO2": da `partial` en vez de `insufficient`. Está fuera del catálogo y no se detecta como material, así que el corte con CO2 de acrílico y de MDF cuenta como evidencia parcial.
   - "¿qué es el grabado láser?": conceptual, sin evidencia en la base.
 
   Las dos están en [calibracion.md](calibracion.md).
-- **Límites del validador.** La coincidencia con el registro citado acredita la procedencia del dato. La pertinencia y la calidad semántica de la respuesta requieren una evaluación aparte ([rag.md](rag.md#validación-de-valores-técnicos)).
+- **Límites del validador.** Verifica cada valor contra todo el contexto, no contra la experiencia citada: un valor real de [E2] atribuido a [E1] pasa. Un número como "0.500" se acepta con cualquiera de sus dos lecturas, 0,5 o 500 ([rag.md](rag.md#validación-de-valores-técnicos)).
 - **Redacción de `llama3.2`** (evidencia manual del 30/11/2026). A veces no cita `[E#]`: en ese caso todas las fuentes quedan con `cited: false`, aunque estaban en el contexto (caso 3a). Y a veces copia el bloque del contexto en lugar de redactar (caso B1). Con Gemini la respuesta es redactada y citada (caso A1).
 - **Sin aviso de seguridad para materiales peligrosos** (por ejemplo, PVC). Queda como trabajo futuro ([matriz-pruebas.md](matriz-pruebas.md#escenarios-de-tiftest-descartados)).
 - **Escapar `answer` como HTML le toca al frontend.** La API devuelve texto plano; mostrarlo con `innerHTML` o como Markdown sin sanitizar abre la puerta a inyección ([matriz-pruebas.md](matriz-pruebas.md#escenarios-de-tiftest-descartados)).
@@ -265,16 +261,3 @@ Cada punto se verificó contra el código o los docs indicados.
 - [matriz-pruebas.md](matriz-pruebas.md): requisitos → tests automáticos, y escenarios descartados.
 - [evidencia-manual.md](evidencia-manual.md): guía para probar a mano con proveedores reales, y resultados de la corrida del 30/11/2026.
 - [informe-tif.md](informe-tif.md): texto sugerido para el capítulo de IA del informe del TIF.
-
-## Evolución v2.0
-
-La propuesta está en borrador. Para retomar el trabajo consultá el [estado de implementación](estado-implementacion.md).
-
-- [Especificación funcional y arquitectónica](especificacion-v2.md)
-- [Roadmap y decisiones pendientes](roadmap-v2.md)
-- [Criterios funcionales y evidencia requerida](criterios-aceptacion-v2.md)
-- [Auditoría de línea base y clasificación arquitectónica](auditoria-linea-base-v2.md)
-- [Evaluación semántica, resultados y limitaciones](evaluacion-semantica-v2.md)
-- [Diseño conceptual del asistente IA v2.0 — SCRUM-251](diseno-conceptual-v2.md): alcance documental reformulado, decisiones ratificadas y obligaciones funcionales pendientes.
-- [Contexto conversacional del asistente IA v2.0 — SCRUM-252](contexto-conversacional-v2.md): delimitación documental, garantías existentes, restricciones y verificaciones pendientes.
-- [Pertinencia y recuperación v2.0](pertinencia-recuperacion-v2.md): delimitación conceptual y trazabilidad documental de SCRUM-253, garantías existentes, antecedentes, limitaciones y obligaciones originales pendientes (alternativa B exclusivamente documental).
