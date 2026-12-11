@@ -14,31 +14,31 @@
         $works = [
             [
                 'Grabado', 'trabajos/grabado.webp', 960, 720,
-                'Laser engraved sandstone.jpg', 'Jared Tarbell',
-                'https://commons.wikimedia.org/wiki/File:Laser_engraved_sandstone.jpg',
-                'CC BY 2.0', 'https://creativecommons.org/licenses/by/2.0',
-                'redimensionado proporcional, conversión a WebP (calidad 78) sin recorte del archivo, atribución y cambios indicados.',
+                'Tabla de picar con paisaje de montañas grabado con láser', 'Generada con ChatGPT (OpenAI) para Comunidad Láser',
+                'https://chatgpt.com/',
+                'Imagen generada con IA · Términos de uso de OpenAI', 'https://openai.com/policies/terms-of-use/',
+                'Imagen generada con inteligencia artificial; redimensionado de 1448 × 1086 a 960 × 720 y conversión a WebP (calidad 82).',
             ],
             [
-                'Marcado', 'trabajos/marcado.webp', 456, 684,
-                'Lasergrav.jpg', 'Ulfbastel',
-                'https://commons.wikimedia.org/wiki/File:Lasergrav.jpg',
-                'Dominio público por el autor', 'https://commons.wikimedia.org/wiki/File:Lasergrav.jpg#Licensing',
-                'conversión a WebP (calidad 86) sin recorte del archivo.',
+                'Marcado', 'trabajos/marcado.webp', 960, 720,
+                'Mate con virola marcada con láser', 'Generada con ChatGPT (OpenAI) para Comunidad Láser',
+                'https://chatgpt.com/',
+                'Imagen generada con IA · Términos de uso de OpenAI', 'https://openai.com/policies/terms-of-use/',
+                'Imagen generada con inteligencia artificial; redimensionado de 1448 × 1086 a 960 × 720 y conversión a WebP (calidad 82).',
             ],
             [
-                'Corte', 'trabajos/corte.webp', 500, 667,
-                'Laser cut wood detail.jpg', 'Lightwave',
-                'https://commons.wikimedia.org/wiki/File:Laser_cut_wood_detail.jpg',
-                'CC BY-SA 3.0', 'https://creativecommons.org/licenses/by-sa/3.0',
-                'Versión de Commons de 500 × 667, conversión a WebP (calidad 86) sin recorte del archivo, versión publicada bajo CC BY-SA 3.0, con atribución y compartir igual.',
+                'Corte', 'trabajos/corte.webp', 960, 720,
+                'Reloj de pared calado con láser', 'Generada con ChatGPT (OpenAI) para Comunidad Láser',
+                'https://chatgpt.com/',
+                'Imagen generada con IA · Términos de uso de OpenAI', 'https://openai.com/policies/terms-of-use/',
+                'Imagen generada con inteligencia artificial; redimensionado de 1448 × 1086 a 960 × 720 y conversión a WebP (calidad 82).',
             ],
             [
-                'Corte y grabado', 'trabajos/corte-y-grabado.webp', 330, 316,
-                'Lasermach.jpg', 'Ulfbastel',
-                'https://commons.wikimedia.org/wiki/File:Lasermach.jpg',
-                'Dominio público por el autor', 'https://commons.wikimedia.org/wiki/File:Lasermach.jpg#Licensing',
-                'Versión de Commons de 330 × 316, conversión a WebP (calidad 86) sin recorte del archivo.',
+                'Corte y grabado', 'trabajos/corte-y-grabado.webp', 960, 720,
+                'Posavasos y llaveros cortados y grabados con láser', 'Generada con ChatGPT (OpenAI) para Comunidad Láser',
+                'https://chatgpt.com/',
+                'Imagen generada con IA · Términos de uso de OpenAI', 'https://openai.com/policies/terms-of-use/',
+                'Imagen generada con inteligencia artificial; redimensionado de 1448 × 1086 a 960 × 720 y conversión a WebP (calidad 82).',
             ],
         ];
         $materials = [
@@ -136,7 +136,7 @@
         ];
 
         $galleries = [
-            ['trabajos', 'Trabajos que inspiran', 'Atribuciones de las fotografías utilizadas en la galería pública.', $works],
+            ['trabajos', 'Trabajos que inspiran', 'Atribuciones de las imágenes utilizadas en la galería pública, generadas con inteligencia artificial.', $works],
             ['materiales', 'Diversidad de materiales', 'Atribuciones de las imágenes utilizadas en el catálogo de materiales.', $materials],
         ];
     @endphp
@@ -214,8 +214,8 @@
                                 <div class="relative aspect-4/3 bg-[#EEF0F5]">
                                     <img src="{{ asset('images/landing/'.$file) }}" alt="Imagen ilustrativa de {{ $label }}" width="{{ $width }}" height="{{ $height }}" loading="lazy" decoding="async" @class([
                                         'absolute inset-0 size-full object-center',
-                                        'object-contain' => in_array($file, ['trabajos/marcado.webp', 'trabajos/corte-y-grabado.webp', 'materiales/vidrio.webp'], true),
-                                        'object-cover' => ! in_array($file, ['trabajos/marcado.webp', 'trabajos/corte-y-grabado.webp', 'materiales/vidrio.webp'], true),
+                                        'object-contain' => in_array($file, ['materiales/vidrio.webp'], true),
+                                        'object-cover' => ! in_array($file, ['materiales/vidrio.webp'], true),
                                     ])>
                                 </div>
                                 <div class="p-4 wrap-anywhere">

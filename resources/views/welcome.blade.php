@@ -359,17 +359,16 @@
                     </div>
                     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         @foreach ([
-                            ['Grabado', 'grabado', 'Detalle de un motivo tallado con láser en una roca de arenisca', 960, 720],
-                            ['Marcado', 'marcado', 'Caracteres marcados con láser en la superficie de un diodo', 456, 684],
-                            ['Corte', 'corte', 'Panel de madera con un patrón de hojas caladas', 500, 667],
-                            ['Corte y grabado', 'corte-y-grabado', 'Detalle de una placa de acero inoxidable cortada y grabada', 330, 316],
+                            ['Grabado', 'grabado', 'Tabla de picar de madera clara con un paisaje de montañas, lago y pinos grabado con láser', 960, 720],
+                            ['Marcado', 'marcado', 'Mate de cuero con la virola de metal marcada con láser con el nombre Sofía', 960, 720],
+                            ['Corte', 'corte', 'Reloj de pared de madera calado con láser con un diseño de ramas y hojas', 960, 720],
+                            ['Corte y grabado', 'corte-y-grabado', 'Posavasos hexagonal de MDF con una mandala grabada y dos llaveros cortados con iniciales grabadas', 960, 720],
                         ] as [$label, $image, $description, $width, $height])
                             <figure class="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#E1E5F1] bg-white">
                                 <div class="relative aspect-4/3 overflow-hidden bg-[#EEF0F5]">
                                     <img src="{{ asset('images/landing/trabajos/'.$image.'.webp') }}" alt="{{ $description }}" width="{{ $width }}" height="{{ $height }}" loading="lazy" decoding="async" @class([
                                         'absolute inset-0 size-full object-center',
-                                        'object-cover' => in_array($image, ['grabado', 'corte'], true),
-                                        'object-contain' => in_array($image, ['marcado', 'corte-y-grabado'], true),
+                                        'object-cover',
                                     ])>
                                 </div>
                                 <figcaption class="flex min-h-12 flex-1 items-center gap-2 border-t border-[#E1E5F1] px-4 py-3 font-bold text-[#172554]">
@@ -381,7 +380,7 @@
                             </figure>
                         @endforeach
                     </div>
-                    <p class="mt-4 max-w-prose text-sm leading-relaxed">Imágenes ilustrativas de trabajos realizados mediante tecnologías láser. No corresponden necesariamente a experiencias registradas en Comunidad Láser.</p>
+                    <p class="mt-4 max-w-prose text-sm leading-relaxed">Imágenes ilustrativas generadas con inteligencia artificial que representan trabajos realizados mediante tecnologías láser. No corresponden a experiencias registradas en Comunidad Láser.</p>
                 </div>
             </section>
 
