@@ -37,5 +37,14 @@ jobs:
           DB_CONNECTION: sqlite
           DB_DATABASE: ":memory:"
 
+      - name: Audit PHP dependencies
+        run: composer audit --locked
+
+      # Informativo hasta resolver los avisos actuales de vite-plus y ws (herramientas de
+      # compilación). Quitar continue-on-error cuando npm audit quede en verde.
+      - name: Audit npm dependencies
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
+
       - name: Run CI Checks
         run: composer ci:check
