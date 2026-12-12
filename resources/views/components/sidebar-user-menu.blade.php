@@ -15,9 +15,13 @@
         data-test="sidebar-menu-button"
         class="flex min-h-14 w-full items-center gap-3 rounded-lg border border-slate-200 p-2 text-start transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-zinc-700 dark:hover:bg-zinc-800 dark:focus-visible:outline-[#C4B5FD]"
     >
-        <span aria-hidden="true" class="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#3156A3] text-sm font-bold text-white">
-            {{ $user->initials() }}
-        </span>
+        @if ($user->avatarUrl())
+            <img src="{{ $user->avatarUrl() }}" alt="" class="size-10 shrink-0 rounded-full object-cover">
+        @else
+            <span aria-hidden="true" class="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#3156A3] text-sm font-bold text-white">
+                {{ $user->initials() }}
+            </span>
+        @endif
 
         <span class="grid min-w-0 flex-1 leading-tight">
             <span class="truncate text-sm font-semibold text-[#172554] dark:text-zinc-100">{{ $fullName }}</span>

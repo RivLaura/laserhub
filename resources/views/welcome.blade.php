@@ -442,7 +442,12 @@
                             ['FN', 'Fernando Nieva', 'Inteligencia Artificial', 'm12 7-5 8m5-8 5 8m-7 2h4m1-12a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM10 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm10 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z'],
                         ] as [$initials, $name, $role, $icon])
                             <li class="rounded-xl border border-[#E0E4F0] border-t-4 border-t-[#C4B5FD] bg-white px-5 py-5 text-center">
-                                <span aria-hidden="true" class="mx-auto grid size-14 place-items-center rounded-full bg-[#EDE7FA] text-lg font-bold text-[#6838AA]">{{ $initials }}</span>
+                                @php($teamPhoto = 'images/equipo/'.\Illuminate\Support\Str::slug($name).'.webp')
+                                @if (file_exists(public_path($teamPhoto)))
+                                    <img src="{{ asset($teamPhoto) }}" alt="" width="112" height="112" loading="lazy" decoding="async" class="mx-auto size-14 rounded-full object-cover">
+                                @else
+                                    <span aria-hidden="true" class="mx-auto grid size-14 place-items-center rounded-full bg-[#EDE7FA] text-lg font-bold text-[#6838AA]">{{ $initials }}</span>
+                                @endif
                                 <h3 class="mt-3 text-lg leading-tight font-bold text-[#172554]">{{ $name }}</h3>
                                 <p class="mt-2 flex items-center justify-center gap-2 text-sm">
                                     <svg aria-hidden="true" class="size-5 shrink-0 text-[#7140BD]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">

@@ -13,6 +13,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Spatie\Permission\Traits\HasRoles;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -21,6 +22,7 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
  * @property int $id
  * @property string $name
  * @property string $last_name
+ * @property string|null $avatar_path
  * @property string $email
  * @property Carbon|null $email_verified_at
  * @property string $password
@@ -39,6 +41,32 @@ class User extends Authenticatable implements MustVerifyEmail
     use HasFactory, HasRoles, Notifiable;
 
     public const string VERIFICATION_MAIL_FAILED = 'verification-mail-failed';
+
+    /** Disco privado donde se guardan las fotos de perfil. */
+    public const string AVATAR_DISK = 'avatars';
+
+    protected static function booted(): void
+    {
+        // Al eliminar la cuenta se elimina también su foto de perfil.
+        static::deleted(function (User $user): void {
+            if ($user->avatar_path !== null) {
+                Storage::disk(self::AVATAR_DISK)->delete($user->avatar_path);
+            }
+        });
+    }
+
+    /**
+     * URL de la foto de perfil de la persona autenticada, o null si no tiene.
+     * Se sirve por una ruta autenticada; el parámetro v evita la caché al reemplazarla.
+     */
+    public function avatarUrl(): ?string
+    {
+        if ($this->avatar_path === null) {
+            return null;
+        }
+
+        return route('profile.photo', ['v' => substr(md5($this->avatar_path), 0, 10)]);
+    }
 
     public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
     {
