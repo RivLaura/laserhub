@@ -7,7 +7,9 @@ use App\Models\HatchConfiguration;
 use App\Models\HatchParameter;
 use App\Models\Photo;
 use App\Models\TechnicalParameter;
+use App\Models\User;
 use App\Services\Ai\Knowledge\PublishableExperiences;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -18,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @phpstan-type MachineDetail array{id: int, name: string, brand: ?string, nominal_power: ?string, laser_technology_id: int, active: bool}
  * @phpstan-type SoftwareDetail array{id: int, name: string, version: ?string, active: bool}
  * @phpstan-type HatchDetail array{id: int, name: string, observation: ?string, display_order: ?int, parameters: list<Parameter>}
+ * @phpstan-type AuthorDetail array{name: string, avatar_url: ?string}
  * @phpstan-type PhotoDetail array{id: int, file_name: string, mime_type: string, file_size: int, alt_text: ?string, display_order: ?int, url: string}
  */
 class GetApprovedExperienceDetail
@@ -38,7 +41,7 @@ class GetApprovedExperienceDetail
      *         laser_technology: ?CatalogEntry,
      *         machine: ?MachineDetail, software: ?SoftwareDetail,
      *         technical_parameters: list<TechnicalDetail>, hatch_configurations: list<HatchDetail>,
-     *         photos: list<PhotoDetail>
+     *         photos: list<PhotoDetail>, author: ?AuthorDetail, published_at: ?string
      *     }
      * }
      *
@@ -49,9 +52,10 @@ class GetApprovedExperienceDetail
         $query = $this->listApprovedExperiences->execute();
         $experience = $query->with([
             ...$query->getEagerLoads(),
+            'user:id,name,avatar_path',
             'latestRevision.moderations' => function (HasMany $query): void {
                 $query->where('decision', Experience::STATUS_APPROVED)
-                    ->select('id', 'experience_revision_id', 'decision');
+                    ->select('id', 'experience_revision_id', 'decision', 'reviewed_at');
             },
         ])->findOrFail($experienceId);
 
@@ -76,6 +80,15 @@ class GetApprovedExperienceDetail
         $technology = $revision->machine_id === null
             ? $revision->laserTechnology
             : $machine?->laserTechnology;
+
+        // Se publica cuando Moderación aprueba la versión vigente; si hubo más de una aprobación, vale la última.
+        $publishedAt = $revision->moderations
+            ->where('decision', Experience::STATUS_APPROVED)
+            ->map(fn ($moderation): mixed => $moderation->getAttribute('reviewed_at'))
+            ->filter(fn (mixed $reviewedAt): bool => $reviewedAt instanceof CarbonInterface)
+            ->sort()
+            ->last();
+        $author = $experience->getRelation('user');
 
         return [
             'experience' => [
@@ -124,6 +137,14 @@ class GetApprovedExperienceDetail
                         'url' => route('experience-photos.show', $photo),
                     ])
                     ->all()),
+                'author' => $author instanceof User ? [
+                    'name' => $author->name,
+                    'avatar_url' => $author->avatar_path === null ? null : route('users.photo', [
+                        'user' => $author->id,
+                        'v' => substr(md5($author->avatar_path), 0, 10),
+                    ]),
+                ] : null,
+                'published_at' => $publishedAt instanceof CarbonInterface ? $publishedAt->toIso8601String() : null,
             ],
         ];
     }

@@ -6,6 +6,7 @@
  */
 
 use App\Actions\Experiences\CreateRejectedExperienceCorrection;
+use App\Actions\Experiences\ListOwnExperiences;
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\Material;
@@ -391,4 +392,41 @@ it('enlaza el flujo de la aprobada a su revisión exacta sin montar formularios 
         ->assertDontSeeHtml('data-approved-version');
 
     expect(substr_count($page->html(), 'data-action="version"'))->toBe(1);
+});
+
+it('separa borradores y experiencias en revisión en pestañas con su cantidad', function () {
+    $owner = scrum216ListAuthor();
+    [$draft] = scrum216ListExperience($owner, Experience::STATUS_PENDING, 'Borrador pestañas');
+    [$sent] = scrum216ListExperience($owner, Experience::STATUS_PENDING, 'Enviada pestañas', submitted: true);
+    [$approved] = scrum216ListExperience($owner, Experience::STATUS_APPROVED, 'Aprobada pestañas', submitted: true);
+
+    expect(app(ListOwnExperiences::class)->statusCounts($owner))->toBe([
+        'all' => 3, 'draft' => 1, 'in_review' => 1, 'approved' => 1, 'rejected' => 0,
+    ]);
+
+    $page = Livewire::actingAs($owner)->test('pages::my-experiences.index');
+    expect($page->html())->toContain('data-status-tab="draft"', 'data-status-tab="in_review"', 'data-state-hint="draft"', 'data-state-hint="in_review"');
+
+    $page->set('status', 'draft');
+    expect(scrum216ListedIds($page->html()))->toBe([$draft->id]);
+
+    $page->set('status', 'in_review');
+    expect(scrum216ListedIds($page->html()))->toBe([$sent->id]);
+
+    $page->set('status', 'pending');
+    expect(scrum216ListedIds($page->html()))->toEqualCanonicalizing([$draft->id, $sent->id])
+        ->and($approved->id)->not->toBeIn(scrum216ListedIds($page->html()));
+});
+
+it('muestra la primera foto de la versión vigente como portada de la tarjeta', function () {
+    $owner = scrum216ListAuthor();
+    [, $revision] = scrum216ListExperience($owner, Experience::STATUS_PENDING, 'Con portada');
+    $photo = ['path' => 'foto.jpg', 'file_name' => 'foto.jpg', 'mime_type' => 'image/jpeg', 'file_size' => 128];
+    $second = $revision->photos()->create($photo + ['display_order' => 2]);
+    $first = $revision->photos()->create($photo + ['display_order' => 1]);
+
+    $html = Livewire::actingAs($owner)->test('pages::my-experiences.index')->html();
+
+    expect($html)->toContain('src="'.route('experience-photos.show', $first).'"')
+        ->not->toContain('src="'.route('experience-photos.show', $second).'"');
 });

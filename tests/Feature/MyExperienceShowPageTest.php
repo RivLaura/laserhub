@@ -163,7 +163,11 @@ it('completa el circuito de corrección y reenvío y conserva cada rechazo para 
         ->assertDontSee('data-correction-photo-requirement', false);
     $this->get($edit)->assertOk()->assertDontSee('data-correction-created', false)
         ->assertSee('data-correction-photo-requirement', false)
-        ->assertSeeLivewire('experience-form.submission');
+        ->assertSeeLivewire('experience-form.submission')
+        ->assertSee('Corregir experiencia')
+        ->assertSee('data-rejection-panel', false)
+        ->assertSee('data-submission-checklist', false)
+        ->assertSee('data-step="photos" data-step-state="missing"', false);
     $assertPrivate();
 
     $content = Livewire::actingAs($owner)->test('experience-form.revision-content', [
@@ -697,6 +701,7 @@ it('presenta el flujo de versionado únicamente en la aprobada vigente del propi
 
     scrum216ShowPage($owner, $experience, $current->id)
         ->assertSeeHtml('href="#nueva-version"')
+        ->assertSeeHtml('x-show="editing"')
         ->assertSeeHtml('data-approved-version')
         ->assertSeeHtml('data-action="delete"');
     scrum216ShowPage($owner, $experience, $previous->id)

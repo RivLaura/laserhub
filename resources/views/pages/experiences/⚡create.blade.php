@@ -214,7 +214,7 @@ new #[Title('Publicar experiencia')] class extends Component
         <form
             wire:submit="save"
             novalidate
-            class="grid w-full min-w-0 max-w-4xl gap-5"
+            class="grid w-full min-w-0 max-w-4xl gap-5 xl:max-w-6xl xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start xl:gap-6"
             x-data
             x-on:experience-form-invalid.window="
                 const alert = $el.querySelector('#experience-form-errors');
@@ -224,43 +224,79 @@ new #[Title('Publicar experiencia')] class extends Component
                 }
             "
         >
-            <p class="text-sm text-[#64748b] dark:text-zinc-400">
-                {{ __('Los campos marcados como «Obligatorio» se tienen que completar para guardar el borrador.') }}
-            </p>
+            {{-- Columna principal: los datos que se completan al crear el borrador. --}}
+            <div class="grid min-w-0 gap-5">
+                <p class="text-sm text-[#64748b] dark:text-zinc-400">
+                    {{ __('Los campos marcados como «Obligatorio» se tienen que completar para guardar el borrador.') }}
+                </p>
 
-            @if ($errors->any())
-                <div
-                    id="experience-form-errors"
-                    tabindex="-1"
-                    role="alert"
-                    class="scroll-mt-6 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)] rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 focus:outline-2 focus:outline-offset-2 focus:outline-[#8050C7] dark:border-red-700/60 dark:bg-red-950/40 dark:text-red-200"
-                >
-                    {{ __('No pudimos guardar el borrador. Revisá los campos marcados.') }}
-                </div>
-            @endif
+                @if ($errors->any())
+                    <div
+                        id="experience-form-errors"
+                        tabindex="-1"
+                        role="alert"
+                        class="scroll-mt-6 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)] rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 focus:outline-2 focus:outline-offset-2 focus:outline-[#8050C7] dark:border-red-700/60 dark:bg-red-950/40 dark:text-red-200"
+                    >
+                        {{ __('No pudimos guardar el borrador. Revisá los campos marcados.') }}
+                    </div>
+                @endif
 
-            <x-experience-form.content-fields :catalogs="$this->catalogs" :machine-id="$machine_id">
-                <x-slot:afterEquipment>
-                    <x-experience-form.section :title="__('Parámetros técnicos')">
-                        <p class="text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
+                <x-experience-form.content-fields :catalogs="$this->catalogs" :machine-id="$machine_id" />
+            </div>
+
+            {{-- Panel lateral (fijo en escritorio, debajo del formulario en pantallas angostas): pasos,
+                 lo que se habilita después de guardar y la acción principal. --}}
+            <aside aria-labelledby="create-next-steps-heading" class="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:sticky xl:top-6 dark:border-zinc-700 dark:bg-zinc-800">
+                <h2 id="create-next-steps-heading" class="text-lg font-bold leading-snug text-[#172554] dark:text-zinc-100">
+                    {{ __('Cómo se publica') }}
+                </h2>
+
+                <ol role="list" class="mt-4 grid gap-3 text-sm">
+                    @foreach ([__('Guardar borrador'), __('Parámetros y fotografías'), __('Enviar a revisión')] as $step)
+                        <li @class([
+                            'flex items-center gap-3',
+                            'font-semibold text-[#4C2889] dark:text-[#C4B5FD]' => $loop->first,
+                            'text-[#334155] dark:text-zinc-300' => ! $loop->first,
+                        ]) @if ($loop->first) aria-current="step" @endif>
+                            <span aria-hidden="true" @class([
+                                'grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold',
+                                'bg-[#EDE7FA] text-[#6838AA] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]' => $loop->first,
+                                'border border-slate-300 text-[#64748b] dark:border-zinc-600 dark:text-zinc-400' => ! $loop->first,
+                            ])>{{ $loop->iteration }}</span>
+                            <span>{{ $step }}</span>
+                        </li>
+                    @endforeach
+                </ol>
+
+                <div class="mt-5 grid gap-4 border-t border-slate-200 pt-4 dark:border-zinc-700">
+                    <section aria-labelledby="create-parameters-heading">
+                        <h3 id="create-parameters-heading" class="flex items-center gap-2 text-sm font-semibold text-[#172554] dark:text-zinc-100">
+                            <flux:icon.lock-closed class="size-4 shrink-0 text-[#7140BD] dark:text-[#C4B5FD]" aria-hidden="true" />
+                            {{ __('Parámetros técnicos') }}
+                        </h3>
+                        <p class="mt-1 text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
                             {{ __('Los parámetros de grabado (potencia, velocidad, etc.) y las configuraciones Hatch se cargan después de guardar el borrador.') }}
                         </p>
-                    </x-experience-form.section>
-                </x-slot:afterEquipment>
-            </x-experience-form.content-fields>
+                    </section>
 
-            <x-experience-form.section :title="__('Fotografías')">
-                <p class="text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
-                    {{ __('Las fotografías se cargan después de guardar el borrador. Para enviar la experiencia a revisión vas a necesitar al menos una fotografía del resultado.') }}
-                </p>
-            </x-experience-form.section>
+                    <section aria-labelledby="create-photos-heading">
+                        <h3 id="create-photos-heading" class="flex items-center gap-2 text-sm font-semibold text-[#172554] dark:text-zinc-100">
+                            <flux:icon.lock-closed class="size-4 shrink-0 text-[#7140BD] dark:text-[#C4B5FD]" aria-hidden="true" />
+                            {{ __('Fotografías') }}
+                        </h3>
+                        <p class="mt-1 text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
+                            {{ __('Las fotografías se cargan después de guardar el borrador. Para enviar la experiencia a revisión vas a necesitar al menos una fotografía del resultado.') }}
+                        </p>
+                    </section>
+                </div>
 
-            {{-- SCRUM-216: el envío a revisión se hace desde la edición (las fotos se cargan después de guardar). --}}
-            <div class="flex justify-end" data-create-actions>
-                <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]">
-                    {{ __('Guardar borrador') }}
-                </flux:button>
-            </div>
+                {{-- SCRUM-216: el envío a revisión se hace desde la edición (las fotos se cargan después de guardar). --}}
+                <div class="mt-5 border-t border-slate-200 pt-4 dark:border-zinc-700" data-create-actions>
+                    <flux:button type="submit" variant="primary" class="min-h-11 w-full [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]">
+                        {{ __('Guardar borrador') }}
+                    </flux:button>
+                </div>
+            </aside>
         </form>
     @endif
 </div>

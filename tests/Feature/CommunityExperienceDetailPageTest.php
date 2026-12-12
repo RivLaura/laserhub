@@ -346,7 +346,7 @@ test('renders the complete current technical detail in order with protected phot
         ->assertDontSee('foto-privada.jpg')
         ->assertDontSee(route('experience-photos.show', $oldPhoto))
         ->assertSeeText(['Acabado uniforme', 'Extracción activa', 'Contornos cerrados', 'Acrílico inactivo', 'Negro mate', 'Colado',
-            '0.000', 'mm', 'Corte inactivo', 'CO2 inactivo', 'Cortadora inactiva', 'Marca técnica', '60', 'Software inactivo', '2.5'])
+            '0 mm', 'Corte inactivo', 'CO2 inactivo', 'Cortadora inactiva', 'Marca técnica', '60', 'Software inactivo', '2.5'])
         ->assertSeeInOrder(['Orden nulo', 'Número cero', 'Booleano positivo', 'Velocidad decimal', 'Booleano negativo', 'Booleano heredado', 'Texto de ajuste'])
         ->assertSeeInOrder(['Hatch principal', 'Observación Hatch', 'Separación Hatch', 'Ángulo Hatch', $emptyHatch->name])
         ->assertSeeInOrder([route('experience-photos.show', $firstPhoto), route('experience-photos.show', $secondPhoto)])
@@ -376,6 +376,34 @@ test('returns to the community with both filters or discards only the malformed 
     'work type decimal' => [['material_id' => '11', 'work_type_id' => '2.5'], ['material_id' => 11]],
     'work type zero' => [['material_id' => '11', 'work_type_id' => '0'], ['material_id' => 11]],
 ]);
+
+test('shows the author with initials and the approval date of the published version', function () {
+    $owner = User::factory()->create(['name' => 'María Laura Riveros']);
+    $experience = detailPageExperience(owner: $owner);
+    $revision = detailPageRevision($experience, approved: false);
+    $revision->moderations()->create([
+        'moderator_id' => $owner->id,
+        'decision' => Experience::STATUS_APPROVED,
+        'reviewed_at' => '2026-12-10 15:00:00',
+    ]);
+
+    $this->actingAs(User::factory()->create())->get(route('community.experiences.show', $experience))
+        ->assertOk()
+        ->assertSeeText(['María Laura Riveros', 'ML', '10 de diciembre de 2026'])
+        ->assertSee('datetime="2026-12-10"', false)
+        ->assertDontSee(route('users.photo', $owner), false);
+});
+
+test('shows the author profile photo through the public author route', function () {
+    $owner = User::factory()->create();
+    $owner->forceFill(['avatar_path' => "users/{$owner->id}/foto.jpg"])->save();
+    $experience = detailPageExperience(owner: $owner);
+    detailPageRevision($experience);
+
+    $this->actingAs(User::factory()->create())->get(route('community.experiences.show', $experience))
+        ->assertOk()
+        ->assertSee(e(route('users.photo', ['user' => $owner->id, 'v' => substr(md5($owner->avatar_path), 0, 10)])), false);
+});
 
 test('renders optional and empty data independently of persistence errors', function () {
     $experience = detailPageExperience();

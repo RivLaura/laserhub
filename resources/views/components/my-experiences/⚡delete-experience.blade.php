@@ -14,9 +14,18 @@ new class extends Component
     #[Locked]
     public int $experienceId;
 
-    public function mount(int $experienceId): void
+    /** En el listado se muestra solo el ícono del tacho (con su nombre para lectores de pantalla). */
+    #[Locked]
+    public bool $compact = false;
+
+    #[Locked]
+    public string $experienceTitle = '';
+
+    public function mount(int $experienceId, bool $compact = false, string $experienceTitle = ''): void
     {
         $this->experienceId = $experienceId;
+        $this->compact = $compact;
+        $this->experienceTitle = $experienceTitle;
         $user = $this->user();
 
         Gate::forUser($user)->authorize('delete', $this->experience($user));
@@ -71,9 +80,23 @@ new class extends Component
 
 <div>
     <flux:modal.trigger :name="'confirm-experience-delete-'.$experienceId">
-        <flux:button type="button" variant="danger" icon="trash" data-action="delete" class="min-h-11 w-full sm:w-auto">
-            {{ __('Eliminar experiencia') }}
-        </flux:button>
+        @if ($compact)
+            <flux:tooltip :content="__('Eliminar')">
+                <flux:button
+                    type="button"
+                    variant="ghost"
+                    icon="trash"
+                    square
+                    data-action="delete"
+                    :aria-label="__('Eliminar').($experienceTitle !== '' ? ': '.$experienceTitle : '')"
+                    class="size-10 border border-red-300 bg-white text-red-700 hover:bg-red-50 hover:text-red-800 dark:border-red-800/70 dark:bg-zinc-800 dark:text-red-300 dark:hover:bg-red-950/40 dark:hover:text-red-200"
+                />
+            </flux:tooltip>
+        @else
+            <flux:button type="button" variant="ghost" icon="trash" data-action="delete" class="min-h-10 w-full border border-red-300 text-red-700 hover:bg-red-50 hover:text-red-800 sm:w-auto dark:border-red-800/70 dark:text-red-300 dark:hover:bg-red-950/40 dark:hover:text-red-200">
+                {{ __('Eliminar') }}<span class="sr-only"> {{ __('experiencia') }}</span>
+            </flux:button>
+        @endif
     </flux:modal.trigger>
 
     <flux:modal :name="'confirm-experience-delete-'.$experienceId" class="w-full max-w-md" data-experience-delete-modal>

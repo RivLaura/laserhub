@@ -236,6 +236,8 @@ new class extends Component
         if ($uploaded > 0 && $revision !== null) {
             $this->stored = $this->storedFrom($listRevisionPhotos->execute($user, $revision));
             $this->syncAltTexts();
+            // La página de edición actualiza su resumen de "lo que falta" con este aviso.
+            $this->dispatch('photos-changed');
         }
 
         $this->uploadedCount = $uploaded;

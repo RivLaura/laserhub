@@ -20,6 +20,7 @@ use App\Http\Controllers\OwnExperiencePhotoReplaceController;
 use App\Http\Controllers\OwnExperiencePhotoUploadController;
 use App\Http\Controllers\OwnExperienceTechnicalInformationController;
 use App\Http\Controllers\OwnExperienceTechnicalParametersController;
+use App\Http\Controllers\UserPhotoController;
 use App\Models\Category;
 use App\Models\Experience;
 use App\Models\User;
@@ -260,5 +261,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::middleware('auth')
     ->get('/experience-photos/{photo}', ExperiencePhotoController::class)
     ->name('experience-photos.show');
+
+Route::middleware('auth')
+    ->get('/users/{user}/photo', UserPhotoController::class)
+    ->whereNumber('user')
+    ->name('users.photo');
 
 require __DIR__.'/settings.php';

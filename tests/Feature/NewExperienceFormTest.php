@@ -558,3 +558,21 @@ it('en el alta ya no queda ningún Próximamente de SCRUM-90', function () {
     // "Próximamente" de SCRUM-90.
     expect(substr_count($html, 'data-task="SCRUM-90"'))->toBe(0);
 });
+
+it('agrupa en el panel lateral los pasos, lo que se habilita después de guardar y la acción Guardar borrador', function () {
+    scrum78Catalogs();
+
+    $html = $this->actingAs(scrum78Author())
+        ->get(route('my-experiences.create'))
+        ->assertOk()
+        ->getContent();
+
+    preg_match('/<aside[^>]*aria-labelledby="create-next-steps-heading"[^>]*>(.*?)<\/aside>/s', $html, $panel);
+
+    expect($panel)->toHaveCount(2)
+        ->and($panel[1])->toContain('Cómo se publica')
+        ->and($panel[1])->toContain('Parámetros técnicos')
+        ->and($panel[1])->toContain('Fotografías')
+        ->and($panel[1])->toContain('data-create-actions')
+        ->and($panel[1])->toContain('aria-current="step"');
+});

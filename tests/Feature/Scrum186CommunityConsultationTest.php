@@ -12,9 +12,9 @@ use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
 
-// Detalle comunitario (⚡show): el material base y cada característica de la revisión (color, variante,
-// espesor y unidad) se muestran como valores separados, cada uno en su propio <dd>, en el orden del grupo
-// "Material" y antes del tipo de trabajo del grupo siguiente. Se verifica con los datos de prueba, no con
+// Detalle comunitario (⚡show): el material base y cada característica de la revisión (variante, color y
+// espesor con su unidad, sin ceros de relleno) se muestran como valores separados en la ficha técnica,
+// cada uno en su propio <dd> y antes del tipo de trabajo. Se verifica con los datos de prueba, no con
 // las etiquetas.
 test('muestra el material base y cada característica de la revisión como valores separados en el detalle', function () {
     $reader = User::factory()->unverified()->create();
@@ -41,11 +41,10 @@ test('muestra el material base y cada característica de la revisión como valor
         ->get(route('community.experiences.show', $experience))
         ->assertOk()
         ->assertSeeInOrder([
-            '<dd>Material base QA186</dd>',
-            '<dd>Color QA186</dd>',
-            '<dd>Variante QA186</dd>',
-            '<dd>2.500</dd>',
-            '<dd>cm</dd>',
-            '<dd>Tipo de trabajo QA186</dd>',
+            '>Material base QA186</dd>',
+            '>Variante QA186</dd>',
+            '>Color QA186</dd>',
+            '>2.5 cm</dd>',
+            '>Tipo de trabajo QA186</dd>',
         ], false);
 });

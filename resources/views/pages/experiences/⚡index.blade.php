@@ -197,7 +197,7 @@ new class extends Component
 
     <div
         x-data="{ showFilters: @js($materialError !== '' || $workTypeError !== '') }"
-        class="grid min-w-0 items-start gap-x-5 gap-y-4 lg:grid-cols-[minmax(0,1fr)_12rem] lg:grid-rows-[auto_1fr]"
+        class="grid min-w-0 items-start gap-x-5 gap-y-4 lg:grid-cols-[minmax(0,1fr)_15rem] lg:grid-rows-[auto_1fr]"
     >
         <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
@@ -248,49 +248,86 @@ new class extends Component
                 aria-labelledby="community-filter-heading"
                 x-bind:class="showFilters ? '' : 'max-lg:hidden'"
                 x-cloak
-                class="min-w-0 space-y-4 rounded-lg bg-slate-100 p-4 max-lg:[&[x-cloak]]:hidden lg:col-start-2 lg:row-span-2 lg:row-start-1 dark:bg-zinc-800"
+                class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm max-lg:[&[x-cloak]]:hidden lg:col-start-2 lg:row-span-2 lg:row-start-1 dark:border-zinc-700 dark:bg-zinc-800"
             >
-                <h2 id="community-filter-heading" class="font-bold">Filtros</h2>
-                <div class="min-w-0 space-y-2">
-                    <flux:select
-                        wire:model.live="materialId"
-                        label="Material base"
-                        :aria-invalid="$materialError !== '' ? 'true' : null"
-                        :aria-describedby="$materialError !== '' ? 'community-material-error' : null"
-                    >
-                        <flux:select.option value="">{{ __('experiences.community_filter_all_materials') }}</flux:select.option>
-                        @foreach ($options['materials'] as $material)
-                            <flux:select.option value="{{ $material['id'] }}">{{ $material['name'] }}</flux:select.option>
-                        @endforeach
-                    </flux:select>
+                <h2 id="community-filter-heading" class="flex items-center gap-2 text-lg font-bold text-[#6838AA] dark:text-[#C4B5FD]">
+                    <flux:icon.funnel class="size-5 shrink-0" aria-hidden="true" />
+                    Filtros
+                </h2>
 
-                    @if ($materialError !== '')
-                        <p id="community-material-error" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ $materialError }}</p>
-                    @endif
-                </div>
+                @foreach ([
+                    ['materialId', __('experiences.community_filter_material'), 'square-3-stack-3d', __('experiences.community_filter_all_materials'), $options['materials'], $materialError, 'community-material-error'],
+                    ['workTypeId', __('experiences.community_filter_work_type'), 'viewfinder-circle', __('experiences.community_filter_all_work_types'), $options['work_types'], $workTypeError, 'community-work-type-error'],
+                ] as [$property, $legend, $icon, $allLabel, $choices, $error, $errorId])
+                    @php
+                        $selected = is_int($this->{$property}) || is_string($this->{$property}) ? (string) $this->{$property} : '';
+                        // Se muestran "Todos…" y las primeras opciones; el resto queda en "Ver todos",
+                        // salvo la opción elegida, que siempre queda a la vista.
+                        $all = collect([['id' => '', 'name' => $allLabel]])->concat($choices);
+                        [$visible, $more] = $all->partition(
+                            fn (array $choice, int $index): bool => $index <= 5 || (string) $choice['id'] === $selected
+                        );
+                    @endphp
 
-                <div class="min-w-0 space-y-2">
-                    <flux:select
-                        wire:model.live="workTypeId"
-                        :label="__('experiences.community_filter_work_type')"
-                        :aria-invalid="$workTypeError !== '' ? 'true' : null"
-                        :aria-describedby="$workTypeError !== '' ? 'community-work-type-error' : null"
-                    >
-                        <flux:select.option value="">{{ __('experiences.community_filter_all_work_types') }}</flux:select.option>
-                        @foreach ($options['work_types'] as $workType)
-                            <flux:select.option value="{{ $workType['id'] }}">{{ $workType['name'] }}</flux:select.option>
-                        @endforeach
-                    </flux:select>
+                    <details open @class(['group mt-3', 'border-t border-slate-200 pt-3 dark:border-zinc-700' => ! $loop->first])>
+                        <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md font-semibold text-[#172554] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-zinc-100 dark:focus-visible:outline-[#C4B5FD] [&::-webkit-details-marker]:hidden">
+                            <span class="flex items-center gap-2">
+                                <flux:icon :name="$icon" class="size-5 shrink-0 text-[#6838AA] dark:text-[#C4B5FD]" aria-hidden="true" />
+                                {{ $legend }}
+                            </span>
+                            <flux:icon.chevron-down class="size-4 shrink-0 text-[#6838AA] transition group-open:rotate-180 dark:text-[#C4B5FD]" aria-hidden="true" />
+                        </summary>
 
-                    @if ($workTypeError !== '')
-                        <p id="community-work-type-error" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ $workTypeError }}</p>
-                    @endif
-                </div>
+                        <fieldset class="space-y-0.5" @if ($error !== '') aria-describedby="{{ $errorId }}" @endif>
+                            <legend class="sr-only">{{ $legend }}</legend>
+
+                            @foreach ([$visible, $more] as $group)
+                                @if ($loop->last && $group->isNotEmpty())
+                                    <details class="group/more">
+                                        <summary class="mt-1 flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-md px-1 text-sm font-semibold text-[#3156A3] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd] [&::-webkit-details-marker]:hidden">
+                                            <span class="group-open/more:hidden">Ver todos ({{ $choices->count() }})</span>
+                                            <span class="hidden group-open/more:inline">Ver menos</span>
+                                        </summary>
+                                @endif
+
+                                @foreach ($group as $choice)
+                                    <label class="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-1 text-sm text-[#334155] hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-zinc-700/60">
+                                        <input
+                                            type="radio"
+                                            name="{{ $property }}"
+                                            value="{{ $choice['id'] }}"
+                                            wire:model.live="{{ $property }}"
+                                            @if ($error !== '') aria-invalid="true" @endif
+                                            class="size-4 shrink-0 accent-[#6838AA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:accent-[#C4B5FD]"
+                                        >
+                                        <span @class(['font-medium' => (string) $choice['id'] === ''])>{{ $choice['name'] }}</span>
+                                    </label>
+                                @endforeach
+
+                                @if ($loop->last && $group->isNotEmpty())
+                                    </details>
+                                @endif
+                            @endforeach
+                        </fieldset>
+
+                        @if ($error !== '')
+                            <p id="{{ $errorId }}" role="alert" class="mt-2 text-sm text-red-700 dark:text-red-300">{{ $error }}</p>
+                        @endif
+                    </details>
+                @endforeach
 
                 @if ($canClearFilters)
-                    <flux:button wire:click="clearFilters" wire:loading.attr="disabled" icon="x-mark" class="min-h-11 w-full">
-                        {{ __('experiences.community_filter_clear') }}
-                    </flux:button>
+                    <div class="mt-4 border-t border-slate-200 pt-4 dark:border-zinc-700">
+                        <button
+                            type="button"
+                            wire:click="clearFilters"
+                            wire:loading.attr="disabled"
+                            class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#6838AA] px-4 text-sm font-semibold text-[#6838AA] hover:bg-[#F5F3FC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] disabled:opacity-60 dark:border-[#C4B5FD] dark:text-[#C4B5FD] dark:hover:bg-zinc-700/60"
+                        >
+                            <flux:icon.arrow-path class="size-4" aria-hidden="true" />
+                            {{ __('experiences.community_filter_clear') }}
+                        </button>
+                    </div>
                 @endif
             </aside>
         @endif
@@ -329,7 +366,7 @@ new class extends Component
                     <p>Todavía no hay experiencias publicadas por la comunidad.</p>
                 @endif
             @elseif ($experiences !== null)
-                <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-4">
+                <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4">
                     @foreach ($experiences as $experience)
                         @php
                             $revision = $experience->latestRevision;

@@ -93,7 +93,18 @@ new class extends Component
     class="@container w-full min-w-0"
     @if ($detail['can_start_new_revision'])
         x-data="{
+            editing: false,
+            step: 'content',
             versionDrafts: {},
+            hasVersionDrafts() {
+                return Object.entries(this.versionDrafts).some(([group, entries]) =>
+                    group !== 'uploads' && Object.values(entries).some(Boolean)
+                ) || this.versionUploadsRunning();
+            },
+            openEditor() {
+                this.editing = true;
+                this.$nextTick(() => document.getElementById('nueva-version')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+            },
             hasOtherVersionDrafts(operation) {
                 return Object.entries(this.versionDrafts).some(([group, entries]) =>
                     group !== 'uploads' && Object.entries(entries).some(([item, dirty]) => item !== operation && dirty)
@@ -104,43 +115,142 @@ new class extends Component
             }
         }"
         x-on:experience-version-drafts="versionDrafts[$event.detail.group] = $event.detail.entries"
+        x-init="if (window.location.hash === '#nueva-version') openEditor()"
+        x-on:hashchange.window="if (window.location.hash === '#nueva-version') openEditor()"
     @endif
 >
-    <header class="mb-5 space-y-2">
-        <a
-            href="{{ route('my-experiences.index') }}"
-            wire:navigate
-            class="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#3156A3] hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd] dark:hover:text-[#c4b5fd]"
-        >
-            <flux:icon.arrow-left class="size-4" aria-hidden="true" />
-            {{ __('Volver a mis experiencias') }}
-        </a>
+    @php
+        $stateKey = match (true) {
+            $detail['experience']['status'] === Experience::STATUS_PENDING && ! $latestRevisionSubmitted => 'draft',
+            $detail['experience']['status'] === Experience::STATUS_PENDING => 'in_review',
+            $detail['experience']['status'] === Experience::STATUS_REJECTED && ! $latestRevisionSubmitted => 'correction',
+            default => $detail['experience']['status'],
+        };
+        $thickness = $shown['material_thickness'] ?? null;
+        if (is_string($thickness) && str_contains($thickness, '.')) {
+            $thickness = rtrim(rtrim($thickness, '0'), '.');
+            $thickness = $thickness === '' ? '0' : $thickness;
+        }
+        $tags = array_values(array_filter([
+            trim(($shown['material']['name'] ?? '').(filled($shown['material_variant'] ?? null) ? ' · '.$shown['material_variant'] : '').(filled($thickness) ? ' · '.trim($thickness.' '.($shown['material_thickness_unit'] ?? '')) : ''), ' ·'),
+            $shown['work_type']['name'] ?? null,
+            $shown['laser_technology']['name'] ?? null,
+        ], static fn (mixed $value): bool => filled($value)));
+        $submittedAt = filled($shown['submitted_at'] ?? null)
+            ? \Illuminate\Support\Carbon::parse($shown['submitted_at'])->timezone(config('app.timezone'))
+            : null;
+        $approvedReviewedAt = collect($shown['moderations'] ?? [])
+            ->where('decision', Experience::STATUS_APPROVED)
+            ->pluck('reviewed_at')
+            ->filter()
+            ->sort()
+            ->last();
+        $approvedAt = $approvedReviewedAt !== null
+            ? \Illuminate\Support\Carbon::parse($approvedReviewedAt)->timezone(config('app.timezone'))
+            : null;
+        $submissionNotice = session('my-experience-notice');
+    @endphp
 
-        <h1 class="[overflow-wrap:anywhere] text-[1.75rem] font-bold leading-tight tracking-tight text-[#172554] sm:text-[2rem] dark:text-zinc-100">
-            {{ $shown['title'] }}
-        </h1>
+    <header class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div class="min-w-0 space-y-2">
+            <a
+                href="{{ route('my-experiences.index') }}"
+                wire:navigate
+                class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-[#3156A3] hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd] dark:hover:text-[#c4b5fd]"
+            >
+                <flux:icon.arrow-left class="size-4" aria-hidden="true" />
+                {{ __('Volver a mis experiencias') }}
+            </a>
 
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[#475569] dark:text-zinc-400">
-            {{-- El estado general usa el envío de la revisión vigente. --}}
-            <span data-experience-status-label class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span>{{ __('Estado de la experiencia:') }}</span>
-                <x-experience-status-badge
-                    :status="$detail['experience']['status']"
-                    :submitted="$latestRevisionSubmitted"
-                />
-            </span>
+            <h1 class="[overflow-wrap:anywhere] text-[1.75rem] font-bold leading-tight tracking-tight text-[#172554] sm:text-[2rem] dark:text-zinc-100">
+                {{ $shown['title'] }}
+            </h1>
 
-            <span data-version-line="{{ $isLatest ? 'latest' : 'historical' }}">
-                @if ($isLatest)
-                    {{ __('Versión') }} {{ $shown['version_number'] }} {{ __('de') }} {{ $latestVersionNumber }} · {{ __('vigente') }}
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[#475569] dark:text-zinc-400">
+                {{-- El estado general usa el envío de la revisión vigente. --}}
+                <span data-experience-status-label class="inline-flex items-center">
+                    <span class="sr-only">{{ __('Estado de la experiencia:') }}</span>
+                    <x-experience-status-badge
+                        :status="$detail['experience']['status']"
+                        :submitted="$latestRevisionSubmitted"
+                    />
+                </span>
+
+                <span data-version-line="{{ $isLatest ? 'latest' : 'historical' }}">
+                    @if ($isLatest)
+                        {{ __('Versión') }} {{ $shown['version_number'] }} {{ __('de') }} {{ $latestVersionNumber }} · {{ __('vigente') }}
+                    @else
+                        {{ __('Versión') }} {{ $shown['version_number'] }} · {{ __('histórica') }}
+                    @endif
+                </span>
+
+                <span aria-hidden="true" class="h-4 w-px bg-slate-300 dark:bg-zinc-600"></span>
+
+                @if ($approvedAt !== null)
+                    <span>{{ __('Publicada el') }} <time datetime="{{ $approvedAt->toIso8601String() }}">{{ $approvedAt->format('d/m/Y') }}</time></span>
+                @elseif ($submittedAt !== null)
+                    <span>{{ __('Enviada el') }} <time datetime="{{ $submittedAt->toIso8601String() }}">{{ $submittedAt->format('d/m/Y') }}</time></span>
                 @else
-                    {{ __('Versión') }} {{ $shown['version_number'] }} · {{ __('histórica') }}
+                    <span>{{ __('Sin enviar') }}</span>
                 @endif
-            </span>
+            </div>
+
+            @if ($tags !== [])
+                <ul role="list" class="flex flex-wrap gap-2" aria-label="{{ __('Resumen de la experiencia') }}">
+                    @foreach ($tags as $tag)
+                        <li class="rounded-full bg-[#EDE7FA] px-3 py-1 text-sm font-semibold text-[#4C2889] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]">{{ $tag }}</li>
+                    @endforeach
+                </ul>
+            @endif
         </div>
+
+        @if ($isLatest && $detail['can_delete'])
+            <div class="shrink-0 sm:pt-9">
+                <livewire:my-experiences.delete-experience
+                    :experience-id="$experience"
+                    :key="'experience-delete-'.$experience"
+                />
+            </div>
+        @endif
     </header>
 
-    @php($submissionNotice = session('my-experience-notice'))
+    @if ($isLatest)
+        @php
+            [$bannerClass, $bannerIcon, $bannerText] = match ($stateKey) {
+                'draft' => ['border-slate-200 bg-slate-50 text-[#334155] dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-200', 'pencil', __('Todavía no la enviaste a revisión. Revisá los datos y enviala cuando esté lista.')],
+                'in_review' => ['border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100', 'clock', __('Moderación está revisando la versión :version. Mientras tanto no se puede editar; te avisamos cuando haya una decisión.', ['version' => $shown['version_number']])],
+                'correction' => ['border-slate-200 bg-slate-50 text-[#334155] dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-200', 'pencil-square', __('Estás preparando una corrección. Enviala a revisión cuando esté lista.')],
+                Experience::STATUS_REJECTED => ['border-red-200 bg-red-50 text-red-900 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-100', 'exclamation-circle', __('Moderación rechazó esta versión. Revisá el motivo en «Moderación de esta versión» y corregila.')],
+                Experience::STATUS_APPROVED => ['border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100', 'check-circle', __('Está publicada en la comunidad.')],
+                default => [null, null, null],
+            };
+        @endphp
+
+        @if ($bannerText !== null)
+            <div data-state-banner="{{ $stateKey }}" class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-4 py-3 text-sm {{ $bannerClass }}">
+                <flux:icon :name="$bannerIcon" class="size-5 shrink-0" aria-hidden="true" />
+                <p class="min-w-0 flex-1">{{ $bannerText }}</p>
+                @if ($stateKey === Experience::STATUS_APPROVED)
+                    <a href="{{ route('community.experiences.show', $experience) }}" wire:navigate class="inline-flex min-h-9 items-center font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                        {{ __('Ver en la comunidad') }}
+                    </a>
+                    @if ($detail['can_start_new_revision'])
+                        <flux:button
+                            href="#nueva-version"
+                            x-on:click.prevent="openEditor(); history.replaceState(null, '', '#nueva-version')"
+                            data-action="version"
+                            variant="primary"
+                            icon="document-duplicate"
+                            class="min-h-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+                        >
+                            {{ __('Nueva versión') }}
+                        </flux:button>
+                    @endif
+                @endif
+            </div>
+        @endif
+    @endif
+
     @if (in_array($submissionNotice, ['submitted', 'resubmitted'], true))
         <div
             role="status"
@@ -242,78 +352,109 @@ new class extends Component
             </div>
         @endif
 
-        @if ($detail['can_start_new_revision'])
-            <div>
-                <flux:button href="#nueva-version" data-action="version" class="min-h-11">
-                    {{ __('Generar nueva versión') }}
-                </flux:button>
-            </div>
-        @endif
 
-        @if ($isLatest && $detail['can_delete'])
-            <div>
-                <livewire:my-experiences.delete-experience
-                    :experience-id="$experience"
-                    :key="'experience-delete-'.$experience"
-                />
-            </div>
-        @endif
     </div>
 
-    <div class="grid min-w-0 items-start gap-5 @min-[60rem]:grid-cols-[minmax(0,1fr)_clamp(360px,35%,420px)] @min-[60rem]:gap-6">
-        <div class="@container/own-revision min-w-0 space-y-5">
-            <x-my-experiences.revision-detail :revision="$shown" :show-photos="!$detail['can_start_new_revision']" :side-by-side-photos="true">
-                @if ($detail['can_start_new_revision'])
-                    <x-slot:gallery>
-                        <x-experience-form.section id="fotografias" :title="__('Fotografías')" class="@container/own-photos min-w-0 scroll-mt-6 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)] [&_[data-stored-photos]]:grid-cols-1 @min-[30rem]/own-photos:[&_[data-stored-photos]]:grid-cols-2">
-                            <livewire:experience-form.photos
-                                :experience-id="$experience"
-                                :revision-id="$shown['id']"
-                                :can-edit="false"
-                                :versioning="true"
-                                :key="'approved-photos-'.$shown['id']"
-                            />
-                        </x-experience-form.section>
-                    </x-slot:gallery>
-                @endif
-            </x-my-experiences.revision-detail>
+    <div class="min-w-0 space-y-4">
+        @if ($detail['can_start_new_revision'])
+            @php
+                $nextVersion = ((int) $latestVersionNumber) + 1;
+                $parameterCount = count($shown['technical_parameters'] ?? []);
+                $hatchCount = count($shown['hatch_configurations'] ?? []);
+                $versionPhotoCount = count($shown['photos'] ?? []);
+            @endphp
 
-            @unless ($detail['can_start_new_revision'])
-                <x-my-experiences.revision-parameters
-                    :technical-parameters="$shown['technical_parameters']"
-                    :hatch-configurations="$shown['hatch_configurations']"
+            {{-- Editor de la nueva versión: queda montado (oculto) para no perder lo que no se confirmó. --}}
+            <section
+                id="nueva-version"
+                x-show="editing"
+                x-cloak
+                aria-labelledby="new-version-heading"
+                class="scroll-mt-6 rounded-xl border border-[#8050C7]/50 bg-[#F7F4FD] p-4 sm:p-5 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)] dark:border-[#C4B5FD]/40 dark:bg-zinc-900/60"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <h2 id="new-version-heading" class="text-xl font-bold text-[#172554] dark:text-zinc-100">
+                        {{ __('Preparar la versión :version', ['version' => $nextVersion]) }}
+                    </h2>
+                    <flux:button type="button" variant="ghost" x-on:click="editing = false; history.replaceState(null, '', window.location.pathname + window.location.search)" class="min-h-10">
+                        {{ __('Cerrar') }}
+                    </flux:button>
+                </div>
+
+                <p class="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100">
+                    <flux:icon.exclamation-triangle class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    <span>{{ __('Al confirmar un cambio se crea la versión :version como borrador. La experiencia sale de la comunidad y del asistente hasta que Moderación la apruebe de nuevo.', ['version' => $nextVersion]) }}</span>
+                </p>
+
+                <div class="mt-4 grid gap-3">
+                    <x-experience-form.step
+                        key="content"
+                        number="1"
+                        :title="__('Datos de la experiencia')"
+                        :summary="collect([$shown['material']['name'] ?? null, $shown['material_variant'] ?? null, $shown['work_type']['name'] ?? null])->filter()->implode(' · ')"
+                    >
+                        <livewire:experience-form.revision-content
+                            :experience-id="$experience"
+                            :revision-id="$shown['id']"
+                            :versioning="true"
+                            :key="'approved-version-'.$shown['id']"
+                        />
+                    </x-experience-form.step>
+
+                    <x-experience-form.step
+                        key="collections"
+                        number="2"
+                        :title="__('Parámetros técnicos y Hatch')"
+                        :summary="trans_choice(':count parámetro|:count parámetros', $parameterCount, ['count' => $parameterCount]).' · '.trans_choice(':count configuración Hatch|:count configuraciones Hatch', $hatchCount, ['count' => $hatchCount])"
+                    >
+                        <livewire:experience-form.version-collections
+                            :experience-id="$experience"
+                            :revision-id="$shown['id']"
+                            :key="'approved-collections-'.$shown['id']"
+                        />
+                    </x-experience-form.step>
+
+                    <x-experience-form.step
+                        id="fotografias"
+                        key="photos"
+                        number="3"
+                        :title="__('Fotografías')"
+                        :summary="trans_choice(':count fotografía|:count fotografías', $versionPhotoCount, ['count' => $versionPhotoCount])"
+                        class="@container/own-photos scroll-mt-6 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)] [&_[data-stored-photos]]:grid-cols-1 @min-[30rem]/own-photos:[&_[data-stored-photos]]:grid-cols-2"
+                    >
+                        <livewire:experience-form.photos
+                            :experience-id="$experience"
+                            :revision-id="$shown['id']"
+                            :can-edit="false"
+                            :versioning="true"
+                            :key="'approved-photos-'.$shown['id']"
+                        />
+                    </x-experience-form.step>
+                </div>
+
+                <p class="mt-3 text-sm text-[#475569] dark:text-zinc-400">{{ __('Cada paso tiene su botón para revisar los cambios, que pide confirmación antes de crear la versión.') }}</p>
+            </section>
+
+            <p x-show="! editing && hasVersionDrafts()" x-cloak role="status" class="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100">
+                <flux:icon.pencil-square class="size-4 shrink-0" aria-hidden="true" />
+                <span class="flex-1">{{ __('Tenés cambios sin confirmar en la nueva versión.') }}</span>
+                <button type="button" x-on:click="openEditor()" class="font-semibold underline underline-offset-2">{{ __('Seguir editando') }}</button>
+            </p>
+        @endif
+
+        <x-my-experiences.own-revision :revision="$shown" />
+
+        <div class="grid items-start gap-4 lg:grid-cols-2">
+            <div class="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-800">
+                <x-my-experiences.revision-history
+                    :revisions="$detail['revision_history']"
+                    :current-revision-id="$shown['id']"
+                    :latest-revision-id="$latestRevisionId"
+                    :base-url="route('my-experiences.show', ['experience' => $experience])"
                 />
-            @endunless
+            </div>
 
-            @if ($detail['can_start_new_revision'])
-                <x-experience-form.section
-                    id="nueva-version"
-                    :title="__('Preparar cambios para una nueva versión')"
-                    class="scroll-mt-6 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)]"
-                >
-                    <livewire:experience-form.revision-content
-                        :experience-id="$experience"
-                        :revision-id="$shown['id']"
-                        :versioning="true"
-                        :key="'approved-version-'.$shown['id']"
-                    />
-                </x-experience-form.section>
-
-                <livewire:experience-form.version-collections
-                    :experience-id="$experience"
-                    :revision-id="$shown['id']"
-                    :key="'approved-collections-'.$shown['id']"
-                />
-            @endif
-        </div>
-
-        <div class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800">
-            <x-my-experiences.revision-history
-                :revisions="$detail['revision_history']"
-                :current-revision-id="$shown['id']"
-                :latest-revision-id="$latestRevisionId"
-                :base-url="route('my-experiences.show', ['experience' => $experience])"
-            />
+            <x-my-experiences.own-moderations :moderations="$shown['moderations'] ?? []" />
         </div>
     </div>
 </div>

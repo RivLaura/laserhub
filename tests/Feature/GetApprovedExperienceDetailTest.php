@@ -108,6 +108,8 @@ test('returns the complete technical detail with inactive catalogs and the machi
             'technical_parameters' => [],
             'hatch_configurations' => [],
             'photos' => [],
+            'author' => ['name' => $experience->user->name, 'avatar_url' => null],
+            'published_at' => $revision->moderations()->sole()->reviewed_at->toIso8601String(),
         ],
     ]);
 });
@@ -232,7 +234,8 @@ test('orders every technical collection and loads Hatch parameters in one query'
         ]);
     }
 
-    $this->expectsDatabaseQueryCount(9);
+    // 10: incluye la consulta del autor (nombre y foto de perfil) que muestra el detalle.
+    $this->expectsDatabaseQueryCount(10);
 
     $detail = app(GetApprovedExperienceDetail::class)->execute($experience->id);
     $technical = $detail['revision'];

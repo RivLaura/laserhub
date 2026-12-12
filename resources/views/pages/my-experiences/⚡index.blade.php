@@ -67,6 +67,7 @@ new #[Title('Mis experiencias')] class extends Component
         return $this->view([
             'experiences' => $experiences,
             'hasFilters' => $hasFilters,
+            'counts' => app(ListOwnExperiences::class)->statusCounts($this->user()),
         ]);
     }
 
@@ -121,21 +122,56 @@ new #[Title('Mis experiencias')] class extends Component
         </div>
     @endif
 
-    <div class="mb-6 grid min-w-0 items-end gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" data-filters>
-        <flux:input
-            wire:model.live.debounce.350ms="search"
-            :label="__('Buscar por título')"
-            type="search"
-            icon="magnifying-glass"
-            maxlength="100"
-        />
+    @php
+        $statusTabs = [
+            '' => [__('Todas'), $counts['all']],
+            \App\Actions\Experiences\ListOwnExperiences::FILTER_DRAFT => [__('Borradores'), $counts['draft']],
+            \App\Actions\Experiences\ListOwnExperiences::FILTER_IN_REVIEW => [__('En revisión'), $counts['in_review']],
+            \App\Models\Experience::STATUS_APPROVED => [__('Publicadas'), $counts['approved']],
+            \App\Models\Experience::STATUS_REJECTED => [__('Rechazadas'), $counts['rejected']],
+        ];
+    @endphp
 
-        <flux:select wire:model.live="status" :label="__('Estado')">
-            <flux:select.option value="">{{ __('Todos') }}</flux:select.option>
-            <flux:select.option value="pending">{{ __('Pendiente (borrador o en revisión)') }}</flux:select.option>
-            <flux:select.option value="approved">{{ __('Aprobada') }}</flux:select.option>
-            <flux:select.option value="rejected">{{ __('Rechazada') }}</flux:select.option>
-        </flux:select>
+    <div class="mb-6 flex min-w-0 flex-col gap-4 lg:flex-row lg:items-center" data-filters>
+        <div class="min-w-0">
+            <div role="group" aria-label="{{ __('Filtrar por estado') }}" class="flex flex-wrap gap-2" data-status-tabs>
+                @foreach ($statusTabs as $value => [$label, $total])
+                    @php
+                        $selected = is_string($status) && $status === (string) $value;
+                    @endphp
+                    <button
+                        type="button"
+                        wire:click="$set('status', '{{ $value }}')"
+                        aria-pressed="{{ $selected ? 'true' : 'false' }}"
+                        data-status-tab="{{ $value === '' ? 'all' : $value }}"
+                        @class([
+                            'inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]',
+                            'border-[#8050C7] bg-[#EDE7FA] text-[#4C2889] dark:border-[#C4B5FD]/60 dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]' => $selected,
+                            'border-slate-200 bg-white text-[#334155] hover:border-[#8050C7]/50 hover:bg-[#F7F4FD] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700' => ! $selected,
+                        ])
+                    >
+                        {{ $label }}
+                        <span @class([
+                            'rounded-full px-1.5 text-xs',
+                            'bg-white/70 dark:bg-zinc-900/40' => $selected,
+                            'bg-slate-100 text-[#475569] dark:bg-zinc-700 dark:text-zinc-300' => ! $selected,
+                        ])>{{ $total }}</span>
+                    </button>
+                @endforeach
+            </div>
+            <flux:error name="status" class="mt-2" />
+        </div>
+
+        <div class="min-w-0 lg:ml-auto lg:w-80">
+            <flux:input
+                wire:model.live.debounce.350ms="search"
+                :aria-label="__('Buscar por título')"
+                :placeholder="__('Buscar por título')"
+                type="search"
+                icon="magnifying-glass"
+                maxlength="100"
+            />
+        </div>
     </div>
 
     <p wire:loading.delay role="status" class="mb-4 text-sm text-[#475569] dark:text-zinc-300">
@@ -171,35 +207,68 @@ new #[Title('Mis experiencias')] class extends Component
                         $rejection = $experience['latest_rejection'];
                         $rejectionUrl = $rejection === null ? null : route('my-experiences.show', ['experience' => $experience['id'], 'revision' => $rejection['revision_id']]);
                         $title = $revision['title'] ?? __('Sin título');
+                        $submitted = ($revision['submitted_at'] ?? null) !== null;
+                        $state = match (true) {
+                            $experience['status'] === \App\Models\Experience::STATUS_PENDING && ! $submitted => 'draft',
+                            $experience['status'] === \App\Models\Experience::STATUS_PENDING => 'in_review',
+                            default => $experience['status'],
+                        };
+                        // La fecha que importa según el estado.
+                        [$dateLabel, $dateValue] = match ($state) {
+                            'in_review' => [__('Enviada el'), $revision['submitted_at']],
+                            \App\Models\Experience::STATUS_APPROVED => [__('Publicada el'), $revision['approved_at'] ?? $experience['updated_at']],
+                            default => [__('Actualizada el'), $experience['updated_at']],
+                        };
                     @endphp
 
                     <li wire:key="my-experience-{{ $experience['id'] }}" data-experience-id="{{ $experience['id'] }}">
-                        <article class="grid min-w-0 gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start dark:border-zinc-700 dark:bg-zinc-800">
+                        <article class="grid min-w-0 gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-[5rem_minmax(0,1fr)] sm:p-5 lg:grid-cols-[5rem_minmax(0,1fr)_auto] lg:items-start dark:border-zinc-700 dark:bg-zinc-800">
+                            <div class="hidden size-20 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 sm:grid sm:place-items-center dark:border-zinc-700 dark:bg-zinc-900" data-cover>
+                                @if (($revision['cover_url'] ?? null) !== null)
+                                    <img src="{{ $revision['cover_url'] }}" alt="" loading="lazy" class="h-full w-full object-cover">
+                                @else
+                                    <flux:icon.photo class="size-7 text-slate-400 dark:text-zinc-500" aria-hidden="true" />
+                                @endif
+                            </div>
+
                             <div class="min-w-0 space-y-2">
                                 <h2 class="text-lg font-bold leading-snug text-[#172554] [overflow-wrap:anywhere] dark:text-zinc-100">
                                     {{ $title }}
                                 </h2>
 
-                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#475569] dark:text-zinc-400">
+                                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#475569] dark:text-zinc-400">
                                     <x-experience-status-badge
                                         :status="$experience['status']"
-                                        :submitted="($revision['submitted_at'] ?? null) !== null"
+                                        :submitted="$submitted"
                                     />
 
+                                    @if (filled($revision['material'] ?? null) || filled($revision['work_type'] ?? null))
+                                        <span>{{ collect([$revision['material'] ?? null, $revision['work_type'] ?? null])->filter()->implode(' · ') }}</span>
+                                        <span aria-hidden="true">·</span>
+                                    @endif
+
                                     @if ($revision !== null)
-                                        <span data-version="{{ $revision['version_number'] }}">{{ __('Versión') }} {{ $revision['version_number'] }} · {{ __('vigente') }}</span>
+                                        <span data-version="{{ $revision['version_number'] }}">{{ __('Versión') }} {{ $revision['version_number'] }}</span>
+                                        <span aria-hidden="true">·</span>
                                     @endif
 
                                     <span>
-                                        {{ __('Creada el') }}
-                                        <time datetime="{{ $isoDate($experience['created_at']) }}">{{ $formatDate($experience['created_at']) }}</time>
-                                    </span>
-
-                                    <span>
-                                        {{ __('Actualizada el') }}
-                                        <time datetime="{{ $isoDate($experience['updated_at']) }}">{{ $formatDate($experience['updated_at']) }}</time>
+                                        {{ $dateLabel }}
+                                        <time datetime="{{ $isoDate($dateValue) }}">{{ $formatDate($dateValue) }}</time>
                                     </span>
                                 </div>
+
+                                @if ($state === 'draft')
+                                    <p class="flex items-center gap-1.5 text-sm text-[#475569] dark:text-zinc-400" data-state-hint="draft">
+                                        <flux:icon.pencil class="size-4 shrink-0" aria-hidden="true" />
+                                        {{ __('Todavía no la enviaste a revisión.') }}
+                                    </p>
+                                @elseif ($state === 'in_review')
+                                    <p class="flex items-center gap-1.5 text-sm text-amber-800 dark:text-amber-200" data-state-hint="in_review">
+                                        <flux:icon.clock class="size-4 shrink-0" aria-hidden="true" />
+                                        {{ __('Moderación la está revisando.') }}
+                                    </p>
+                                @endif
 
                                 @if ($experience['status'] === \App\Models\Experience::STATUS_REJECTED && $experience['can_edit'] && $rejection !== null && $revision !== null && $rejection['revision_id'] !== $revision['id'])
                                     <p data-correction-in-progress class="text-sm font-semibold text-[#172554] dark:text-zinc-100">
@@ -208,7 +277,7 @@ new #[Title('Mis experiencias')] class extends Component
                                 @endif
 
                                 @if ($rejection !== null)
-                                    <div data-rejected-revision="{{ $rejection['revision_id'] }}" data-decision="{{ $rejection['decision'] }}" class="space-y-2 rounded-lg border border-slate-200 px-4 py-3 text-sm text-[#334155] [overflow-wrap:anywhere] dark:border-zinc-700 dark:text-zinc-300">
+                                    <div data-rejected-revision="{{ $rejection['revision_id'] }}" data-decision="{{ $rejection['decision'] }}" class="space-y-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-950 [overflow-wrap:anywhere] dark:border-red-800/60 dark:bg-red-950/30 dark:text-red-100">
                                         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                                             <a href="{{ $rejectionUrl }}" class="inline-flex min-h-11 items-center font-semibold text-[#3156A3] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd]">
                                                 {{ __('Versión :version rechazada', ['version' => $rejection['version_number']]) }}
@@ -236,48 +305,71 @@ new #[Title('Mis experiencias')] class extends Component
                                 @endif
                             </div>
 
-                            <div class="flex min-w-0 flex-col gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:flex-wrap lg:max-w-72 lg:justify-end lg:border-t-0 lg:pt-0 dark:border-zinc-700">
-                                <flux:button
-                                    :href="route('my-experiences.show', ['experience' => $experience['id']])"
-                                    wire:navigate
-                                    icon="eye"
-                                    data-action="view"
-                                    class="min-h-11 w-full sm:w-auto"
-                                >
-                                    {{ __('Ver') }}<span class="sr-only">: {{ $title }}</span>
-                                </flux:button>
+                            {{-- Acciones solo con íconos: el nombre va en el cartel y en aria-label. --}}
+                            <div class="flex min-w-0 flex-wrap items-center gap-2 border-t border-slate-200 pt-3 sm:col-span-2 sm:justify-end lg:col-span-1 lg:border-t-0 lg:pt-0 dark:border-zinc-700" data-actions-row>
+                                <flux:tooltip :content="__('Ver')">
+                                    <flux:button
+                                        :href="route('my-experiences.show', ['experience' => $experience['id']])"
+                                        wire:navigate
+                                        icon="eye"
+                                        square
+                                        data-action="view"
+                                        :aria-label="__('Ver').': '.$title"
+                                        class="size-10 border border-slate-300 bg-white text-[#172554] hover:border-[#8050C7] hover:bg-[#F7F4FD] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 dark:focus-visible:outline-[#C4B5FD]"
+                                    />
+                                </flux:tooltip>
 
                                 @if ($experience['can_edit'])
-                                    <flux:button
-                                        :href="route('my-experiences.edit', ['experience' => $experience['id']])"
-                                        wire:navigate
-                                        icon="pencil-square"
-                                        data-action="edit"
-                                        class="min-h-11 w-full sm:w-auto"
-                                    >
-                                        {{ __('Editar') }}<span class="sr-only">: {{ $title }}</span>
-                                    </flux:button>
+                                    <flux:tooltip :content="__('Editar')">
+                                        <flux:button
+                                            variant="primary"
+                                            :href="route('my-experiences.edit', ['experience' => $experience['id']])"
+                                            wire:navigate
+                                            icon="pencil"
+                                            square
+                                            data-action="edit"
+                                            :aria-label="__('Editar').': '.$title"
+                                            class="size-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+                                        />
+                                    </flux:tooltip>
                                 @endif
 
                                 @if ($experience['can_create_correction'] && $revision !== null && $rejection !== null && $rejection['revision_id'] === $revision['id'])
-                                    <flux:button
-                                        :href="$rejectionUrl.'#corregir'"
-                                        data-action="correct"
-                                        class="min-h-11 w-full sm:w-auto"
-                                    >
-                                        {{ __('Corregir') }}<span class="sr-only">: {{ $title }}</span>
-                                    </flux:button>
+                                    <flux:tooltip :content="__('Corregir')">
+                                        <flux:button
+                                            variant="primary"
+                                            :href="$rejectionUrl.'#corregir'"
+                                            icon="wrench"
+                                            square
+                                            data-action="correct"
+                                            :aria-label="__('Corregir').': '.$title"
+                                            class="size-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+                                        />
+                                    </flux:tooltip>
                                 @endif
 
                                 @if ($experience['can_start_new_revision'] && $revision !== null)
-                                    <flux:button
-                                        :href="route('my-experiences.show', ['experience' => $experience['id'], 'revision' => $revision['id']]).'#nueva-version'"
-                                        wire:navigate
-                                        data-action="version"
-                                        class="min-h-11 w-full sm:w-auto"
-                                    >
-                                        {{ __('Generar nueva versión') }}<span class="sr-only">: {{ $title }}</span>
-                                    </flux:button>
+                                    <flux:tooltip :content="__('Nueva versión')">
+                                        <flux:button
+                                            variant="primary"
+                                            :href="route('my-experiences.show', ['experience' => $experience['id'], 'revision' => $revision['id']]).'#nueva-version'"
+                                            wire:navigate
+                                            icon="document-duplicate"
+                                            square
+                                            data-action="version"
+                                            :aria-label="__('Nueva versión').': '.$title"
+                                            class="size-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+                                        />
+                                    </flux:tooltip>
+                                @endif
+
+                                @if ($experience['can_delete'])
+                                    <livewire:my-experiences.delete-experience
+                                        :experience-id="$experience['id']"
+                                        :compact="true"
+                                        :experience-title="$title"
+                                        :key="'list-experience-delete-'.$experience['id']"
+                                    />
                                 @endif
                             </div>
                         </article>

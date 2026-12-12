@@ -385,3 +385,32 @@ it('escapa los nombres, valores y observaciones de parámetros y Hatch', functio
         ->and($html)->toContain('&lt;script&gt;a()&lt;/script&gt;')
         ->and($html)->toContain('&lt;script&gt;h()&lt;/script&gt;');
 });
+
+// --- Detalle propio con el orden del detalle comunitario ---
+
+it('muestra la ficha técnica compacta con solo los datos cargados y avisa cuáles faltan', function () {
+    $revision = scrum216Revision(['material_color' => null, 'software' => null]);
+    $html = Blade::render('<x-my-experiences.own-revision :revision="$revision" />', ['revision' => $revision]);
+
+    expect($html)->toContain('3 Unidad-216', 'Marca-216 Maquina-216', 'data-technical-missing')
+        ->and(scrum216Xpath($html)->query('//*[@data-technical-missing]')->item(0)->textContent)->toContain('color', 'software')
+        ->and($html)->not->toContain('Sin especificar');
+});
+
+it('muestra las fotos en carrusel con contador y los textos en tarjetas', function () {
+    $xpath = scrum216Xpath(Blade::render('<x-my-experiences.own-revision :revision="$revision" />', ['revision' => scrum216Revision()]));
+
+    expect(scrum216Values($xpath, '//figure[@data-photo-id]/@data-photo-id'))->toBe(['7', '8'])
+        ->and($xpath->query('//*[@aria-label="Fotografía siguiente"]')->length)->toBeGreaterThan(0)
+        ->and(scrum216Values($xpath, '//*[@data-field]/@data-field'))->toBe(['description', 'result', 'observations', 'design_characteristics'])
+        ->and($xpath->query('//*[@data-revision-parameters]')->length)->toBe(1);
+});
+
+it('muestra el estado vacío de fotos y de moderación en los componentes propios', function () {
+    $html = Blade::render('<x-my-experiences.own-revision :revision="$revision" />', ['revision' => scrum216Revision(['photos' => []])]);
+    $moderations = Blade::render('<x-my-experiences.own-moderations :moderations="[]" />');
+
+    expect($html)->toContain('data-photos-empty')
+        ->and($moderations)->toContain('data-moderations-empty')
+        ->not->toContain('data-decision=');
+});

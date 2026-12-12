@@ -94,8 +94,8 @@ new class extends Component
 };
 ?>
 
-<section class="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="community-experience-heading">
-    <a href="{{ $returnUrl }}" wire:navigate class="inline-flex min-h-11 items-center gap-2 rounded-sm font-semibold text-[#3156A3] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-[#93c5fd]">
+<section class="mx-auto w-full max-w-7xl space-y-4 px-4 pt-1 pb-8 sm:px-6 lg:px-8" aria-labelledby="community-experience-heading">
+    <a href="{{ $returnUrl }}" wire:navigate class="inline-flex min-h-9 items-center gap-2 rounded-sm font-semibold text-[#3156A3] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-[#93c5fd]">
         <flux:icon.arrow-left class="size-4" aria-hidden="true" />
         Volver a experiencias
     </a>
@@ -119,135 +119,319 @@ new class extends Component
 
                 return filled($parameter['unit']) ? $value.' '.$parameter['unit'] : $value;
             };
-            $technicalGroups = [
-                'Material' => [
-                    'Material base' => $revision['material']['name'] ?? null,
-                    'Color' => $revision['material_color'],
-                    'Variante' => $revision['material_variant'],
-                    'Espesor' => $revision['material_thickness'],
-                    'Unidad del espesor' => $revision['material_thickness_unit'],
-                ],
-                'Proceso' => [
-                    'Tipo de trabajo' => $revision['work_type']['name'] ?? null,
-                    'Tecnología láser' => $revision['laser_technology']['name'] ?? null,
-                ],
-                'Equipamiento' => [
-                    'Máquina' => $revision['machine']['name'] ?? null,
-                    'Marca' => $revision['machine']['brand'] ?? null,
-                    'Potencia nominal' => $revision['machine']['nominal_power'] ?? null,
-                ],
-                'Software' => [
-                    'Nombre' => $revision['software']['name'] ?? null,
-                    'Versión' => $revision['software']['version'] ?? null,
-                ],
-            ];
+            $thickness = $revision['material_thickness'];
+            if (is_string($thickness) && str_contains($thickness, '.')) {
+                // 3.000 → 3, 2.50 → 2.5: el espesor se muestra sin ceros de relleno y con su unidad.
+                $thickness = rtrim(rtrim($thickness, '0'), '.');
+                $thickness = $thickness === '' ? '0' : $thickness;
+            }
+            $thicknessLabel = filled($thickness)
+                ? trim($thickness.' '.($revision['material_thickness_unit'] ?? ''))
+                : null;
+            $machineLabel = trim(($revision['machine']['brand'] ?? '').' '.($revision['machine']['name'] ?? ''));
+            $softwareLabel = trim(($revision['software']['name'] ?? '').' '.($revision['software']['version'] ?? ''));
+            // Información técnica: solo los datos cargados (los vacíos no se muestran).
+            $technicalFields = array_filter([
+                'Material base' => $revision['material']['name'] ?? null,
+                'Variante' => $revision['material_variant'],
+                'Color' => $revision['material_color'],
+                'Espesor' => $thicknessLabel,
+                'Tipo de trabajo' => $revision['work_type']['name'] ?? null,
+                'Tecnología láser' => $revision['laser_technology']['name'] ?? null,
+                'Máquina' => $machineLabel !== '' ? $machineLabel : null,
+                'Potencia nominal' => $revision['machine']['nominal_power'] ?? null,
+                'Software' => $softwareLabel !== '' ? $softwareLabel : null,
+            ], static fn (mixed $value): bool => filled($value));
+            $tags = array_values(array_filter([
+                trim(($revision['material']['name'] ?? '').($thicknessLabel !== null ? ' · '.$thicknessLabel : ''), ' ·'),
+                $revision['work_type']['name'] ?? null,
+                $revision['laser_technology']['name'] ?? null,
+            ], static fn (mixed $value): bool => filled($value)));
+            $author = $revision['author'] ?? null;
+            $authorInitials = $author === null ? '' : collect(preg_split('/\s+/u', trim($author['name'])) ?: [])
+                ->filter()
+                ->take(2)
+                ->map(fn (string $word): string => mb_strtoupper(mb_substr($word, 0, 1)))
+                ->implode('');
+            $publishedAt = filled($revision['published_at'] ?? null)
+                ? \Illuminate\Support\Carbon::parse($revision['published_at'])->setTimezone(config('app.timezone'))->locale('es')
+                : null;
+            $card = 'min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-800';
         @endphp
 
         <header class="space-y-2 [overflow-wrap:anywhere]">
             <h1 id="community-experience-heading" class="text-3xl font-bold tracking-tight text-[#172554] sm:text-4xl dark:text-zinc-100">
                 {{ $revision['title'] }}
             </h1>
-            <p class="text-slate-700 dark:text-zinc-300">
-                {{ $revision['material']['name'] ?? 'Material sin especificar' }}
-                <span aria-hidden="true"> · </span>
-                {{ $revision['work_type']['name'] ?? 'Tipo de trabajo sin especificar' }}
-            </p>
+            @if ($author !== null || $publishedAt !== null)
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600 dark:text-zinc-300">
+                    @if ($author !== null)
+                        <span class="inline-flex items-center gap-2">
+                            @if ($author['avatar_url'] !== null)
+                                <img src="{{ $author['avatar_url'] }}" alt="" class="size-7 shrink-0 rounded-full object-cover">
+                            @else
+                                <span aria-hidden="true" class="grid size-7 shrink-0 place-items-center rounded-full bg-[#EDE7FA] text-xs font-bold text-[#4C2889] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]">{{ $authorInitials }}</span>
+                            @endif
+                            <span class="font-semibold text-[#172554] dark:text-zinc-100"><span class="sr-only">Publicada por </span>{{ $author['name'] }}</span>
+                        </span>
+                    @endif
+                    @if ($author !== null && $publishedAt !== null)
+                        <span aria-hidden="true" class="h-4 w-px bg-slate-300 dark:bg-zinc-600"></span>
+                    @endif
+                    @if ($publishedAt !== null)
+                        <span class="inline-flex items-center gap-1.5">
+                            <flux:icon.calendar class="size-4 shrink-0" aria-hidden="true" />
+                            Publicada el <time datetime="{{ $publishedAt->toDateString() }}">{{ $publishedAt->translatedFormat('j \\d\\e F \\d\\e Y') }}</time>
+                        </span>
+                    @endif
+                </div>
+            @endif
+            @if ($tags !== [])
+                <ul role="list" class="flex flex-wrap gap-2" aria-label="Resumen de la experiencia">
+                    @foreach ($tags as $tag)
+                        <li class="rounded-full bg-[#EDE7FA] px-3 py-1 text-sm font-semibold text-[#4C2889] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]">{{ $tag }}</li>
+                    @endforeach
+                </ul>
+            @endif
         </header>
 
-        <div class="grid gap-6 lg:grid-cols-2">
-            <section class="min-w-0 space-y-4" aria-labelledby="community-experience-photos">
-                <h2 id="community-experience-photos" class="text-xl font-semibold">Fotografías</h2>
-                <div class="grid gap-4 sm:grid-cols-2">
-                    @forelse ($revision['photos'] as $photo)
-                        <figure wire:key="experience-photo-{{ $photo['id'] }}" x-data="{ unavailable: false }" class="grid aspect-[4/3] place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900">
-                            <img
-                                src="{{ $photo['url'] }}"
-                                alt="{{ filled($photo['alt_text']) ? $photo['alt_text'] : 'Fotografía de '.$revision['title'] }}"
-                                loading="{{ $loop->first ? 'eager' : 'lazy' }}"
-                                x-show="!unavailable"
-                                x-on:error="unavailable = true"
-                                x-init="$nextTick(() => { if ($el.complete && !$el.naturalWidth) unavailable = true })"
-                                class="h-full w-full object-contain"
-                            >
-                            <span x-cloak x-show="unavailable" class="px-3 text-center text-sm text-slate-600 dark:text-zinc-300">Fotografía no disponible</span>
-                        </figure>
-                    @empty
+        {{-- Fotos e información técnica, lado a lado en pantallas anchas. --}}
+        <div class="grid gap-4 lg:grid-cols-2">
+            @php($photoCount = count($revision['photos']))
+            <section
+                class="flex min-w-0 flex-col"
+                aria-labelledby="community-experience-photos"
+                x-data="{ current: 0, open: false, total: {{ $photoCount }}, prev() { this.current = (this.current - 1 + this.total) % this.total }, next() { this.current = (this.current + 1) % this.total } }"
+                @if ($photoCount > 1)
+                    tabindex="0"
+                    x-on:keydown.left.prevent="prev()"
+                    x-on:keydown.right.prevent="next()"
+                    aria-roledescription="carrusel"
+                @endif
+            >
+                <h2 id="community-experience-photos" class="sr-only">Fotografías</h2>
+
+                @if ($photoCount === 0)
+                    <div class="grid aspect-[4/3] flex-1 place-items-center rounded-xl border border-dashed border-slate-300 bg-slate-50 dark:border-zinc-600 dark:bg-zinc-900">
                         <p class="text-slate-600 dark:text-zinc-300">No se registraron fotografías.</p>
-                    @endforelse
-                </div>
+                    </div>
+                @else
+                    <div class="relative flex-1 overflow-hidden rounded-xl lg:min-h-64 border border-slate-200 bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900">
+                        @foreach ($revision['photos'] as $photo)
+                            <figure
+                                wire:key="experience-photo-{{ $photo['id'] }}"
+                                x-data="{ unavailable: false }"
+                                @if (! $loop->first) x-cloak @endif
+                                x-show="current === {{ $loop->index }}"
+                                class="grid aspect-[4/3] place-items-center lg:absolute lg:inset-0 lg:aspect-auto"
+                            >
+                                <img
+                                    src="{{ $photo['url'] }}"
+                                    alt="{{ filled($photo['alt_text']) ? $photo['alt_text'] : 'Fotografía de '.$revision['title'] }}"
+                                    loading="{{ $loop->first ? 'eager' : 'lazy' }}"
+                                    x-show="!unavailable"
+                                    x-on:error="unavailable = true"
+                                    x-init="$nextTick(() => { if ($el.complete && !$el.naturalWidth) unavailable = true })"
+                                    class="h-full w-full object-contain"
+                                >
+                                <span x-cloak x-show="unavailable" class="px-3 text-center text-sm text-slate-600 dark:text-zinc-300">Fotografía no disponible</span>
+                            </figure>
+                        @endforeach
+
+                        <button
+                            type="button"
+                            x-on:click="open = true"
+                            aria-haspopup="dialog"
+                            class="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/90 px-2.5 py-1 text-xs font-semibold text-[#172554] shadow-sm transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-zinc-600 dark:bg-zinc-800/90 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:outline-[#C4B5FD]"
+                        >
+                            <flux:icon.arrows-pointing-out class="size-3.5" aria-hidden="true" />
+                            Ver completa
+                        </button>
+
+                        @if ($photoCount > 1)
+                            <button
+                                type="button"
+                                x-on:click="prev()"
+                                aria-label="Fotografía anterior"
+                                class="absolute top-1/2 left-3 grid size-8 -translate-y-1/2 place-items-center rounded-full border border-slate-200 bg-white/90 text-[#172554] shadow-sm transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-zinc-600 dark:bg-zinc-800/90 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:outline-[#C4B5FD]"
+                            >
+                                <flux:icon.chevron-left class="size-4" aria-hidden="true" />
+                            </button>
+                            <button
+                                type="button"
+                                x-on:click="next()"
+                                aria-label="Fotografía siguiente"
+                                class="absolute top-1/2 right-3 grid size-8 -translate-y-1/2 place-items-center rounded-full border border-slate-200 bg-white/90 text-[#172554] shadow-sm transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-zinc-600 dark:bg-zinc-800/90 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:outline-[#C4B5FD]"
+                            >
+                                <flux:icon.chevron-right class="size-4" aria-hidden="true" />
+                            </button>
+                            <p
+                                aria-live="polite"
+                                class="absolute right-3 bottom-3 rounded-full border border-slate-200 bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-[#172554] dark:border-zinc-600 dark:bg-zinc-800/90 dark:text-zinc-100"
+                            >
+                                <span class="sr-only">Fotografía </span><span x-text="current + 1">1</span> / {{ $photoCount }}
+                            </p>
+                        @endif
+                    </div>
+
+                    {{-- Foto completa en un modal; comparte la foto actual con la galería. --}}
+                    <template x-teleport="body">
+                        <div
+                            x-cloak
+                            x-show="open"
+                            x-transition.opacity
+                            x-trap.noscroll="open"
+                            x-on:keydown.escape.prevent="open = false"
+                            @if ($photoCount > 1)
+                                x-on:keydown.left.prevent="prev()"
+                                x-on:keydown.right.prevent="next()"
+                            @endif
+                            x-on:click.self="open = false"
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label="Fotografía completa de {{ $revision['title'] }}"
+                            class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 sm:p-10"
+                        >
+                            <button
+                                type="button"
+                                x-on:click="open = false"
+                                aria-label="Cerrar"
+                                class="absolute top-4 right-4 grid size-10 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                            >
+                                <flux:icon.x-mark class="size-5" aria-hidden="true" />
+                            </button>
+
+                            @foreach ($revision['photos'] as $photo)
+                                <img
+                                    wire:key="experience-photo-full-{{ $photo['id'] }}"
+                                    x-show="current === {{ $loop->index }}"
+                                    src="{{ $photo['url'] }}"
+                                    alt="{{ filled($photo['alt_text']) ? $photo['alt_text'] : 'Fotografía de '.$revision['title'] }}"
+                                    loading="lazy"
+                                    class="max-h-full max-w-full rounded-lg object-contain"
+                                >
+                            @endforeach
+
+                            @if ($photoCount > 1)
+                                <button
+                                    type="button"
+                                    x-on:click="prev()"
+                                    aria-label="Fotografía anterior"
+                                    class="absolute top-1/2 left-3 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:left-6"
+                                >
+                                    <flux:icon.chevron-left class="size-6" aria-hidden="true" />
+                                </button>
+                                <button
+                                    type="button"
+                                    x-on:click="next()"
+                                    aria-label="Fotografía siguiente"
+                                    class="absolute top-1/2 right-3 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:right-6"
+                                >
+                                    <flux:icon.chevron-right class="size-6" aria-hidden="true" />
+                                </button>
+                                <p aria-live="polite" class="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-white/15 px-3 py-0.5 text-sm font-semibold text-white">
+                                    <span class="sr-only">Fotografía </span><span x-text="current + 1">1</span> / {{ $photoCount }}
+                                </p>
+                            @endif
+                        </div>
+                    </template>
+                @endif
             </section>
 
-            <section class="min-w-0 space-y-4 [overflow-wrap:anywhere]" aria-labelledby="community-experience-general">
-                <h2 id="community-experience-general" class="text-xl font-semibold">Información general</h2>
-                @foreach (['description' => 'Descripción', 'result' => 'Resultado', 'observations' => 'Observaciones', 'design_characteristics' => 'Características del diseño'] as $field => $label)
-                    <div>
-                        <h3 class="font-semibold">{{ $label }}</h3>
-                        <p class="whitespace-pre-wrap text-slate-700 dark:text-zinc-300">{{ filled($revision[$field]) ? $revision[$field] : 'Sin especificar' }}</p>
+            <section class="min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="community-experience-technical">
+                <h2 id="community-experience-technical" class="text-lg font-semibold text-[#172554] dark:text-zinc-100">Información técnica</h2>
+
+                @if ($technicalFields === [])
+                    <p class="mt-3 text-slate-600 dark:text-zinc-300">Sin especificar</p>
+                @else
+                    <dl class="mt-1 divide-y divide-slate-200 text-sm dark:divide-zinc-700">
+                        @foreach ($technicalFields as $label => $value)
+                            <div class="flex min-w-0 items-baseline justify-between gap-4 py-1.5">
+                                <dt class="shrink-0 text-slate-600 dark:text-zinc-400">{{ $label }}</dt>
+                                <dd class="text-right font-semibold text-[#172554] dark:text-zinc-100">{{ $value }}</dd>
+                            </div>
+                        @endforeach
+                    </dl>
+                @endif
+
+                @if (filled($revision['design_characteristics']))
+                    <div class="mt-2 border-t border-slate-200 pt-2 text-sm dark:border-zinc-700">
+                        <h3 class="text-sm text-slate-600 dark:text-zinc-400">Características del diseño</h3>
+                        <p class="whitespace-pre-wrap font-semibold text-[#172554] dark:text-zinc-100">{{ $revision['design_characteristics'] }}</p>
                     </div>
-                @endforeach
+                @endif
             </section>
         </div>
 
-        <section class="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4 [overflow-wrap:anywhere] sm:p-6 dark:border-zinc-700 dark:bg-zinc-900" aria-labelledby="community-experience-technical">
-            <h2 id="community-experience-technical" class="text-xl font-semibold">Información técnica</h2>
-            <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-                @foreach ($technicalGroups as $group => $fields)
-                    <div class="min-w-0 space-y-2">
-                        <h3 class="font-semibold">{{ $group }}</h3>
-                        <dl class="space-y-2 text-sm">
-                            @foreach ($fields as $label => $value)
-                                <div>
-                                    <dt class="text-slate-600 dark:text-zinc-300">{{ $label }}</dt>
-                                    <dd>{{ filled($value) ? $value : 'Sin especificar' }}</dd>
-                                </div>
-                            @endforeach
-                        </dl>
-                    </div>
-                @endforeach
-            </div>
-        </section>
+        {{-- Parámetros técnicos y configuraciones Hatch: siempre visibles, mitad y mitad. --}}
+        <div class="grid gap-4 lg:grid-cols-2">
+            <section class="{{ $card }} flex flex-col" aria-labelledby="community-experience-parameters">
+                <h2 id="community-experience-parameters" class="flex items-center gap-2 text-xl font-semibold text-[#172554] dark:text-zinc-100">
+                    <flux:icon.adjustments-horizontal class="size-5 shrink-0 text-[#6838AA] dark:text-[#C4B5FD]" aria-hidden="true" />
+                    Parámetros técnicos
+                </h2>
+                <dl class="mt-4 grid flex-1 content-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    @forelse ($revision['technical_parameters'] as $parameter)
+                        <div wire:key="technical-parameter-{{ $parameter['id'] }}" class="min-w-0 rounded-lg bg-slate-100 p-3 text-lg font-semibold text-[#172554] dark:bg-zinc-900 dark:text-zinc-100">
+                            <dt class="text-sm font-normal text-slate-600 dark:text-zinc-400">{{ $parameter['name'] }}</dt>
+                            <dd>{{ $formatParameter($parameter) }}</dd>
+                            @if (filled($parameter['observation']))
+                                <dd class="mt-1 whitespace-pre-wrap text-sm font-normal text-slate-600 dark:text-zinc-400">{{ $parameter['observation'] }}</dd>
+                            @endif
+                        </div>
+                    @empty
+                        <div class="col-span-full rounded-lg border border-dashed border-slate-300 p-4 text-center text-slate-600 dark:border-zinc-600 dark:text-zinc-300">
+                            <dt class="sr-only">Estado</dt><dd>No se registraron parámetros técnicos.</dd>
+                        </div>
+                    @endforelse
+                </dl>
+            </section>
 
-        <details class="rounded-xl border border-slate-200 p-4 [overflow-wrap:anywhere] dark:border-zinc-700">
-            <summary class="cursor-pointer rounded-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"><h2 class="inline text-xl">Parámetros técnicos</h2></summary>
-            <dl class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                @forelse ($revision['technical_parameters'] as $parameter)
-                    <div wire:key="technical-parameter-{{ $parameter['id'] }}" class="min-w-0 rounded-lg bg-slate-50 p-3 dark:bg-zinc-900">
-                        <dt class="font-semibold">{{ $parameter['name'] }}</dt>
-                        <dd>{{ $formatParameter($parameter) }}</dd>
-                        @if (filled($parameter['observation']))
-                            <dd class="whitespace-pre-wrap text-sm text-slate-600 dark:text-zinc-300">{{ $parameter['observation'] }}</dd>
-                        @endif
-                    </div>
-                @empty
-                    <div class="col-span-full"><dt class="sr-only">Estado</dt><dd>No se registraron parámetros técnicos.</dd></div>
-                @endforelse
-            </dl>
-        </details>
+            <section class="{{ $card }} flex flex-col" aria-labelledby="community-experience-hatch">
+                <h2 id="community-experience-hatch" class="flex items-center gap-2 text-xl font-semibold text-[#172554] dark:text-zinc-100">
+                    <flux:icon.squares-2x2 class="size-5 shrink-0 text-[#6838AA] dark:text-[#C4B5FD]" aria-hidden="true" />
+                    Configuraciones Hatch
+                </h2>
+                <div class="mt-4 grid flex-1 gap-3">
+                    @forelse ($revision['hatch_configurations'] as $configuration)
+                        <section wire:key="hatch-configuration-{{ $configuration['id'] }}" class="min-w-0 rounded-lg bg-slate-100 p-3 dark:bg-zinc-900">
+                            <h3 class="font-semibold text-[#172554] dark:text-zinc-100">{{ $configuration['name'] }}</h3>
+                            @if (filled($configuration['observation']))
+                                <p class="whitespace-pre-wrap text-sm text-slate-600 dark:text-zinc-400">{{ $configuration['observation'] }}</p>
+                            @endif
+                            <dl class="mt-2 grid gap-2 sm:grid-cols-2">
+                                @forelse ($configuration['parameters'] as $parameter)
+                                    <div wire:key="hatch-parameter-{{ $parameter['id'] }}" class="font-semibold text-[#172554] dark:text-zinc-100">
+                                        <dt class="text-sm font-normal text-slate-600 dark:text-zinc-400">{{ $parameter['name'] }}</dt>
+                                        <dd>{{ $formatParameter($parameter) }}</dd>
+                                    </div>
+                                @empty
+                                    <div class="text-sm text-slate-600 dark:text-zinc-400"><dt class="sr-only">Estado</dt><dd>No se registraron parámetros para esta configuración.</dd></div>
+                                @endforelse
+                            </dl>
+                        </section>
+                    @empty
+                        <p class="grid place-items-center rounded-lg border border-dashed border-slate-300 p-4 text-center text-slate-600 dark:border-zinc-600 dark:text-zinc-300">No se registraron configuraciones Hatch.</p>
+                    @endforelse
+                </div>
+            </section>
+        </div>
 
-        <details class="rounded-xl border border-slate-200 p-4 [overflow-wrap:anywhere] dark:border-zinc-700">
-            <summary class="cursor-pointer rounded-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"><h2 class="inline text-xl">Configuraciones Hatch</h2></summary>
-            <div class="mt-4 grid gap-4 sm:grid-cols-2">
-                @forelse ($revision['hatch_configurations'] as $configuration)
-                    <section wire:key="hatch-configuration-{{ $configuration['id'] }}" class="min-w-0 space-y-2 rounded-lg bg-slate-50 p-3 dark:bg-zinc-900">
-                        <h3 class="font-semibold">{{ $configuration['name'] }}</h3>
-                        @if (filled($configuration['observation']))
-                            <p class="whitespace-pre-wrap text-sm text-slate-600 dark:text-zinc-300">{{ $configuration['observation'] }}</p>
-                        @endif
-                        <dl class="space-y-2">
-                            @forelse ($configuration['parameters'] as $parameter)
-                                <div wire:key="hatch-parameter-{{ $parameter['id'] }}">
-                                    <dt class="text-sm text-slate-600 dark:text-zinc-300">{{ $parameter['name'] }}</dt>
-                                    <dd>{{ $formatParameter($parameter) }}</dd>
-                                </div>
-                            @empty
-                                <div><dt class="sr-only">Estado</dt><dd>No se registraron parámetros para esta configuración.</dd></div>
-                            @endforelse
-                        </dl>
-                    </section>
-                @empty
-                    <p>No se registraron configuraciones Hatch.</p>
-                @endforelse
-            </div>
-        </details>
+        {{-- Descripción, resultado y observaciones. --}}
+        <div class="grid gap-4 md:grid-cols-3">
+            @foreach ([
+                'description' => ['Descripción', 'document-text'],
+                'result' => ['Resultado', 'check-circle'],
+                'observations' => ['Observaciones', 'chat-bubble-bottom-center-text'],
+            ] as $field => [$label, $icon])
+                <section class="{{ $card }}" aria-labelledby="community-experience-{{ $field }}">
+                    <h2 id="community-experience-{{ $field }}" class="flex items-center gap-2 text-lg font-semibold text-[#172554] dark:text-zinc-100">
+                        <flux:icon :name="$icon" class="size-5 shrink-0 text-[#6838AA] dark:text-[#C4B5FD]" aria-hidden="true" />
+                        {{ $label }}
+                    </h2>
+                    <p class="mt-2 whitespace-pre-wrap text-slate-700 dark:text-zinc-300">{{ filled($revision[$field]) ? $revision[$field] : 'Sin especificar' }}</p>
+                </section>
+            @endforeach
+        </div>
     @endif
 </section>

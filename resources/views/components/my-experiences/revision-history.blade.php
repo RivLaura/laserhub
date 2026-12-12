@@ -27,7 +27,7 @@
         {{ __('Historial de versiones') }}
     </h2>
 
-    <ol data-revision-history class="grid gap-3">
+    <ol data-revision-history class="grid gap-2">
         @foreach ($ordered as $revision)
             @php
                 $isCurrent = (int) $revision['id'] === (int) $currentRevisionId;
@@ -44,7 +44,7 @@
                 <a
                     href="{{ $baseUrl }}?revision={{ $revision['id'] }}"
                     @if ($isCurrent) aria-current="page" @endif
-                    class="grid min-h-11 min-w-0 gap-2 rounded-lg border px-4 py-3 text-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] {{ $isCurrent ? 'border-[#8050C7] bg-[#F0E9FA] text-[#172554] dark:border-[#c4b5fd] dark:bg-[#8050C7]/20 dark:text-zinc-100' : 'border-slate-200 bg-white text-[#334155] hover:border-[#8050C7] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' }}"
+                    class="grid min-h-11 min-w-0 gap-1 rounded-lg border px-3 py-2 text-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] {{ $isCurrent ? 'border-[#8050C7] bg-[#F0E9FA] text-[#172554] dark:border-[#c4b5fd] dark:bg-[#8050C7]/20 dark:text-zinc-100' : 'border-slate-200 bg-white text-[#334155] hover:border-[#8050C7] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' }}"
                 >
                     <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span class="font-semibold">{{ __('Versión') }} {{ $revision['version_number'] }}</span>

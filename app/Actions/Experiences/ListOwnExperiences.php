@@ -7,8 +7,10 @@ use App\Models\ExperienceRevision;
 use App\Models\Moderation;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
@@ -27,6 +29,11 @@ use Illuminate\Validation\Rule;
  */
 class ListOwnExperiences
 {
+    /** Filtros de estado que distinguen el borrador del envío a revisión (ambos son pending en la base). */
+    public const string FILTER_DRAFT = 'draft';
+
+    public const string FILTER_IN_REVIEW = 'in_review';
+
     /**
      * @param  array<string, mixed>  $filters
      * @return LengthAwarePaginator<int, array{
@@ -38,11 +45,16 @@ class ListOwnExperiences
      *         id: int,
      *         version_number: int,
      *         title: string,
-     *         submitted_at: string|null
+     *         submitted_at: string|null,
+     *         material: string|null,
+     *         work_type: string|null,
+     *         cover_url: string|null,
+     *         approved_at: Carbon|null
      *     }|null,
      *     can_edit: bool,
      *     can_start_new_revision: bool,
      *     can_create_correction: bool,
+     *     can_delete: bool,
      *     latest_rejection: RejectionSummary|null
      * }>
      */
@@ -62,6 +74,8 @@ class ListOwnExperiences
                 'string',
                 Rule::in([
                     Experience::STATUS_PENDING,
+                    self::FILTER_DRAFT,
+                    self::FILTER_IN_REVIEW,
                     Experience::STATUS_APPROVED,
                     Experience::STATUS_REJECTED,
                 ]),
@@ -89,9 +103,24 @@ class ListOwnExperiences
         $perPage = (int) ($validated['per_page'] ?? 15);
         $query = Experience::query()
             ->where('user_id', $user->id)
-            ->with('latestRevision');
+            ->with([
+                'latestRevision',
+                'latestRevision.material:id,name',
+                'latestRevision.workType:id,name',
+                // Solo la primera foto, como portada de la tarjeta.
+                'latestRevision.photos' => fn (HasMany $photos) => $photos
+                    ->orderBy('display_order')->orderBy('id')->limit(1),
+                'latestRevision.moderations' => fn (HasMany $moderations) => $moderations
+                    ->where('decision', Experience::STATUS_APPROVED)
+                    ->select('id', 'experience_revision_id', 'decision', 'reviewed_at'),
+            ]);
 
-        if ($status !== null) {
+        if ($status === self::FILTER_DRAFT || $status === self::FILTER_IN_REVIEW) {
+            $this->whereSubmitted(
+                $query->where('status', Experience::STATUS_PENDING),
+                $status === self::FILTER_IN_REVIEW,
+            );
+        } elseif ($status !== null) {
             $query->where('status', $status);
         }
 
@@ -136,6 +165,12 @@ class ListOwnExperiences
                         'version_number' => $revision->version_number,
                         'title' => $revision->title,
                         'submitted_at' => $revision->submitted_at,
+                        'material' => $revision->material?->name,
+                        'work_type' => $revision->workType?->name,
+                        'cover_url' => $revision->photos->isEmpty()
+                            ? null
+                            : route('experience-photos.show', $revision->photos->first()),
+                        'approved_at' => $this->approvedAt($revision),
                     ],
                     'can_edit' => $revision !== null
                         && Gate::forUser($user)
@@ -146,6 +181,7 @@ class ListOwnExperiences
                         && $latestRejection !== null
                         && $latestRejection['revision_id'] === $revision->id
                         && Gate::forUser($user)->allows('correctRejected', $experience),
+                    'can_delete' => Gate::forUser($user)->allows('delete', $experience),
                     'latest_rejection' => $latestRejection,
                 ];
             }
@@ -161,6 +197,65 @@ class ListOwnExperiences
                 'pageName' => $paginator->getPageName(),
             ]
         ))->appends($validated);
+    }
+
+    /**
+     * Cantidad de experiencias propias por estado, para las pestañas del listado.
+     *
+     * @return array{all: int, draft: int, in_review: int, approved: int, rejected: int}
+     */
+    public function statusCounts(User $user): array
+    {
+        if (Gate::forUser($user)->denies('viewOwnList', Experience::class)) {
+            throw new AuthorizationException(
+                __('experiences.own_list_forbidden')
+            );
+        }
+
+        /** @var array<string, int> $byStatus */
+        $byStatus = Experience::query()
+            ->where('user_id', $user->id)
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status')
+            ->map(fn (mixed $total): int => (int) $total)
+            ->all();
+
+        $pending = $byStatus[Experience::STATUS_PENDING] ?? 0;
+        $inReview = $pending === 0 ? 0 : $this->whereSubmitted(
+            Experience::query()->where('user_id', $user->id)->where('status', Experience::STATUS_PENDING),
+            true,
+        )->count();
+
+        return [
+            'all' => array_sum($byStatus),
+            'draft' => $pending - $inReview,
+            'in_review' => $inReview,
+            'approved' => $byStatus[Experience::STATUS_APPROVED] ?? 0,
+            'rejected' => $byStatus[Experience::STATUS_REJECTED] ?? 0,
+        ];
+    }
+
+    /**
+     * @param  Builder<Experience>  $query
+     * @return Builder<Experience>
+     */
+    private function whereSubmitted(Builder $query, bool $submitted): Builder
+    {
+        return $query->whereHas('latestRevision', function (Builder $revision) use ($submitted): void {
+            $submitted ? $revision->whereNotNull('submitted_at') : $revision->whereNull('submitted_at');
+        });
+    }
+
+    private function approvedAt(ExperienceRevision $revision): ?Carbon
+    {
+        $reviewedAt = $revision->moderations
+            ->map(fn (Moderation $moderation): mixed => $moderation->getAttribute('reviewed_at'))
+            ->filter(fn (mixed $date): bool => $date instanceof DateTimeInterface)
+            ->sort()
+            ->last();
+
+        return $reviewedAt instanceof DateTimeInterface ? Carbon::instance($reviewedAt) : null;
     }
 
     /**

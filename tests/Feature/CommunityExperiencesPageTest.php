@@ -193,16 +193,14 @@ test('keeps title search available when both active catalogs are empty', functio
         'materialId' => __('experiences.community_filter_all_materials'),
         'workTypeId' => __('experiences.community_filter_all_work_types'),
     ] as $property => $label) {
-        $selects = $xpath->query('//select[@*[name()="wire:model.live" and .="'.$property.'"]]');
-        expect($selects->length)->toBe(1);
+        // Cada filtro es un grupo de opciones únicas (radio) con "Todos…" como única opción disponible.
+        $radios = $xpath->query('//input[@type="radio"][@*[name()="wire:model.live" and .="'.$property.'"]]');
+        expect($radios->length)->toBe(1);
 
-        $options = $xpath->query('.//option', $selects->item(0));
-        expect($options->length)->toBe(1);
-
-        $option = $options->item(0);
-        expect(trim($option->textContent))->toBe($label)
-            ->and($option->hasAttribute('value'))->toBeTrue()
-            ->and($option->getAttribute('value'))->toBe('');
+        $radio = $radios->item(0);
+        expect($radio->hasAttribute('value'))->toBeTrue()
+            ->and($radio->getAttribute('value'))->toBe('')
+            ->and(trim($radio->parentNode->textContent))->toBe($label);
     }
 
     Livewire::actingAs($user)->test('pages::experiences.index')
