@@ -455,3 +455,18 @@ it('alterna el orden accesible, reinicia la página y conserva los filtros y el 
         ->assertSeeHtml('aria-sort="descending"')
         ->assertSeeHtmlInOrder(['wire:key="user-row-'.$last->id.'"', 'wire:key="user-row-'.$second->id.'"', 'wire:key="user-row-'.$first->id.'"']);
 });
+
+test('shows each user with photo or initials, colored role and elapsed days since registration', function () {
+    $administrator = User::factory()->create(['name' => 'Valeria', 'last_name' => 'Molina']);
+    $administrator->assignRole('administrador');
+    $withPhoto = User::factory()->create(['name' => 'Lucía', 'last_name' => 'Benítez']);
+    $withPhoto->forceFill(['avatar_path' => "users/{$withPhoto->id}/foto.jpg"])->save();
+
+    $this->actingAs($administrator)
+        ->get(route('administration.users.index'))
+        ->assertOk()
+        ->assertSee('src="'.e(route('users.photo', ['user' => $withPhoto->id, 'v' => substr(md5($withPhoto->avatar_path), 0, 10)])).'"', false)
+        ->assertSeeText('VM')
+        ->assertSeeText('Valeria Molina')
+        ->assertSeeText($administrator->created_at->locale('es')->diffForHumans());
+});

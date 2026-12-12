@@ -4,6 +4,7 @@ use App\Models\Experience;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
@@ -68,4 +69,13 @@ test('returns not found when the author has no photo or it lives outside their f
 
     $author->forceFill(['avatar_path' => null])->save();
     $this->actingAs($viewer)->get(route('users.photo', $author))->assertNotFound();
+});
+
+test('lets an administrator see the profile photo of any user', function () {
+    $this->seed(RolePermissionSeeder::class);
+    $author = userPhotoAuthor(published: false);
+    $administrator = User::factory()->create();
+    $administrator->assignRole('administrador');
+
+    $this->actingAs($administrator)->get(route('users.photo', $author))->assertOk();
 });

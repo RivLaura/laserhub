@@ -219,8 +219,10 @@ it('proyecta solo la revisión elegible y elige su portada por orden e identific
         ->assertSee('datetime="'.$revision->submitted_at->toIso8601String().'"', false)
         ->assertSee('src="'.route('experience-photos.show', $cover).'"', false)
         ->assertSee('alt="Foto de portada"', false)
-        ->assertSee('<dd>2</dd>', false)
-        ->assertSee('<dd>3</dd>', false)
+        ->assertSee('data-version="2"', false)
+        ->assertSeeText('Versión 2 · nueva versión')
+        ->assertSee('data-photo-count="3"', false)
+        ->assertSeeText('3 fotografías')
         ->assertDontSeeText([$historical->title, $draft->title, $deleted->title, $moderated->title, $ineligible->title])
         ->assertDontSee([
             route('experience-photos.show', $historicalPhoto),

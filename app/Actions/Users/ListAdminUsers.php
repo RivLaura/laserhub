@@ -16,7 +16,7 @@ class ListAdminUsers
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return LengthAwarePaginator<int, array{id: int, name: string, last_name: string, email: string, roles: list<string>, is_verified: bool, created_at: string|null}>
+     * @return LengthAwarePaginator<int, array{id: int, name: string, last_name: string, email: string, roles: list<string>, is_verified: bool, created_at: string|null, avatar_url: string|null}>
      */
     public function execute(User $actor, array $filters = []): LengthAwarePaginator
     {
@@ -32,7 +32,7 @@ class ListAdminUsers
         ])->validate();
 
         $query = User::query()
-            ->select(['id', 'name', 'last_name', 'email', 'email_verified_at', 'created_at'])
+            ->select(['id', 'name', 'last_name', 'email', 'email_verified_at', 'avatar_path', 'created_at'])
             ->with('roles:id,name');
 
         if (array_key_exists('verified', $validated)) {
@@ -71,6 +71,10 @@ class ListAdminUsers
                 )),
                 'is_verified' => $user->hasVerifiedEmail(),
                 'created_at' => $user->created_at?->toISOString(),
+                'avatar_url' => $user->avatar_path === null ? null : route('users.photo', [
+                    'user' => $user->id,
+                    'v' => substr(md5($user->avatar_path), 0, 10),
+                ]),
             ]);
     }
 

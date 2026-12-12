@@ -56,17 +56,33 @@ class ListAdminExperiences
         $search = trim((string) ($validated['search'] ?? ''));
         $submitted = isset($validated['submitted']) ? (bool) $validated['submitted'] : null;
 
-        if ($search !== '' || $submitted !== null) {
-            /** @param Builder<ExperienceRevision> $revision */
-            $query->whereHas('latestRevision', static function (Builder $revision) use ($search, $submitted): void {
-                if ($search !== '') {
-                    $pattern = '%'.strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
-                    $revision->whereRaw("experience_revisions.title LIKE ? ESCAPE '!'", [$pattern]);
-                }
+        if ($search !== '') {
+            $pattern = '%'.strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
 
-                if ($submitted !== null) {
-                    $revision->whereNull('experience_revisions.submitted_at', not: $submitted);
-                }
+            // Coincide con el título vigente o con el nombre o el apellido de quien publicó.
+            /** @param Builder<Experience> $matches */
+            $query->where(static function (Builder $matches) use ($pattern): void {
+                $matches->whereHas(
+                    'latestRevision',
+                    /** @param Builder<ExperienceRevision> $revision */
+                    static function (Builder $revision) use ($pattern): void {
+                        $revision->whereRaw("experience_revisions.title LIKE ? ESCAPE '!'", [$pattern]);
+                    },
+                )->orWhereHas(
+                    'user',
+                    /** @param Builder<User> $author */
+                    static function (Builder $author) use ($pattern): void {
+                        $author->whereRaw("users.name LIKE ? ESCAPE '!'", [$pattern])
+                            ->orWhereRaw("users.last_name LIKE ? ESCAPE '!'", [$pattern]);
+                    },
+                );
+            });
+        }
+
+        if ($submitted !== null) {
+            /** @param Builder<ExperienceRevision> $revision */
+            $query->whereHas('latestRevision', static function (Builder $revision) use ($submitted): void {
+                $revision->whereNull('experience_revisions.submitted_at', not: $submitted);
             });
         }
 

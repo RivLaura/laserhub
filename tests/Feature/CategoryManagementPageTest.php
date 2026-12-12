@@ -968,3 +968,30 @@ it('revierte el lote de asociaciones cuando falla la lectura posterior a inserta
     expect($category->materials()->orderBy('materials.id')->pluck('materials.id')->all())->toBe([$linked->id, ...$candidateIds]);
     expect($injected)->toBe(1);
 });
+
+it('edita y cambia el estado desde el listado con el interruptor y los modales', function () {
+    $category = categoryManagementRecord(['name' => 'Maderas', 'type' => 'material', 'description' => 'Tableros']);
+
+    $page = Livewire::actingAs(categoryManagementAdmin())->test('pages::administration.categories.index')
+        ->assertSeeHtml('data-category-type="material"')
+        ->assertSeeHtml('data-status-switch="'.$category->id.'"')
+        ->assertSeeHtml('role="switch"')
+        ->assertSeeHtml('data-action="edit"');
+
+    $page->call('openEdit', $category->id)
+        ->assertSet('name', 'Maderas')
+        ->set('name', 'Maderas y tableros')
+        ->call('editCategory')
+        ->assertHasNoErrors()
+        ->assertSee(__('category-management.updated'))
+        ->assertSee('Maderas y tableros');
+    expect($category->fresh()->name)->toBe('Maderas y tableros');
+
+    $page->call('confirmStatus', $category->id, false)
+        ->assertSee(__('category-management.deactivate_prompt', ['name' => 'Maderas y tableros']))
+        ->call('updateStatus')
+        ->assertSee(__('category-management.deactivated'));
+    expect($category->fresh()->active)->toBeFalse();
+
+    expect(fn () => $page->set('statusId', $category->id))->toThrow(CannotUpdateLockedPropertyException::class);
+});

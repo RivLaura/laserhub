@@ -34,6 +34,7 @@ test('administrator can filter and paginate users with a stable order and a mini
             'roles' => ['administrador', 'usuario'],
             'is_verified' => true,
             'created_at' => $second->created_at->toISOString(),
+            'avatar_url' => null,
         ]])
         ->assertJsonMissingPath('totals');
 
@@ -47,6 +48,7 @@ test('administrator can filter and paginate users with a stable order and a mini
             'roles' => [],
             'is_verified' => true,
             'created_at' => $first->created_at->toISOString(),
+            'avatar_url' => null,
         ]])
         ->assertJsonPath('current_page', 2)
         ->assertJsonPath('total', 2)

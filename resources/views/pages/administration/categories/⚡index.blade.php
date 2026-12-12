@@ -2,6 +2,8 @@
 
 use App\Actions\Categories\CreateCategory;
 use App\Actions\Categories\ListAdminCategories;
+use App\Actions\Categories\UpdateCategory;
+use App\Actions\Categories\UpdateCategoryStatus;
 use App\Actions\Categories\ValidateCategoryInput;
 use App\Http\Responses\AdminPagination;
 use App\Models\Category;
@@ -34,6 +36,28 @@ new class extends Component
 
     #[Locked]
     public bool $created = false;
+
+    /** Edición y cambio de estado desde el listado, con los mismos modales que el detalle. */
+    #[Locked]
+    public ?int $editingId = null;
+
+    #[Locked]
+    public ?string $editingType = null;
+
+    #[Locked]
+    public ?string $originalDescription = null;
+
+    #[Locked]
+    public ?int $statusId = null;
+
+    #[Locked]
+    public ?string $statusName = null;
+
+    #[Locked]
+    public ?bool $pendingStatus = null;
+
+    #[Locked]
+    public ?string $notice = null;
 
     public function boot(): void
     {
@@ -72,6 +96,100 @@ new class extends Component
         $this->reset('name', 'type', 'description', 'created');
         $this->resetValidation();
         $this->modal('create-category')->show();
+    }
+
+    public function openEdit(int $categoryId): void
+    {
+        $category = $this->categoryForUpdate($categoryId);
+        $this->resetValidation();
+        $this->created = false;
+        $this->notice = null;
+        $this->name = $category->name;
+        $this->description = $this->originalDescription = $category->description;
+        $this->editingId = $category->id;
+        $this->editingType = $category->type;
+        $this->modal('edit-category')->show();
+    }
+
+    public function cancelEdit(): void
+    {
+        $this->editingId = null;
+    }
+
+    public function editCategory(UpdateCategory $action): void
+    {
+        if ($this->editingId === null) {
+            return;
+        }
+
+        $category = $this->categoryForUpdate($this->editingId);
+        $this->resetValidation();
+
+        $input = ['name' => is_string($this->name) ? Str::trim($this->name) : $this->name];
+        if ($this->description !== $this->originalDescription) {
+            $description = is_string($this->description) ? Str::trim($this->description) : $this->description;
+            $input['description'] = $description === '' ? null : $description;
+        }
+
+        try {
+            $data = Validator::make($input, ValidateCategoryInput::edition())->validate();
+            $action->execute($this->actor(), $category, $data);
+        } catch (QueryException $exception) {
+            report($exception);
+            $this->addError('editOperation', __('category-management.save_error'));
+
+            return;
+        }
+
+        $this->editingId = null;
+        $this->reset('name', 'description');
+        $this->notice = 'updated';
+        $this->modal('edit-category')->close();
+    }
+
+    public function confirmStatus(int $categoryId, mixed $active): void
+    {
+        $category = $this->categoryForUpdate($categoryId);
+        $this->resetValidation();
+        $this->created = false;
+        $this->notice = null;
+        $this->pendingStatus = null;
+
+        $data = Validator::make(['active' => $active], ValidateCategoryInput::status())->validate();
+        $this->statusId = $category->id;
+        $this->statusName = $category->name;
+        $this->pendingStatus = $data['active'];
+        $this->modal('category-status')->show();
+    }
+
+    public function cancelStatus(): void
+    {
+        $this->pendingStatus = null;
+        $this->statusId = null;
+    }
+
+    public function updateStatus(UpdateCategoryStatus $action): void
+    {
+        if ($this->pendingStatus === null || $this->statusId === null) {
+            return;
+        }
+
+        $category = $this->categoryForUpdate($this->statusId);
+        $this->resetValidation();
+
+        try {
+            $action->execute($this->actor(), $category, $this->pendingStatus);
+        } catch (QueryException $exception) {
+            report($exception);
+            $this->addError('statusOperation', __('category-management.save_error'));
+
+            return;
+        }
+
+        $this->notice = $this->pendingStatus ? 'activated' : 'deactivated';
+        $this->pendingStatus = null;
+        $this->statusId = null;
+        $this->modal('category-status')->close();
     }
 
     public function createCategory(CreateCategory $action): void
@@ -141,9 +259,19 @@ new class extends Component
             'totals' => $totals,
             'queryErrors' => $queryErrors,
             'canClearFilters' => $this->search !== '' || $hasFilters,
+            'canUpdate' => Gate::allows('updateAny', Category::class),
             'emptyMessage' => $emptyMessage,
             'maxPage' => AdminPagination::MAX_PAGE,
         ])->title(__('category-management.title'));
+    }
+
+    private function categoryForUpdate(int $categoryId): Category
+    {
+        Gate::authorize('updateAny', Category::class);
+        $category = Category::query()->findOrFail($categoryId);
+        Gate::authorize('update', $category);
+
+        return $category;
     }
 
     private function actor(): User
@@ -173,6 +301,10 @@ new class extends Component
         @if ($created)
             <flux:callout variant="success" icon="check-circle">
                 <flux:callout.text>{{ __('category-management.created') }}</flux:callout.text>
+            </flux:callout>
+        @elseif ($notice)
+            <flux:callout variant="success" icon="check-circle" data-category-notice="{{ $notice }}">
+                <flux:callout.text>{{ __('category-management.'.$notice) }}</flux:callout.text>
             </flux:callout>
         @endif
         <p wire:loading>{{ __('category-management.loading') }}</p>
@@ -258,19 +390,13 @@ new class extends Component
                             <th scope="row" class="py-3 pr-3 font-semibold [overflow-wrap:anywhere]">{{ $category['name'] }}</th>
                             <td class="py-3 pe-3 align-top whitespace-pre-wrap text-[#334155] [overflow-wrap:anywhere] dark:text-zinc-300">{{ filled($category['description']) ? $category['description'] : __('category-management.no_description') }}</td>
                             <td class="py-3">
-                                <span @class([
-                                    'inline-flex rounded-md px-2 py-1 font-medium text-[#172554] dark:text-zinc-100',
-                                    'bg-[#F0E9FA] dark:bg-violet-950' => $category['type'] === 'material',
-                                    'bg-[#E8F2FC] dark:bg-blue-950' => $category['type'] === 'work_type',
-                                ])>{{ __('category-management.types.'.$category['type']) }}</span>
+                                <x-categories.type-badge :type="$category['type']" />
                             </td>
                             <td class="py-3">
-                                <flux:badge :color="$category['active'] ? 'emerald' : 'zinc'" size="sm">
-                                    {{ __('category-management.'.($category['active'] ? 'active' : 'inactive')) }}
-                                </flux:badge>
+                                <x-categories.status-switch :category="$category" :can-update="$canUpdate" />
                             </td>
                             <td class="py-3 text-right">
-                                <flux:button :href="route('administration.categories.show', $category['id'])" wire:navigate variant="ghost" icon="eye" class="min-h-11" :aria-label="__('category-management.detail').' '.$category['name']">{{ __('category-management.detail') }}</flux:button>
+                                <x-categories.row-actions :category="$category" :can-update="$canUpdate" />
                             </td>
                         </tr>
                     @endforeach
@@ -281,17 +407,13 @@ new class extends Component
                     <li wire:key="category-card-{{ $category['id'] }}" class="space-y-2 py-3">
                         <p class="font-semibold [overflow-wrap:anywhere]">{{ $category['name'] }}</p>
                         <p class="whitespace-pre-wrap text-sm text-[#334155] [overflow-wrap:anywhere] dark:text-zinc-300">{{ filled($category['description']) ? $category['description'] : __('category-management.no_description') }}</p>
-                        <div class="flex flex-wrap items-center gap-2 text-sm">
-                            <span @class([
-                                'inline-flex rounded-md px-2 py-1 font-medium text-[#172554] dark:text-zinc-100',
-                                'bg-[#F0E9FA] dark:bg-violet-950' => $category['type'] === 'material',
-                                'bg-[#E8F2FC] dark:bg-blue-950' => $category['type'] === 'work_type',
-                            ])>{{ __('category-management.types.'.$category['type']) }}</span>
-                            <flux:badge :color="$category['active'] ? 'emerald' : 'zinc'" size="sm">
-                                {{ __('category-management.'.($category['active'] ? 'active' : 'inactive')) }}
-                            </flux:badge>
+                        <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
+                            <div class="flex flex-wrap items-center gap-3">
+                                <x-categories.type-badge :type="$category['type']" />
+                                <x-categories.status-switch :category="$category" :can-update="$canUpdate" />
+                            </div>
+                            <x-categories.row-actions :category="$category" :can-update="$canUpdate" />
                         </div>
-                        <flux:button :href="route('administration.categories.show', $category['id'])" wire:navigate icon="eye" class="min-h-11" :aria-label="__('category-management.detail').' '.$category['name']">{{ __('category-management.detail') }}</flux:button>
                     </li>
                 @endforeach
             </ul>
@@ -306,8 +428,11 @@ new class extends Component
     </section>
 
     <flux:modal name="create-category" aria-labelledby="create-category-title" class="w-full max-w-md">
-        <form wire:submit="createCategory" class="space-y-4">
-            <flux:heading id="create-category-title" size="lg">{{ __('category-management.new') }}</flux:heading>
+        <form wire:submit="createCategory" novalidate class="space-y-4">
+            <flux:heading id="create-category-title" size="lg" class="flex items-center gap-2">
+                <flux:icon.tag class="size-5 text-[#6838AA] dark:text-[#C4B5FD]" aria-hidden="true" />
+                {{ __('category-management.new') }}
+            </flux:heading>
             <x-categories.form-fields creating />
             @error('operation')
                 <p role="alert" class="text-sm text-red-700 dark:text-red-300">{{ $message }}</p>
@@ -316,8 +441,37 @@ new class extends Component
                 <flux:modal.close>
                     <flux:button type="button">{{ __('category-management.cancel') }}</flux:button>
                 </flux:modal.close>
-                <flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="createCategory">{{ __('category-management.create') }}</flux:button>
+                <flux:button type="submit" variant="primary" icon="plus" wire:loading.attr="disabled" wire:target="createCategory" class="[--color-accent:#3156A3] [--color-accent-foreground:white]">{{ __('category-management.create') }}</flux:button>
             </div>
         </form>
+    </flux:modal>
+
+    <flux:modal name="edit-category" @close="cancelEdit" aria-labelledby="edit-category-title" class="w-full max-w-md">
+        @if ($editingId !== null)
+            <form wire:submit="editCategory" novalidate class="space-y-4">
+                <flux:heading id="edit-category-title" size="lg">{{ __('category-management.edit_title') }}</flux:heading>
+                <x-categories.form-fields :type="$editingType" />
+                @error('editOperation')
+                    <p role="alert" class="text-sm text-red-700 dark:text-red-300">{{ $message }}</p>
+                @enderror
+                <div class="flex flex-wrap justify-end gap-2">
+                    <flux:modal.close>
+                        <flux:button type="button">{{ __('category-management.cancel') }}</flux:button>
+                    </flux:modal.close>
+                    <flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="editCategory" class="[--color-accent:#3156A3] [--color-accent-foreground:white]">{{ __('category-management.save') }}</flux:button>
+                </div>
+            </form>
+        @endif
+    </flux:modal>
+
+    <flux:modal name="category-status" aria-labelledby="category-status-title" @close="cancelStatus" class="w-full max-w-md">
+        @if ($pendingStatus !== null)
+            <form wire:submit="updateStatus" class="space-y-4">
+                @php
+                    $statusError = $errors->first('statusOperation');
+                @endphp
+                <x-categories.status-confirmation :activating="$pendingStatus" :name="$statusName" :operation-error="$statusError !== '' ? $statusError : null" />
+            </form>
+        @endif
     </flux:modal>
 </div>

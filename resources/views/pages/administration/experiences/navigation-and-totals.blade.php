@@ -6,9 +6,9 @@
 @if ($totals !== null)
     <dl aria-label="{{ __('administration.experiences.totals') }}" class="grid gap-4 sm:grid-cols-3">
         @foreach ([
-            'pending' => ['to_moderate', 'clipboard-document-check', 'bg-blue-50 text-[#3156A3] dark:bg-blue-950 dark:text-blue-200'],
+            'pending' => ['to_moderate', 'clock', 'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200'],
             'approved' => ['approved_total', 'check', 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'],
-            'rejected' => ['rejected_total', 'x-mark', 'bg-violet-50 text-[#5B3293] dark:bg-violet-950 dark:text-violet-200'],
+            'rejected' => ['rejected_total', 'x-mark', 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-200'],
         ] as $key => [$label, $icon, $colors])
             <div class="flex min-w-0 items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800">
                 <span class="grid size-12 shrink-0 place-items-center rounded-lg {{ $colors }}">
@@ -37,7 +37,12 @@
                     'border-[#8050C7] font-bold text-[#172554] dark:border-[#C4B5FD] dark:text-zinc-100' => $activeRoute === $route,
                     'border-transparent font-medium text-[#475569] hover:text-[#3156A3] dark:text-zinc-300 dark:hover:text-blue-200' => $activeRoute !== $route,
                 ])
-            >{{ __('administration.experiences.'.$label) }}</a>
+            >
+                {{ __('administration.experiences.'.$label) }}
+                @if ($route === 'administration.experiences.pending' && ($totals['pending'] ?? 0) > 0)
+                    <span class="ms-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-900/50 dark:text-amber-100" aria-label="{{ trans_choice(':count pendiente|:count pendientes', $totals['pending'], ['count' => $totals['pending']]) }}">{{ $totals['pending'] }}</span>
+                @endif
+            </a>
         @endcan
     @endforeach
 </nav>

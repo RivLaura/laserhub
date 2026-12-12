@@ -104,80 +104,44 @@ function adminExperiencesPageRevision(Experience $experience, string $title, arr
 }
 
 /**
- * @param  array{title: string, status: string, version: string, submission: string, submittedAt: ?string, decision: string, reviewedAt: ?string}  $expected
+ * Verifica la fila de la tabla y la tarjeta de una experiencia: título, autor, estado unificado,
+ * versión, última decisión con su fecha y el enlace a la trazabilidad.
+ *
+ * @param  array{title: string, state: string, stateLabel: string, version: string, decision: ?string, reviewedAt: ?string}  $expected
  */
 function assertAdminExperienceRow(string $html, Experience $experience, array $expected): void
 {
-    $submissionLabel = __('administration.experiences.submission');
-    $decisionLabel = __('administration.experiences.decision');
-    $fields = [
-        'ID' => [(string) $experience->id, null],
-        __('administration.experiences.current_title') => [$expected['title'], null],
-        __('administration.experiences.author') => ['Ana Paz', null],
-        __('administration.experiences.status') => [$expected['status'], null],
-        __('administration.experiences.version') => [$expected['version'], null],
-        $submissionLabel => [
-            $expected['submission'],
-            $expected['submittedAt'] === null ? null : 'Fecha de envío: '.$expected['submittedAt'],
-        ],
-        $decisionLabel => [
-            $expected['decision'],
-            $expected['reviewedAt'] === null ? null : 'Fecha de decisión: '.$expected['reviewedAt'],
-        ],
-        __('administration.experiences.created_at') => [$experience->created_at?->copy()->timezone(config('app.timezone'))->format('d/m/Y') ?? __('administration.date_unavailable'), null],
-        __('administration.experiences.updated_at') => [$experience->updated_at?->copy()->timezone(config('app.timezone'))->format('d/m/Y') ?? __('administration.date_unavailable'), null],
-        __('administration.experiences.history.column') => [__('administration.experiences.history.action'), null],
-    ];
-    $cardLabels = [
-        'ID',
-        __('administration.experiences.status'),
-        __('administration.experiences.current_title'),
-        __('administration.experiences.author'),
-        __('administration.experiences.version'),
-        $submissionLabel,
-        $decisionLabel,
-        __('administration.experiences.created_at'),
-        __('administration.experiences.updated_at'),
-    ];
+    $text = static fn (string $markup): string => trim(preg_replace('~\s+~u', ' ', html_entity_decode(strip_tags(str_replace(
+        ['<!--[if BLOCK]><![endif]-->', '<!--[if ENDBLOCK]><![endif]-->'],
+        '',
+        $markup,
+    )), ENT_QUOTES, 'UTF-8')) ?? '');
 
-    $text = static fn (string $markup): string => trim(html_entity_decode(strip_tags($markup), ENT_QUOTES, 'UTF-8'));
-    $readValue = static function (string $markup, string $label) use ($text, $submissionLabel, $decisionLabel): array {
-        if (! in_array($label, [$submissionLabel, $decisionLabel], true) || ! preg_match('~<span\b~i', $markup)) {
-            return [$text($markup), null];
-        }
+    $updated = $experience->updated_at?->copy()->timezone(config('app.timezone'))->format('d/m/Y') ?? __('administration.date_unavailable');
+    $decision = $expected['decision'] === null
+        ? __('administration.experiences.no_decision')
+        : $expected['decision'].' · '.$expected['reviewedAt'];
 
-        $markup = str_replace(
-            ['<!--[if BLOCK]><![endif]-->', '<!--[if ENDBLOCK]><![endif]-->'],
-            '',
-            $markup,
-        );
+    foreach ([
+        '~<tr\b[^>]*wire:key="experience-row-'.$experience->id.'"[^>]*>(.*?)</tr>~s',
+        '~<li\b[^>]*wire:key="experience-card-'.$experience->id.'"[^>]*>(.*?)</li>~s',
+    ] as $pattern) {
+        expect(preg_match($pattern, $html, $item))->toBe(1)
+            ->and($item[0])->toContain('data-state="'.$expected['state'].'"');
 
-        expect(preg_match_all('~<span\b~i', $markup))->toBe(1);
-        expect(preg_match('~\A(.*?)<span\b[^>]*>(.*?)</span>\s*\z~is', $markup, $parts))->toBe(1);
+        $cell = static function (string $name) use ($item, $text): string {
+            expect(preg_match('~<(td|div)\b[^>]*data-cell="'.$name.'"[^>]*>(.*?)</\1>\s*(?=<(?:td|div)\b[^>]*data-cell=|$)~s', $item[1], $match))->toBe(1);
 
-        return [$text($parts[1]), $text($parts[2])];
-    };
+            return $text($match[2]);
+        };
 
-    $rowPattern = '~<tr\b[^>]*wire:key="experience-row-'.$experience->id.'"[^>]*>(.*?)</tr>~s';
-    expect(preg_match($rowPattern, $html, $row))->toBe(1);
-    expect(preg_match('~<thead\b[^>]*>(.*?)</thead>~s', $html, $head))->toBe(1);
-    preg_match_all('~<th\b[^>]*>(.*?)</th>~s', $head[1], $headers);
-    preg_match_all('~<td\b[^>]*>(.*?)</td>~s', $row[1], $cells);
-    $tableLabels = array_keys($fields);
-    expect(array_map($text, $headers[1]))->toBe($tableLabels);
-    expect($cells[1])->toHaveCount(count($tableLabels));
-    expect(array_map($readValue, $cells[1], $tableLabels))->toBe(array_values($fields));
-
-    $cardPattern = '~<li\b[^>]*wire:key="experience-card-'.$experience->id.'"[^>]*>(.*?)</li>~s';
-    expect(preg_match($cardPattern, $html, $card))->toBe(1);
-    preg_match_all('~<dt\b[^>]*>(.*?)</dt>\s*<dd\b[^>]*>(.*?)</dd>~s', $card[1], $details);
-    expect(array_map($text, $details[1]))->toBe($cardLabels);
-    expect(array_map($readValue, $details[2], $cardLabels))
-        ->toBe(array_map(static fn (string $label): array => $fields[$label], $cardLabels));
-
-    $historyLink = 'href="'.route('administration.experiences.history', ['experience' => $experience->id]).'"';
-    expect($row[1])->toContain($historyLink)
-        ->and($card[1])->toContain($historyLink, __('administration.experiences.history.action'));
+        expect($cell('experience'))->toContain($expected['title'], 'Ana Paz', '#'.$experience->id)
+            ->and($cell('state'))->toBe($expected['stateLabel'])
+            ->and($cell('version'))->toContain($expected['version'])
+            ->and($cell('decision'))->toBe($decision)
+            ->and($cell('updated'))->toContain($updated)
+            ->and($item[1])->toContain('href="'.route('administration.experiences.history', ['experience' => $experience->id]).'"');
+    }
 }
 
 it('muestra el estado general y los datos vigentes de cada experiencia', function () {
@@ -224,56 +188,50 @@ it('muestra el estado general y los datos vigentes de cada experiencia', functio
 
     assertAdminExperienceRow($html, $draft, [
         'title' => 'Pendiente en borrador',
-        'status' => 'Pendiente',
+        'state' => 'draft',
+        'stateLabel' => 'Borrador',
         'version' => '1',
-        'submission' => 'Borrador · Sin enviar',
-        'submittedAt' => null,
-        'decision' => 'Sin decisión registrada',
+        'decision' => null,
         'reviewedAt' => null,
     ]);
     assertAdminExperienceRow($html, $sent, [
         'title' => 'Pendiente enviada',
-        'status' => 'Pendiente',
+        'state' => 'in_review',
+        'stateLabel' => 'En revisión',
         'version' => '1',
-        'submission' => 'Enviada',
-        'submittedAt' => '20/11/2026',
-        'decision' => 'Sin decisión registrada',
+        'decision' => null,
         'reviewedAt' => null,
     ]);
     assertAdminExperienceRow($html, $approved, [
         'title' => 'Grabado sobre MDF',
-        'status' => 'Aprobada',
+        'state' => 'approved',
+        'stateLabel' => 'Aprobada',
         'version' => '1',
-        'submission' => 'Enviada',
-        'submittedAt' => '20/11/2026',
         'decision' => 'Aprobación',
         'reviewedAt' => '22/11/2026',
     ]);
     assertAdminExperienceRow($html, $rejected, [
         'title' => 'Corte sobre madera',
-        'status' => 'Rechazada',
+        'state' => 'rejected',
+        'stateLabel' => 'Rechazada',
         'version' => '1',
-        'submission' => 'Enviada',
-        'submittedAt' => '20/11/2026',
         'decision' => 'Rechazo',
         'reviewedAt' => '22/11/2026',
     ]);
     assertAdminExperienceRow($html, $corrected, [
         'title' => 'Corrección vigente',
-        'status' => 'Rechazada',
+        'state' => 'correction',
+        'stateLabel' => 'Corrección en preparación',
         'version' => '12',
-        'submission' => 'Borrador · Sin enviar',
-        'submittedAt' => null,
-        'decision' => 'Sin decisión registrada',
+        'decision' => null,
         'reviewedAt' => null,
     ]);
     assertAdminExperienceRow($html, $withoutRevision, [
         'title' => 'Sin revisión vigente',
-        'status' => 'Pendiente',
+        'state' => 'no_revision',
+        'stateLabel' => 'Sin revisión vigente',
         'version' => 'No aplica',
-        'submission' => 'No aplica',
-        'submittedAt' => null,
-        'decision' => 'No aplica',
+        'decision' => null,
         'reviewedAt' => null,
     ]);
     expect($html)->not->toContain(
@@ -671,4 +629,35 @@ it('deniega el conteo por estado a un actor sin autorización administrativa sob
 
     expect(fn () => app(ListAdminExperiences::class)->statusTotals($actor))
         ->toThrow(AuthorizationException::class);
+});
+
+it('busca por autor y filtra con los botones de estado', function () {
+    $actor = adminExperiencesPageActor();
+    $ana = User::factory()->create(['name' => 'Ana', 'last_name' => 'Paz']);
+    $bruno = User::factory()->create(['name' => 'Bruno', 'last_name' => 'Gómez']);
+
+    $draft = $ana->experiences()->create(['status' => 'pending']);
+    adminExperiencesPageRevision($draft, 'Borrador de Ana');
+    $sent = $bruno->experiences()->create(['status' => 'pending']);
+    adminExperiencesPageRevision($sent, 'Enviada de Bruno', ['submitted_at' => now()]);
+    $approved = $bruno->experiences()->create(['status' => 'approved']);
+    adminExperiencesPageRevision($approved, 'Aprobada de Bruno', ['submitted_at' => now()]);
+
+    $page = Livewire::actingAs($actor)->test('pages::administration.experiences.index');
+
+    $page->set('search', 'Gómez')
+        ->assertSee('Enviada de Bruno')->assertSee('Aprobada de Bruno')->assertDontSee('Borrador de Ana');
+
+    $page->set('search', '')
+        ->call('filterState', 'in_review')
+        ->assertSet('status', 'pending')->assertSet('submitted', '1')
+        ->assertSee('Enviada de Bruno')->assertDontSee('Borrador de Ana')->assertDontSee('Aprobada de Bruno')
+        ->assertSeeHtml('data-action="review"');
+
+    $page->call('filterState', 'drafts')
+        ->assertSee('Borrador de Ana')->assertDontSee('Enviada de Bruno');
+
+    $page->call('filterState', 'all')
+        ->assertSet('status', '')->assertSet('submitted', '')
+        ->assertSee('Borrador de Ana')->assertSee('Enviada de Bruno')->assertSee('Aprobada de Bruno');
 });

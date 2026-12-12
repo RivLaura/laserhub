@@ -4,6 +4,7 @@ use App\Actions\Experiences\ListAdminExperiences;
 use App\Actions\Moderations\ListPendingModerationRevisions;
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
+use App\Models\Moderation;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Gate;
@@ -48,7 +49,24 @@ new class extends Component
             $revisions = null;
         }
 
-        $rows = $revisions?->getCollection()->map(static function (ExperienceRevision $revision): array {
+        // Experiencias con algún rechazo: una versión mayor a 1 de ellas es una corrección; si no, una nueva versión.
+        $rejectedExperienceIds = $revisions === null ? [] : Moderation::query()
+            ->where('decision', Experience::STATUS_REJECTED)
+            ->whereHas('experienceRevision', fn ($query) => $query->whereIn(
+                'experience_id',
+                $revisions->getCollection()->pluck('experience_id')->all(),
+            ))
+            ->with('experienceRevision:id,experience_id')
+            ->get(['id', 'experience_revision_id'])
+            ->map(fn (Moderation $moderation): ?int => $moderation->experienceRevision?->experience_id)
+            ->filter()
+            ->unique()
+            ->all();
+        $showAvatars = Gate::forUser($actor)->allows('viewAdminList', User::class);
+
+        $rows = $revisions?->getCollection()->map(static function (ExperienceRevision $revision) use ($rejectedExperienceIds, $showAvatars): array {
+            $author = $revision->experience->user;
+
             $photo = $revision->photos->sortBy([
                 ['display_order', 'asc'],
                 ['id', 'asc'],
@@ -58,7 +76,15 @@ new class extends Component
                 'experience_id' => $revision->experience_id,
                 'revision_id' => $revision->id,
                 'title' => $revision->title,
-                'author' => $revision->experience->user->name,
+                'author' => $author->name,
+                'author_full_name' => trim($author->name.' '.$author->last_name),
+                'author_initials' => mb_strtoupper(mb_substr((string) $author->name, 0, 1).mb_substr((string) $author->last_name, 0, 1)),
+                'author_avatar' => $showAvatars && $author->avatar_path !== null
+                    ? route('users.photo', ['user' => $author->id, 'v' => substr(md5($author->avatar_path), 0, 10)])
+                    : null,
+                'version_kind' => $revision->version_number <= 1
+                    ? null
+                    : (in_array($revision->experience_id, $rejectedExperienceIds, true) ? 'correction' : 'new_version'),
                 'version' => $revision->version_number,
                 'material' => $revision->material?->name,
                 'work_type' => $revision->workType?->name,
@@ -106,6 +132,8 @@ new class extends Component
         @elseif ($rows->isEmpty())
             <p role="status" class="text-sm text-[#334155] dark:text-zinc-300">{{ __('administration.experiences.review_queue.empty') }}</p>
         @else
+            <p class="text-sm text-[#475569] dark:text-zinc-400">{{ __('administration.experiences.review_queue.oldest_first') }}</p>
+
             <ul class="@container divide-y divide-slate-200 dark:divide-zinc-700">
                 @foreach ($rows as $row)
                     <li wire:key="pending-review-{{ $row['experience_id'] }}-{{ $row['revision_id'] }}" class="grid gap-3 py-4 first:pt-0 last:pb-0 @min-[20rem]:grid-cols-[6rem_minmax(0,1fr)] @min-[36rem]:grid-cols-[9rem_minmax(0,1fr)] @min-[52rem]:grid-cols-[11rem_minmax(0,1fr)_auto] @min-[52rem]:items-center">
@@ -126,32 +154,41 @@ new class extends Component
                             @endif
                         </div>
 
-                        <div class="min-w-0 space-y-2 [overflow-wrap:anywhere]">
+                        <div class="min-w-0 space-y-1.5 [overflow-wrap:anywhere]">
                             <h2 class="text-lg font-semibold text-[#172554] dark:text-zinc-100">{{ $row['title'] }}</h2>
-                            <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm lg:grid-cols-3">
-                                @foreach ([
-                                    'author' => 'author',
-                                    'version' => 'version',
-                                    'material' => 'review_queue.material',
-                                    'work_type' => 'review_queue.work_type',
-                                    'photo_count' => 'review_queue.photo_count',
-                                ] as $field => $label)
-                                    <div wire:key="pending-field-{{ $row['revision_id'] }}-{{ $field }}" class="min-w-0">
-                                        <dt class="font-medium text-[#334155] dark:text-zinc-300">{{ __('administration.experiences.'.$label) }}</dt>
-                                        <dd>{{ filled($row[$field]) ? $row[$field] : __('administration.experiences.review_queue.data_unavailable') }}</dd>
-                                    </div>
-                                @endforeach
-                                <div>
-                                    <dt class="font-medium text-[#334155] dark:text-zinc-300">{{ __('administration.experiences.submitted_at') }}</dt>
-                                    <dd>
-                                        @if ($row['submitted_at'] !== null)
-                                            <time datetime="{{ $row['submitted_at']->toIso8601String() }}">{{ $row['submitted_at']->copy()->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</time>
-                                        @else
-                                            {{ __('administration.date_unavailable') }}
-                                        @endif
-                                    </dd>
-                                </div>
-                            </dl>
+                            <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#475569] dark:text-zinc-400">
+                                <span class="inline-flex items-center gap-1.5 font-medium text-[#172554] dark:text-zinc-100">
+                                    @if ($row['author_avatar'] !== null)
+                                        <img src="{{ $row['author_avatar'] }}" alt="" loading="lazy" class="size-6 shrink-0 rounded-full object-cover">
+                                    @else
+                                        <span aria-hidden="true" class="grid size-6 shrink-0 place-items-center rounded-full bg-[#EDE7FA] text-[0.65rem] font-bold text-[#4C2889] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]">{{ $row['author_initials'] }}</span>
+                                    @endif
+                                    <span class="sr-only">{{ __('administration.experiences.author') }}:</span>
+                                    {{ $row['author_full_name'] }}
+                                </span>
+                                @if (filled($row['material']) || filled($row['work_type']))
+                                    <span aria-hidden="true">·</span>
+                                    <span>{{ collect([$row['material'], $row['work_type']])->filter()->implode(' · ') }}</span>
+                                @endif
+                                <span aria-hidden="true">·</span>
+                                <span data-version="{{ $row['version'] }}" class="rounded-full bg-[#EDE7FA] px-2 py-0.5 text-xs font-semibold text-[#4C2889] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]">
+                                    {{ __('administration.experiences.review_queue.version_label', ['version' => $row['version']]) }}@if ($row['version_kind'] !== null) · {{ __('administration.experiences.review_queue.'.$row['version_kind']) }}@endif
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span data-photo-count="{{ $row['photo_count'] }}">{{ trans_choice('administration.experiences.review_queue.photos', $row['photo_count'], ['count' => $row['photo_count']]) }}</span>
+                            </p>
+                            <p class="flex items-center gap-1.5 text-sm text-amber-800 dark:text-amber-200">
+                                <flux:icon.clock class="size-4 shrink-0" aria-hidden="true" />
+                                @if ($row['submitted_at'] !== null)
+                                    <span>
+                                        {{ __('administration.experiences.review_queue.submitted_ago', ['ago' => $row['submitted_at']->copy()->locale('es')->diffForHumans()]) }}
+                                        ·
+                                        <time datetime="{{ $row['submitted_at']->toIso8601String() }}">{{ $row['submitted_at']->copy()->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</time>
+                                    </span>
+                                @else
+                                    <span>{{ __('administration.date_unavailable') }}</span>
+                                @endif
+                            </p>
                         </div>
                         <div class="min-w-0 @min-[20rem]:col-span-2 @min-[52rem]:col-span-1 @min-[52rem]:justify-self-end">
                             <flux:button

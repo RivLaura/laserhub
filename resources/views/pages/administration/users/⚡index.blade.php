@@ -193,59 +193,111 @@ new class extends Component
                 <flux:button wire:click="goToPage(1)" wire:loading.attr="disabled" class="min-h-11">{{ __('administration.first') }}</flux:button>
             @endif
         @else
+            @php
+                $initials = static fn (array $user): string => mb_strtoupper(
+                    mb_substr((string) ($user['name'] ?? ''), 0, 1).mb_substr((string) ($user['last_name'] ?? ''), 0, 1)
+                );
+                $registeredAt = static fn (array $user): ?\Illuminate\Support\Carbon => $user['created_at'] === null
+                    ? null
+                    : \Illuminate\Support\Carbon::parse($user['created_at'])->timezone(config('app.timezone'))->locale('es');
+                $sortButton = static fn (string $column): array => [
+                    'active' => $sortColumn === $column,
+                    'icon' => $sortColumn === $column ? ($sortDirection === 'asc' ? 'chevron-up' : 'chevron-down') : 'arrows-up-down',
+                ];
+                $roleClasses = static fn (string $role): string => $role === 'administrador'
+                    ? 'border-[#8050C7]/30 bg-[#EDE7FA] text-[#4C2889] dark:border-[#C4B5FD]/30 dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]'
+                    : 'border-slate-200 bg-slate-100 text-[#334155] dark:border-zinc-600 dark:bg-zinc-700 dark:text-zinc-200';
+            @endphp
+
             <div class="hidden min-w-0 overflow-x-auto lg:block">
                 <table class="w-full text-left text-sm">
                     <caption class="sr-only">{{ __('administration.users') }}</caption>
                     <thead class="border-b border-slate-200 text-[#172554] dark:border-zinc-700 dark:text-zinc-100">
                         <tr>
-                            @foreach ($columns as $column => $label)
-                                @php
-                                    $sortable = in_array($column, \App\Actions\Users\ListAdminUsers::SORT_COLUMNS, true);
-                                    $active = $sortable && $sortColumn === $column;
-                                @endphp
-                                <th scope="col" class="px-2 py-2"
-                                    @if ($active) aria-sort="{{ $sortDirection === 'asc' ? 'ascending' : 'descending' }}" @endif
+                            <th scope="col" class="px-2 py-2"
+                                @if ($sortColumn === 'name') aria-sort="{{ $sortDirection === 'asc' ? 'ascending' : 'descending' }}" @endif
+                            >
+                                <button
+                                    type="button"
+                                    wire:click="sortBy('name')"
+                                    wire:loading.attr="disabled"
+                                    aria-label="{{ __('administration.sort_column', ['column' => __('administration.user')]) }}"
+                                    class="inline-flex min-h-11 items-center gap-1 rounded-sm text-left hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:hover:text-blue-200 dark:focus-visible:outline-[#C4B5FD]"
                                 >
-                                    @if ($sortable)
-                                        <button
-                                            type="button"
-                                            wire:click="sortBy('{{ $column }}')"
-                                            wire:loading.attr="disabled"
-                                            aria-label="{{ __('administration.sort_column', ['column' => __('administration.'.$label)]) }}"
-                                            class="inline-flex min-h-11 items-center gap-1 rounded-sm text-left hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:hover:text-blue-200 dark:focus-visible:outline-[#C4B5FD]"
-                                        >
-                                            {{ __('administration.'.$label) }}
-                                            <flux:icon :name="$active ? ($sortDirection === 'asc' ? 'chevron-up' : 'chevron-down') : 'arrows-up-down'" class="size-4 shrink-0 text-[#475569] dark:text-zinc-300" aria-hidden="true" />
-                                        </button>
-                                    @else
-                                        {{ __('administration.'.$label) }}
-                                    @endif
-                                </th>
-                            @endforeach
+                                    {{ __('administration.user') }}
+                                    <flux:icon :name="$sortButton('name')['icon']" class="size-4 shrink-0 text-[#475569] dark:text-zinc-300" aria-hidden="true" />
+                                </button>
+                            </th>
+                            <th scope="col" class="px-2 py-2">{{ __('administration.roles') }}</th>
+                            <th scope="col" class="px-2 py-2">{{ __('administration.verification') }}</th>
+                            <th scope="col" class="px-2 py-2"
+                                @if ($sortColumn === 'created_at') aria-sort="{{ $sortDirection === 'asc' ? 'ascending' : 'descending' }}" @endif
+                            >
+                                <button
+                                    type="button"
+                                    wire:click="sortBy('created_at')"
+                                    wire:loading.attr="disabled"
+                                    aria-label="{{ __('administration.sort_column', ['column' => __('administration.created_at')]) }}"
+                                    class="inline-flex min-h-11 items-center gap-1 rounded-sm text-left hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:hover:text-blue-200 dark:focus-visible:outline-[#C4B5FD]"
+                                >
+                                    {{ __('administration.created_at') }}
+                                    <flux:icon :name="$sortButton('created_at')['icon']" class="size-4 shrink-0 text-[#475569] dark:text-zinc-300" aria-hidden="true" />
+                                </button>
+                            </th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-200 dark:divide-zinc-700">
                         @foreach ($users as $user)
-                            <tr wire:key="user-row-{{ $user['id'] }}">
-                                @foreach ($columns as $column => $label)
-                                    <td class="px-2 py-3 align-top [overflow-wrap:anywhere]">
-                                        @if ($column === 'created_at')
-                                            {{ $user['created_at'] === null ? __('administration.date_unavailable') : \Illuminate\Support\Carbon::parse($user['created_at'])->timezone(config('app.timezone'))->format('d/m/Y') }}
-                                        @elseif ($column === 'is_verified')
-                                            <flux:badge size="sm" :color="$user['is_verified'] ? 'emerald' : 'violet'">
-                                                {{ __('administration.'.($user['is_verified'] ? 'verified' : 'unverified')) }}
-                                            </flux:badge>
-                                        @elseif ($column === 'roles')
-                                            @forelse ($user['roles'] as $role)
-                                                <flux:badge size="sm" color="blue" class="mb-1 max-w-full whitespace-normal">{{ $role }}</flux:badge>
-                                            @empty
-                                                <span class="text-slate-600 dark:text-zinc-300">{{ __('administration.no_roles') }}</span>
-                                            @endforelse
+                            <tr wire:key="user-row-{{ $user['id'] }}" data-user-id="{{ $user['id'] }}">
+                                <td class="px-2 py-3 align-middle [overflow-wrap:anywhere]">
+                                    <div class="flex min-w-0 items-center gap-3">
+                                        @if (($user['avatar_url'] ?? null) !== null)
+                                            <img src="{{ $user['avatar_url'] }}" alt="" loading="lazy" class="size-10 shrink-0 rounded-full object-cover">
                                         @else
-                                            {{ $user[$column] }}
+                                            <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-full bg-[#EDE7FA] text-sm font-bold text-[#4C2889] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]">{{ $initials($user) }}</span>
                                         @endif
-                                    </td>
-                                @endforeach
+                                        <div class="min-w-0">
+                                            <p class="font-semibold text-[#172554] dark:text-zinc-100">{{ $user['name'] }} {{ $user['last_name'] }}</p>
+                                            <p class="text-[#475569] dark:text-zinc-400">{{ $user['email'] }}</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-2 py-3 align-middle">
+                                    <ul class="flex flex-wrap gap-1.5" aria-label="{{ __('administration.roles') }}">
+                                        @forelse ($user['roles'] as $role)
+                                            <li class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold {{ $roleClasses($role) }}">
+                                                @if ($role === 'administrador')
+                                                    <flux:icon.shield-check class="size-3.5" aria-hidden="true" />
+                                                @endif
+                                                {{ $role }}
+                                            </li>
+                                        @empty
+                                            <li class="text-slate-600 dark:text-zinc-300">{{ __('administration.no_roles') }}</li>
+                                        @endforelse
+                                    </ul>
+                                    <span class="sr-only">{{ implode(', ', $user['roles']) }}</span>
+                                </td>
+                                <td class="px-2 py-3 align-middle">
+                                    @if ($user['is_verified'])
+                                        <span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+                                            <flux:icon.check-circle class="size-3.5" aria-hidden="true" />
+                                            {{ __('administration.verified') }}
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+                                            <flux:icon.clock class="size-3.5" aria-hidden="true" />
+                                            {{ __('administration.unverified') }}
+                                        </span>
+                                    @endif
+                                </td>
+                                <td class="px-2 py-3 align-middle">
+                                    @if ($registeredAt($user) === null)
+                                        {{ __('administration.date_unavailable') }}
+                                    @else
+                                        <time datetime="{{ $registeredAt($user)->toDateString() }}" class="block">{{ $registeredAt($user)->format('d/m/Y') }}</time>
+                                        <span class="text-xs text-[#475569] dark:text-zinc-400">{{ $registeredAt($user)->diffForHumans() }}</span>
+                                    @endif
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -254,22 +306,32 @@ new class extends Component
 
             <ul class="space-y-3 lg:hidden">
                 @foreach ($users as $user)
-                    <li wire:key="user-card-{{ $user['id'] }}" class="rounded-lg border border-slate-200 p-3 dark:border-zinc-700">
+                    <li wire:key="user-card-{{ $user['id'] }}" class="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-zinc-700">
+                        <div class="flex min-w-0 items-center gap-3 [overflow-wrap:anywhere]">
+                            @if (($user['avatar_url'] ?? null) !== null)
+                                <img src="{{ $user['avatar_url'] }}" alt="" loading="lazy" class="size-10 shrink-0 rounded-full object-cover">
+                            @else
+                                <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-full bg-[#EDE7FA] text-sm font-bold text-[#4C2889] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]">{{ $initials($user) }}</span>
+                            @endif
+                            <div class="min-w-0">
+                                <p class="font-semibold text-[#172554] dark:text-zinc-100">{{ $user['name'] }} {{ $user['last_name'] }}</p>
+                                <p class="text-sm text-[#475569] dark:text-zinc-400">{{ $user['email'] }}</p>
+                            </div>
+                        </div>
                         <dl class="grid grid-cols-2 gap-2 text-sm [overflow-wrap:anywhere]">
-                            @foreach ($columns as $column => $label)
-                                <dt class="font-semibold">{{ __('administration.'.$label) }}</dt>
-                                <dd>
-                                    @if ($column === 'created_at')
-                                        {{ $user['created_at'] === null ? __('administration.date_unavailable') : \Illuminate\Support\Carbon::parse($user['created_at'])->timezone(config('app.timezone'))->format('d/m/Y') }}
-                                    @elseif ($column === 'is_verified')
-                                        {{ __('administration.'.($user['is_verified'] ? 'verified' : 'unverified')) }}
-                                    @elseif ($column === 'roles')
-                                        {{ $user['roles'] === [] ? __('administration.no_roles') : implode(', ', $user['roles']) }}
-                                    @else
-                                        {{ $user[$column] }}
-                                    @endif
-                                </dd>
-                            @endforeach
+                            <dt class="font-semibold">{{ __('administration.roles') }}</dt>
+                            <dd>{{ $user['roles'] === [] ? __('administration.no_roles') : implode(', ', $user['roles']) }}</dd>
+                            <dt class="font-semibold">{{ __('administration.verification') }}</dt>
+                            <dd>{{ __('administration.'.($user['is_verified'] ? 'verified' : 'unverified')) }}</dd>
+                            <dt class="font-semibold">{{ __('administration.created_at') }}</dt>
+                            <dd>
+                                @if ($registeredAt($user) === null)
+                                    {{ __('administration.date_unavailable') }}
+                                @else
+                                    {{ $registeredAt($user)->format('d/m/Y') }}
+                                    <span class="block text-xs text-[#475569] dark:text-zinc-400">{{ $registeredAt($user)->diffForHumans() }}</span>
+                                @endif
+                            </dd>
                         </dl>
                     </li>
                 @endforeach
