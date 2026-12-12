@@ -48,7 +48,7 @@
 
         if ($user->can('viewModerationQueue', \App\Models\Experience::class)) {
             $administration[] = [
-                'label' => __('Revisión de experiencias'),
+                'label' => __('Moderación'),
                 'icon' => 'clipboard-document-check',
                 'route' => 'administration.experiences.pending',
                 'current' => match (true) {
@@ -75,6 +75,19 @@
 @endphp
 
 <nav aria-label="{{ __('Navegación principal') }}" class="space-y-5">
+    {{-- Vuelve a la portada pública. Sin wire:navigate: la portada usa su propio layout completo. --}}
+    <ul class="space-y-1">
+        <li>
+            <a
+                href="{{ route('home') }}"
+                class="flex min-h-11 items-center gap-2.5 rounded-md border-s-2 border-transparent px-2.5 py-2 text-sm font-medium text-[#334155] hover:bg-slate-200/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-zinc-300 dark:hover:bg-zinc-800 dark:focus-visible:outline-[#C4B5FD]"
+            >
+                <flux:icon name="home" class="size-5 shrink-0" aria-hidden="true" />
+                <span>{{ __('Inicio') }}</span>
+            </a>
+        </li>
+    </ul>
+
     @foreach ([__('Comunidad') => $community, __('Administración') => $administration] as $label => $links)
         @continue($links === [])
 

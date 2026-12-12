@@ -167,6 +167,7 @@ it('no ofrece al administrador enlaces a rutas inexistentes', function () {
 
     preg_match_all('/<a\b[^>]*href="([^"]+)"/', $html, $matches);
     $allowed = [
+        route('home'),
         route('dashboard'),
         route('community.experiences.index'),
         route('profile.edit'),
@@ -387,3 +388,35 @@ it('marca Mis experiencias como activo en el listado, el detalle y la edición, 
     'edición' => ['edit', 'location'],
     'publicar' => ['create', null],
 ]);
+
+it('ofrece Inicio hacia la portada en las dos variantes de navegación, sin wire:navigate', function () {
+    $html = $this->actingAs(User::factory()->unverified()->create())
+        ->get(route('dashboard'))->assertOk()->getContent();
+
+    $dom = new DOMDocument;
+    @$dom->loadHTML($html);
+    $links = (new DOMXPath($dom))->query('//nav[@aria-label="Navegación principal"]//a[@href="'.route('home').'"]');
+
+    expect($links->length)->toBe(2);
+
+    foreach ($links as $link) {
+        expect(trim($link->textContent))->toBe('Inicio')
+            ->and($link->hasAttribute('wire:navigate'))->toBeFalse()
+            ->and($link->hasAttribute('aria-current'))->toBeFalse();
+    }
+});
+
+it('muestra el usuario al pie de la barra lateral y en el menú móvil, con acceso a Configuración y Cerrar sesión', function () {
+    $this->seed(RolePermissionSeeder::class);
+    $user = User::factory()->create(['name' => 'Laura', 'last_name' => 'Riveros'])->assignRole('usuario');
+
+    $html = $this->actingAs($user)->get(route('dashboard'))->assertOk()
+        ->assertSeeText('Laura Riveros')
+        ->assertSeeText('Usuario')
+        ->getContent();
+
+    expect(substr_count($html, 'data-test="sidebar-menu-button"'))->toBe(2)
+        ->and(substr_count($html, 'data-test="logout-button"'))->toBe(2)
+        ->and(substr_count($html, 'href="'.route('profile.edit').'"'))->toBe(2)
+        ->and(substr_count($html, 'action="'.route('logout').'"'))->toBe(2);
+});

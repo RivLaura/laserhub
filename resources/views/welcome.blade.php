@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" class="scroll-pt-20">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -18,11 +18,11 @@
     @endphp
 
     <div class="[&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-4 [&_a:focus-visible]:outline-[#8050C7] [&_summary:focus-visible]:outline-2 [&_summary:focus-visible]:outline-offset-4 [&_summary:focus-visible]:outline-[#8050C7]">
-        <a href="#contenido" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-10 focus:bg-white focus:px-4 focus:py-3 focus:text-[#172554]">
+        <a href="#contenido" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-[60] focus:bg-white focus:px-4 focus:py-3 focus:text-[#172554]">
             Saltar al contenido principal
         </a>
 
-        <header id="encabezado-publico" class="border-b border-slate-200">
+        <header id="encabezado-publico" class="sticky top-0 z-50 border-b border-slate-200 bg-white shadow-[0_1px_8px_rgba(23,37,84,0.08)]">
             <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 py-3 sm:px-8 lg:gap-x-6">
                 <a href="#inicio" class="inline-flex min-h-11 min-w-0 items-center gap-3 font-bold text-[#172554]">
                     <img src="{{ asset('images/comunidad-laser-simbolo.png') }}" alt="" width="36" height="36" class="size-9 shrink-0 object-contain">

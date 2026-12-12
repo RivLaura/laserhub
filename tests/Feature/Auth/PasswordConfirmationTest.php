@@ -29,3 +29,19 @@ test('a correct password confirms the session and redirects to the intended dest
         ->assertSessionHasNoErrors()
         ->assertSessionHas('auth.password_confirmed_at', now()->unix());
 });
+
+test('the forced light theme of the confirm screen is released when leaving it', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('password.confirm'))
+        ->assertOk()
+        ->assertSee("document.addEventListener('livewire:navigating'", false)
+        ->assertSee('observer.disconnect();', false)
+        ->assertSee("window.localStorage.getItem('flux.appearance')", false);
+});
+
+test('the authenticated layout does not inherit the forced light theme', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertDontSee('const forceLight', false);
+});

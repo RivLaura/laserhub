@@ -55,6 +55,12 @@
             El script siguiente elimina la clase `dark` al cargar y cada vez que
             reaparezca (incluido Livewire wire:navigate). Es local a este layout:
             no toca app.css, config ni el resto de las pantallas.
+
+            Al salir de esta pantalla con wire:navigate (por ejemplo, de
+            "Confirmar contraseña" a Seguridad), el documento no se recarga y el
+            observador seguiría activo en el panel. Por eso se desconecta en
+            `livewire:navigating` y se restaura la apariencia elegida por la
+            persona (clave `flux.appearance`, la misma que usa la directiva de apariencia de Flux).
         -->
         <script>
             (function () {
@@ -64,12 +70,27 @@
                     }
                 };
 
+                const restoreAppearance = () => {
+                    const appearance = window.localStorage.getItem('flux.appearance') || 'system';
+                    const dark = appearance === 'dark'
+                        || (appearance === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+                    document.documentElement.classList.toggle('dark', dark);
+                };
+
                 forceLight();
 
-                new MutationObserver(forceLight).observe(document.documentElement, {
+                const observer = new MutationObserver(forceLight);
+
+                observer.observe(document.documentElement, {
                     attributes: true,
                     attributeFilter: ['class'],
                 });
+
+                document.addEventListener('livewire:navigating', () => {
+                    observer.disconnect();
+                    restoreAppearance();
+                }, { once: true });
             })();
         </script>
 
