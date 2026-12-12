@@ -444,9 +444,9 @@
                             <li class="rounded-xl border border-[#E0E4F0] border-t-4 border-t-[#C4B5FD] bg-white px-5 py-5 text-center">
                                 @php($teamPhoto = 'images/equipo/'.\Illuminate\Support\Str::slug($name).'.webp')
                                 @if (file_exists(public_path($teamPhoto)))
-                                    <img src="{{ asset($teamPhoto) }}" alt="" width="112" height="112" loading="lazy" decoding="async" class="mx-auto size-14 rounded-full object-cover">
+                                    <img src="{{ asset($teamPhoto) }}" alt="" width="128" height="128" loading="lazy" decoding="async" class="mx-auto size-32 rounded-full border-4 border-white object-cover ring-1 ring-[#C4B5FD]">
                                 @else
-                                    <span aria-hidden="true" class="mx-auto grid size-14 place-items-center rounded-full bg-[#EDE7FA] text-lg font-bold text-[#6838AA]">{{ $initials }}</span>
+                                    <span aria-hidden="true" class="mx-auto grid size-32 place-items-center rounded-full border-4 border-white bg-[#EDE7FA] text-3xl font-bold text-[#6838AA] ring-1 ring-[#C4B5FD]">{{ $initials }}</span>
                                 @endif
                                 <h3 class="mt-3 text-lg leading-tight font-bold text-[#172554]">{{ $name }}</h3>
                                 <p class="mt-2 flex items-center justify-center gap-2 text-sm">
