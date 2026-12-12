@@ -59,6 +59,9 @@ new #[Title('Configuración de seguridad')] class extends Component {
             $user->update([
                 'password' => $validated['password'],
             ]);
+
+            // Las demás sesiones de la persona se cierran; la actual sigue abierta.
+            app(\App\Actions\Users\RevokeOtherSessions::class)->execute($user, session()->getId());
         } finally {
             $this->reset('current_password', 'password', 'password_confirmation');
         }

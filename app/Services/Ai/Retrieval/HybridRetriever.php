@@ -108,6 +108,7 @@ class HybridRetriever
             $similarity[(int) $hit['experience']->id] = $hit['similarity'];
         }
 
+        /** @var list<HybridResult> $results */
         $results = [];
         $present = [];
 
@@ -126,7 +127,7 @@ class HybridRetriever
         foreach ($vector as $hit) {
             $id = (int) $hit['experience']->id;
 
-            if (isset($present[$id]) || $detection === null) {
+            if (isset($present[$id])) {
                 continue;
             }
 
@@ -144,11 +145,11 @@ class HybridRetriever
         // Por puntaje; ante empate, los estructurados primero y después por experience_id.
         usort($results, fn (array $a, array $b): int => [
             $b['score'],
-            $a['origin'] === self::ORIGIN_VECTOR ? 1 : 0,
+            ($a['origin'] ?? null) === self::ORIGIN_VECTOR ? 1 : 0,
             $a['experience']->id,
         ] <=> [
             $a['score'],
-            $b['origin'] === self::ORIGIN_VECTOR ? 1 : 0,
+            ($b['origin'] ?? null) === self::ORIGIN_VECTOR ? 1 : 0,
             $b['experience']->id,
         ]);
 
