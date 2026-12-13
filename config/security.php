@@ -32,6 +32,12 @@ return [
         'csp_report_uri' => env('SECURITY_CSP_REPORT_URI'),
     ],
 
+    // Verificación en dos pasos. Las cuentas con rol administrador no pueden usar la
+    // aplicación hasta activarla. Apagarla solo tiene sentido en desarrollo local.
+    'two_factor' => [
+        'required_for_admins' => (bool) env('SECURITY_ADMIN_2FA_REQUIRED', true),
+    ],
+
     // Intentos por hora. Se cuentan también los intentos con datos inválidos.
     'throttle' => [
         'register_per_hour' => (int) env('SECURITY_REGISTER_PER_HOUR', 10),

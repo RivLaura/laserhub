@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureAdministratorHasTwoFactor;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\ThrottleAccountAbuse;
 use Illuminate\Foundation\Application;
@@ -27,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
         }
 
         $middleware->append(SecurityHeaders::class);
-        $middleware->web(append: [ThrottleAccountAbuse::class]);
+        $middleware->web(append: [ThrottleAccountAbuse::class, EnsureAdministratorHasTwoFactor::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

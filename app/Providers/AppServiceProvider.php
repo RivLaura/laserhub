@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\EnsureAdministratorHasTwoFactor;
 use App\Models\Experience;
 use App\Models\ExperienceRevision;
 use App\Models\User;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -38,6 +40,10 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         $this->configureAssistantRateLimit();
         $this->configureEmbeddingSync();
+
+        // Las actualizaciones de componentes Livewire también respetan el 2FA obligatorio
+        // de las cuentas administradoras, según la página donde se montó el componente.
+        Livewire::addPersistentMiddleware([EnsureAdministratorHasTwoFactor::class]);
 
         Gate::define('accessAdministration', fn (User $user): bool => $user->hasVerifiedEmail()
             && $user->hasRole('administrador')

@@ -15,6 +15,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Laravel\Fortify\Features;
+use Laravel\Fortify\TwoFactorAuthenticatable;
 use Spatie\Permission\Traits\HasRoles;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
@@ -38,7 +40,7 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, Notifiable;
+    use HasFactory, HasRoles, Notifiable, TwoFactorAuthenticatable;
 
     public const string VERIFICATION_MAIL_FAILED = 'verification-mail-failed';
 
@@ -95,7 +97,20 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'two_factor_confirmed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Indica si la cuenta debe tener la verificación en dos pasos activa para usar la
+     * aplicación: hoy, las cuentas con rol administrador (config security.two_factor),
+     * siempre que la función de Fortify esté activa.
+     */
+    public function requiresTwoFactor(): bool
+    {
+        return Features::enabled(Features::twoFactorAuthentication())
+            && config('security.two_factor.required_for_admins') === true
+            && $this->hasRole('administrador');
     }
 
     /**

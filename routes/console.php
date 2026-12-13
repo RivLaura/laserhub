@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Users\RevokeOtherSessions;
 use App\Models\User;
 use App\Services\Ai\AiManager;
 use App\Services\Ai\Calibration\CalibrationBenchmark;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Features;
 use Spatie\Permission\Models\Role;
 
@@ -140,6 +142,35 @@ Artisan::command('admin:provision {email : Correo individual de la cuenta}', fun
 
     return 0;
 })->purpose('Provisionar una cuenta administradora inicial');
+
+Artisan::command('admin:reset-two-factor {email : Correo de la cuenta}', function (): int {
+    $email = $this->argument('email');
+    if (! is_string($email) || trim($email) === '') {
+        $this->error('Ingresá un correo electrónico válido.');
+
+        return 1;
+    }
+
+    $email = trim($email);
+    if (config('fortify.lowercase_usernames')) {
+        $email = Str::lower($email);
+    }
+
+    $user = User::query()->where('email', $email)->first();
+    if ($user === null) {
+        $this->error('No existe una cuenta con ese correo.');
+
+        return 1;
+    }
+
+    // Se usa la acción base de Fortify: la registrada en la app rechaza a los administradores.
+    (new DisableTwoFactorAuthentication)($user);
+    app(RevokeOtherSessions::class)->execute($user);
+
+    $this->info('Verificación en dos pasos restablecida y sesiones cerradas. La persona deberá activarla de nuevo.');
+
+    return 0;
+})->purpose('Restablecer la verificación en dos pasos de una cuenta que perdió su teléfono y sus códigos');
 
 // Diagnóstico del asistente de IA. Nunca muestra URLs, claves ni la configuración completa.
 // Sin --provider prueba la cadena completa (principal y alternativo) con AiManager (SCRUM-175).
