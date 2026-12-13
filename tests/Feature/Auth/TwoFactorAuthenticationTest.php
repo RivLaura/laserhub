@@ -126,6 +126,21 @@ describe('configuración desde Seguridad', function () {
             ->assertForbidden();
     });
 
+    test('el botón de copiar toma los códigos de la pantalla y no los repite dentro de un atributo', function () {
+        $user = confirmTwoFactorFor(User::factory()->create());
+        openSecurityPageAs($user);
+
+        $html = Livewire::test('pages::settings.security')
+            ->assertSeeHtml('x-data="recoveryCodesCopy"')
+            ->assertSeeHtml('x-ref="codes"')
+            ->assertSeeHtml('x-on:click="copy()"')
+            ->assertSeeHtml('data-test="copy-recovery-codes-failed"')
+            ->html();
+
+        expect(substr_count($html, 'codigo-uno'))->toBe(1)
+            ->and(substr_count($html, 'codigo-dos'))->toBe(1);
+    });
+
     test('sin la contraseña confirmada hace poco no se activa nada', function () {
         $user = User::factory()->create();
         $this->actingAs($user);
