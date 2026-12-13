@@ -586,3 +586,14 @@ Schedule::command('ai:embeddings:generate')
     ->dailyAt('03:00')
     ->when(fn (): bool => (bool) config('ai.embeddings.schedule', false))
     ->description('Generar los embeddings faltantes de las experiencias publicables');
+
+// Cola de trabajos en producción (Cloudways): su panel no permite un worker
+// permanente con la cola "database", así que un cron ejecuta cada minuto
+// "artisan schedule:run" y este procesa lo pendiente y termina. Corre solo
+// en producción y staging; en local la cola se corre a mano.
+// "--max-time=55" evita que una pasada se solape con la del minuto siguiente.
+Schedule::command('queue:work', ['--stop-when-empty', '--max-time=55', '--tries=3'])
+    ->everyMinute()
+    ->withoutOverlapping(10)
+    ->environments(['production', 'staging'])
+    ->description('Procesar la cola de trabajos pendientes (correos, embeddings)');
