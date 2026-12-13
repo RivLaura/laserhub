@@ -10,7 +10,9 @@ use App\Services\Ai\Exceptions\AiProviderException;
 use App\Services\Ai\Providers\OllamaProvider;
 use App\Services\Ai\Retrieval\HybridRetriever;
 use App\Services\Ai\TopicGuard;
+use Database\Seeders\DemoContentSeeder;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -174,6 +176,39 @@ Artisan::command('admin:reset-two-factor {email : Correo de la cuenta}', functio
 
 // Diagnóstico del asistente de IA. Nunca muestra URLs, claves ni la configuración completa.
 // Sin --provider prueba la cadena completa (principal y alternativo) con AiManager (SCRUM-175).
+Artisan::command('demo:cargar-experiencias {moderador : Correo del administrador que figurará como moderador}', function (): int {
+    if (config('demo.content_enabled') !== true) {
+        $this->error('La carga de demostración no está habilitada en este entorno.');
+
+        return 1;
+    }
+
+    $email = $this->argument('moderador');
+    if (! is_string($email) || Validator::make(['email' => trim($email)], ['email' => ['required', 'email', 'max:255']])->fails()) {
+        $this->error('Ingresá un correo electrónico válido.');
+
+        return 1;
+    }
+
+    $email = trim($email);
+    if (config('fortify.lowercase_usernames')) {
+        $email = Str::lower($email);
+    }
+
+    try {
+        $seeder = (new DemoContentSeeder($email))->setContainer(app())->setCommand($this);
+        Model::unguarded(fn () => $seeder->__invoke());
+    } catch (RuntimeException $exception) {
+        $this->error($exception->getMessage());
+
+        return 1;
+    }
+
+    $this->info('Experiencias de demostración aprobadas cargadas.');
+
+    return 0;
+})->purpose('Carga las experiencias de demostración aprobadas (requiere DEMO_CONTENT_ENABLED=true)');
+
 Artisan::command('ai:ping {--provider=} {--warm} {--embed}', function (AiManager $ai) {
     $option = $this->option('provider');
 

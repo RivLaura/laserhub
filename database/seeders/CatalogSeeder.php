@@ -25,6 +25,12 @@ class CatalogSeeder extends Seeder
             return;
         }
 
+        $this->seedCatalog();
+    }
+
+    /** Carga las máquinas y programas de la demostración, sin comprobar el entorno. */
+    public function seedCatalog(): void
+    {
         DB::transaction(function (): void {
             $this->call(FunctionalCatalogSeeder::class);
 
