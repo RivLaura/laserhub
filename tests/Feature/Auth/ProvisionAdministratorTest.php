@@ -80,7 +80,7 @@ test('provisions an unverified administrator who can reset their password and ve
 test('leaves an existing administrator unchanged on repeated execution', function () {
     $this->seed(RolePermissionSeeder::class);
     $user = User::factory()->create()->assignRole('administrador');
-    $attributes = $user->getAttributes();
+    $attributes = $user->refresh()->getAttributes();
 
     $this->artisan('admin:provision', ['email' => $user->email])
         ->expectsOutput('La cuenta ya es administradora.')
@@ -98,7 +98,7 @@ test('rejects an existing ordinary account without elevating privileges', functi
     if ($role !== null) {
         $user->assignRole($role);
     }
-    $attributes = $user->getAttributes();
+    $attributes = $user->refresh()->getAttributes();
 
     $this->artisan('admin:provision', ['email' => 'existing@example.test'])
         ->expectsOutput('El correo corresponde a una cuenta existente o ambigua.')
@@ -114,7 +114,7 @@ test('rejects an administrator with an additional role without changing the acco
     $this->seed(RolePermissionSeeder::class);
     $additionalRole = Role::findOrCreate('auditor', 'web');
     $user = User::factory()->create()->assignRole('administrador', $additionalRole);
-    $attributes = $user->getAttributes();
+    $attributes = $user->refresh()->getAttributes();
     $roleIds = $user->roles->modelKeys();
 
     $this->artisan('admin:provision', ['email' => $user->email])

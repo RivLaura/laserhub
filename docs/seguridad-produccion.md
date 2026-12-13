@@ -69,6 +69,17 @@ Al cambiar la contraseña desde Configuración > Seguridad se cierran las demás
 al restablecerla por correo se cierran todas (`App\Actions\Users\RevokeOtherSessions`). Solo actúa con
 `SESSION_DRIVER=database`, que es el valor de la aplicación.
 
+## Verificación en dos pasos (administradores)
+
+Las cuentas con rol `administrador` no pueden usar la aplicación hasta activar la verificación en dos pasos (app autenticadora TOTP, sin servicios externos ni costo). Mientras no la activen, todo redirige a Configuración › Seguridad; los endpoints JSON responden 403.
+
+- **Activar:** Configuración › Seguridad › «Activar verificación en dos pasos». Se escanea el QR, se confirma con un código de 6 dígitos y se guardan los códigos de recuperación.
+- **Desactivar:** un administrador con el 2FA confirmado no puede desactivarlo (ni desde la pantalla ni por la ruta de Fortify). Las demás cuentas sí.
+- **Variable:** `SECURITY_ADMIN_2FA_REQUIRED` (por defecto `true`). Solo apagarla en desarrollo local.
+- **Primer administrador:** tras `admin:provision`, la persona debe activar el 2FA en su primer ingreso.
+- **Pérdida del teléfono y de los códigos:** quien administra el servidor restablece el 2FA con `php artisan admin:reset-two-factor correo@dominio`. El comando también cierra las sesiones de esa cuenta, que deberá activar el 2FA de nuevo.
+- **`APP_KEY`:** el secreto del 2FA se guarda cifrado con esa clave. Rotarla invalida el 2FA de todas las cuentas, así que hay que hacerlo antes del despliegue y no después.
+
 ## Auditoría de dependencias
 
 La CI corre `composer audit --locked` (bloqueante) y `npm audit --omit=dev --audit-level=high`
