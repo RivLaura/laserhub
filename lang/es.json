@@ -98,6 +98,7 @@
     "Administrators cannot turn off two-factor authentication. If you lose your phone and your codes, ask whoever manages the server to reset it.": "Los administradores no pueden desactivar la verificación en dos pasos. Si perdés tu teléfono y tus códigos, pedile a quien administra el servidor que la restablezca.",
     "Copy": "Copiar",
     "Copied": "Copiado",
+    "Could not copy. Select the codes and copy them with Ctrl+C.": "No se pudo copiar. Seleccioná los códigos y copialos con Ctrl+C.",
     "Continue": "Continuar",
     "Enter your code": "Ingresá tu código",
     "Open your authenticator app and enter the 6-digit code.": "Abrí tu app autenticadora y escribí el código de 6 dígitos.",

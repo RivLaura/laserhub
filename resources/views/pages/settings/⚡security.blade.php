@@ -250,31 +250,32 @@ new #[Title('Configuración de seguridad')] class extends Component {
             @if ($twoFactorActive)
                 @php($recoveryCodes = $twoFactorUser->recoveryCodes())
 
-                <div class="space-y-3">
+                <div class="space-y-3" x-data="recoveryCodesCopy">
                     <div>
                         <p class="text-sm font-medium text-[#172554] dark:text-zinc-100">{{ __('Recovery codes') }}</p>
                         <p class="text-sm text-slate-600 dark:text-zinc-300">{{ __('Keep them somewhere safe. Each one works once if you lose access to your app.') }}</p>
                     </div>
 
-                    <ul class="grid grid-cols-2 gap-2 rounded-lg bg-slate-100 p-3 font-mono text-sm text-slate-900 dark:bg-zinc-800 dark:text-zinc-100" data-test="recovery-codes">
+                    <ul class="grid grid-cols-2 gap-2 rounded-lg bg-slate-100 p-3 font-mono text-sm text-slate-900 dark:bg-zinc-800 dark:text-zinc-100" x-ref="codes" data-test="recovery-codes">
                         @foreach ($recoveryCodes as $recoveryCode)
                             <li>{{ $recoveryCode }}</li>
                         @endforeach
                     </ul>
 
                     <div class="flex flex-wrap gap-2">
-                        <div x-data="{ copied: false }">
-                            <flux:button type="button" icon="clipboard" class="min-h-11"
-                                x-on:click="navigator.clipboard.writeText(@js(implode("\n", $recoveryCodes))); copied = true; setTimeout(() => copied = false, 2000)">
-                                <span x-show="! copied">{{ __('Copy') }}</span>
-                                <span x-show="copied" x-cloak>{{ __('Copied') }}</span>
-                            </flux:button>
-                        </div>
+                        <flux:button type="button" icon="clipboard" class="min-h-11" x-on:click="copy()" data-test="copy-recovery-codes-button">
+                            <span x-show="! copied">{{ __('Copy') }}</span>
+                            <span x-show="copied" x-cloak>{{ __('Copied') }}</span>
+                        </flux:button>
 
                         <flux:button type="button" icon="arrow-path" wire:click="regenerateRecoveryCodes" wire:confirm="{{ __('The current recovery codes will stop working. Continue?') }}" class="min-h-11" data-test="regenerate-recovery-codes-button">
                             {{ __('Generate new codes') }}
                         </flux:button>
                     </div>
+
+                    <p x-show="failed" x-cloak role="alert" class="text-sm text-red-700 dark:text-red-400" data-test="copy-recovery-codes-failed">
+                        {{ __('Could not copy. Select the codes and copy them with Ctrl+C.') }}
+                    </p>
                 </div>
 
                 <flux:separator />

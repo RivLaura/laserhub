@@ -1,4 +1,59 @@
 document.addEventListener('alpine:init', () => {
+    Alpine.data('recoveryCodesCopy', () => {
+        let timer;
+
+        const fallbackCopy = (text) => {
+            const area = document.createElement('textarea');
+            area.value = text;
+            area.setAttribute('readonly', '');
+            area.style.position = 'fixed';
+            area.style.opacity = '0';
+            document.body.appendChild(area);
+            area.select();
+
+            let copied = false;
+            try {
+                copied = document.execCommand('copy');
+            } catch {
+                copied = false;
+            }
+
+            document.body.removeChild(area);
+
+            return copied;
+        };
+
+        return {
+            copied: false,
+            failed: false,
+            async copy() {
+                const text = Array.from(this.$refs.codes.querySelectorAll('li'))
+                    .map((item) => item.textContent.trim())
+                    .join('\n');
+                let done = false;
+
+                try {
+                    await navigator.clipboard.writeText(text);
+                    done = true;
+                } catch {
+                    done = fallbackCopy(text);
+                }
+
+                this.copied = done;
+                this.failed = !done;
+
+                clearTimeout(timer);
+                timer = setTimeout(() => {
+                    this.copied = false;
+                    this.failed = false;
+                }, 2500);
+            },
+            destroy() {
+                clearTimeout(timer);
+            },
+        };
+    });
+
     Alpine.data('versionConfirmationFocus', () => {
         let triggerKey;
         let observer;
