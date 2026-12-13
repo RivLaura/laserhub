@@ -125,7 +125,7 @@ class ExperienceSeeder extends Seeder
     }
 
     /** @param Scenario $scenario */
-    private function seedScenario(User $author, User $moderator, string $asset, array $scenario): void
+    protected function seedScenario(User $author, User $moderator, string $asset, array $scenario): void
     {
         $machineId = null;
         $technologyId = null;
@@ -221,7 +221,7 @@ class ExperienceSeeder extends Seeder
         }
     }
 
-    private function photoFile(string $asset): UploadedFile
+    protected function photoFile(string $asset): UploadedFile
     {
         $filename = "demo-{$asset}.jpg";
         $path = database_path("seeders/images/{$filename}");
@@ -233,13 +233,13 @@ class ExperienceSeeder extends Seeder
         return new UploadedFile($path, $filename, 'image/jpeg', null, true);
     }
 
-    private function attachPhoto(User $author, ExperienceRevision $revision, string $asset, string $description): void
+    protected function attachPhoto(User $author, ExperienceRevision $revision, string $asset, string $description): void
     {
         app(StorePhoto::class)->execute($author, $revision, $this->photoFile($asset), 'Imagen simulada: '.$description, 1);
     }
 
     /** @return array<string, Scenario> */
-    private function scenarios(): array
+    protected function scenarios(): array
     {
         $lucia = UserSeeder::FIRST_AUTHOR_EMAIL;
         $martin = UserSeeder::SECOND_AUTHOR_EMAIL;
