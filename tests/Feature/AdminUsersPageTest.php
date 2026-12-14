@@ -475,6 +475,7 @@ test('shows each user with photo or initials, colored role and elapsed days sinc
 
 it('muestra la fecha de registro en la zona de visualización y no en UTC', function () {
     config(['app.display_timezone' => 'America/Argentina/Buenos_Aires']);
+    $this->travelTo('2026-12-20 15:00:00');
 
     $administrator = adminUsersPageActor();
     $registered = User::factory()->create(['name' => 'Fernando', 'last_name' => 'Prueba']);
