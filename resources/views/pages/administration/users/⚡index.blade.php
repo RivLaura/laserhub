@@ -199,7 +199,7 @@ new class extends Component
                 );
                 $registeredAt = static fn (array $user): ?\Illuminate\Support\Carbon => $user['created_at'] === null
                     ? null
-                    : \Illuminate\Support\Carbon::parse($user['created_at'])->timezone(config('app.timezone'))->locale('es');
+                    : \Illuminate\Support\Carbon::parse($user['created_at'])->timezone(config('app.display_timezone'))->locale('es');
                 $sortButton = static fn (string $column): array => [
                     'active' => $sortColumn === $column,
                     'icon' => $sortColumn === $column ? ($sortDirection === 'asc' ? 'chevron-up' : 'chevron-down') : 'arrows-up-down',

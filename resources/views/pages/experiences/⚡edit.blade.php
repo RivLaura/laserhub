@@ -145,7 +145,7 @@ new #[Title('Editar experiencia')] class extends Component
             'observation' => $moderation->observation,
             'version_number' => $moderation->experienceRevision->version_number,
             'reviewed_at' => $reviewedAt instanceof \DateTimeInterface
-                ? \Illuminate\Support\Carbon::instance($reviewedAt)->timezone(config('app.timezone'))->format('d/m/Y')
+                ? \Illuminate\Support\Carbon::instance($reviewedAt)->timezone(config('app.display_timezone'))->format('d/m/Y')
                 : '',
         ];
     }

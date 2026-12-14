@@ -154,7 +154,7 @@ new class extends Component
                 ->map(fn (string $word): string => mb_strtoupper(mb_substr($word, 0, 1)))
                 ->implode('');
             $publishedAt = filled($revision['published_at'] ?? null)
-                ? \Illuminate\Support\Carbon::parse($revision['published_at'])->setTimezone(config('app.timezone'))->locale('es')
+                ? \Illuminate\Support\Carbon::parse($revision['published_at'])->setTimezone(config('app.display_timezone'))->locale('es')
                 : null;
             $card = 'min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-800';
         @endphp

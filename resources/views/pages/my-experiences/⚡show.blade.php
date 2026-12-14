@@ -137,7 +137,7 @@ new class extends Component
             $shown['laser_technology']['name'] ?? null,
         ], static fn (mixed $value): bool => filled($value)));
         $submittedAt = filled($shown['submitted_at'] ?? null)
-            ? \Illuminate\Support\Carbon::parse($shown['submitted_at'])->timezone(config('app.timezone'))
+            ? \Illuminate\Support\Carbon::parse($shown['submitted_at'])->timezone(config('app.display_timezone'))
             : null;
         $approvedReviewedAt = collect($shown['moderations'] ?? [])
             ->where('decision', Experience::STATUS_APPROVED)
@@ -146,7 +146,7 @@ new class extends Component
             ->sort()
             ->last();
         $approvedAt = $approvedReviewedAt !== null
-            ? \Illuminate\Support\Carbon::parse($approvedReviewedAt)->timezone(config('app.timezone'))
+            ? \Illuminate\Support\Carbon::parse($approvedReviewedAt)->timezone(config('app.display_timezone'))
             : null;
         $submissionNotice = session('my-experience-notice');
     @endphp

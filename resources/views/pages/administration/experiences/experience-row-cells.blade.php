@@ -32,7 +32,7 @@
             'text-emerald-800 dark:text-emerald-300' => $row['decision']['decision'] === 'approved',
             'text-red-700 dark:text-red-300' => $row['decision']['decision'] === 'rejected',
         ])>{{ $row['decision']['label'] }}</span>
-        <span class="text-[#475569] dark:text-zinc-400">· <time datetime="{{ $row['decision']['date']->toDateString() }}">{{ $row['decision']['date']->format('d/m/Y') }}</time></span>
+        <span class="text-[#475569] dark:text-zinc-400">· <time datetime="{{ $row['decision']['date']->toDateString() }}">{{ $row['decision']['date']->copy()->timezone(config('app.display_timezone'))->format('d/m/Y') }}</time></span>
     @endif
 </{{ $cell }}>
 
@@ -41,7 +41,7 @@
         {{ __('administration.date_unavailable') }}
     @else
         @if ($cell === 'div')<span class="font-medium">{{ __('administration.experiences.updated') }}:</span>@endif
-        <time datetime="{{ $row['updated_at']->toDateString() }}">{{ $row['updated_at']->format('d/m/Y') }}</time>
+        <time datetime="{{ $row['updated_at']->toDateString() }}">{{ $row['updated_at']->copy()->timezone(config('app.display_timezone'))->format('d/m/Y') }}</time>
         <span class="block text-xs text-[#475569] dark:text-zinc-400">{{ $row['updated_at']->diffForHumans() }}</span>
     @endif
 </{{ $cell }}>

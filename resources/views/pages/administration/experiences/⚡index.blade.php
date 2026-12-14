@@ -231,7 +231,7 @@ new class extends Component
         @else
             @php
                 $formatDate = static fn (string $date): \Illuminate\Support\Carbon => \Illuminate\Support\Carbon::parse($date)
-                    ->timezone(config('app.timezone'))->locale('es');
+                    ->timezone(config('app.display_timezone'))->locale('es');
 
                 $stateStyles = [
                     'draft' => 'border-slate-300 bg-slate-100 text-[#334155] dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200',

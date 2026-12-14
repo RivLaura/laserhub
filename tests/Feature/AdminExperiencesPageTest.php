@@ -117,7 +117,7 @@ function assertAdminExperienceRow(string $html, Experience $experience, array $e
         $markup,
     )), ENT_QUOTES, 'UTF-8')) ?? '');
 
-    $updated = $experience->updated_at?->copy()->timezone(config('app.timezone'))->format('d/m/Y') ?? __('administration.date_unavailable');
+    $updated = $experience->updated_at?->copy()->timezone(config('app.display_timezone'))->format('d/m/Y') ?? __('administration.date_unavailable');
     $decision = $expected['decision'] === null
         ? __('administration.experiences.no_decision')
         : $expected['decision'].' · '.$expected['reviewedAt'];
@@ -147,7 +147,7 @@ function assertAdminExperienceRow(string $html, Experience $experience, array $e
 it('muestra el estado general y los datos vigentes de cada experiencia', function () {
     $actor = adminExperiencesPageActor();
     $owner = User::factory()->create(['name' => 'Ana', 'last_name' => 'Paz']);
-    config(['app.timezone' => 'America/Argentina/Buenos_Aires']);
+    config(['app.display_timezone' => 'America/Argentina/Buenos_Aires']);
     $submitted = Carbon::parse('2026-11-21T01:00:00Z')->timezone(date_default_timezone_get());
     $reviewed = Carbon::parse('2026-11-23T02:00:00Z')->timezone(date_default_timezone_get());
 

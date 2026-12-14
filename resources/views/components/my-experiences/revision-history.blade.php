@@ -14,7 +14,7 @@
 
 @php
     $formatDate = static fn (mixed $date): string => \Illuminate\Support\Carbon::parse($date)
-        ->timezone(config('app.timezone'))->format('d/m/Y');
+        ->timezone(config('app.display_timezone'))->format('d/m/Y');
     $isoDate = static fn (mixed $date): string => \Illuminate\Support\Carbon::parse($date)->toIso8601String();
 
     $ordered = collect($revisions)

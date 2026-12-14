@@ -457,6 +457,8 @@ it('alterna el orden accesible, reinicia la página y conserva los filtros y el 
 });
 
 test('shows each user with photo or initials, colored role and elapsed days since registration', function () {
+    $this->freezeTime();
+
     $administrator = User::factory()->create(['name' => 'Valeria', 'last_name' => 'Molina']);
     $administrator->assignRole('administrador');
     $withPhoto = User::factory()->create(['name' => 'Lucía', 'last_name' => 'Benítez']);
@@ -469,4 +471,18 @@ test('shows each user with photo or initials, colored role and elapsed days sinc
         ->assertSeeText('VM')
         ->assertSeeText('Valeria Molina')
         ->assertSeeText($administrator->created_at->locale('es')->diffForHumans());
+});
+
+it('muestra la fecha de registro en la zona de visualización y no en UTC', function () {
+    config(['app.display_timezone' => 'America/Argentina/Buenos_Aires']);
+
+    $administrator = adminUsersPageActor();
+    $registered = User::factory()->create(['name' => 'Fernando', 'last_name' => 'Prueba']);
+    $registered->forceFill(['created_at' => '2026-12-14 02:08:00'])->save();
+
+    $this->actingAs($administrator)
+        ->get(route('administration.users.index'))
+        ->assertOk()
+        ->assertSeeText('13/12/2026')
+        ->assertDontSeeText('14/12/2026');
 });

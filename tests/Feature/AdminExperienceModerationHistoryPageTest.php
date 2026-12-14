@@ -127,7 +127,7 @@ it('protege el identificador de experiencia contra modificaciones Livewire', fun
 });
 
 it('muestra las decisiones exactas durante la corrección y conserva la atribución histórica', function () {
-    config(['app.timezone' => 'America/Argentina/Buenos_Aires']);
+    config(['app.display_timezone' => 'America/Argentina/Buenos_Aires']);
 
     $administrator = adminModerationHistoryPageActor();
     $moderator = User::factory()->create(['name' => 'Julia', 'last_name' => 'Moderadora'])->assignRole('administrador');
