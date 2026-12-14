@@ -98,7 +98,7 @@ new class extends Component
                     @foreach ($history['decisions'] as $moderation)
                         @php
                             $isCurrent = $moderation['revision_id'] === ($latestRevision['id'] ?? null);
-                            $reviewedAt = Carbon::parse($moderation['reviewed_at'])->timezone(config('app.timezone'));
+                            $reviewedAt = Carbon::parse($moderation['reviewed_at'])->timezone(config('app.display_timezone'));
                         @endphp
                         <li wire:key="moderation-history-{{ $moderation['id'] }}" data-revision-id="{{ $moderation['revision_id'] }}" data-revision-position="{{ $isCurrent ? 'current' : 'historical' }}">
                             <flux:card class="space-y-3 [overflow-wrap:anywhere]">

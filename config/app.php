@@ -71,6 +71,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Display Timezone
+    |--------------------------------------------------------------------------
+    |
+    | Las fechas se guardan siempre en UTC. Esta zona solo se usa para MOSTRARLAS
+    | en pantalla (por ejemplo "America/Argentina/Buenos_Aires"), sin modificar
+    | los datos almacenados.
+    |
+    */
+
+    'display_timezone' => env('APP_DISPLAY_TIMEZONE', 'UTC'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
     |

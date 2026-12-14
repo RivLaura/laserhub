@@ -221,7 +221,7 @@ it('marca el estado vacío cuando la revisión no tiene fotos', function () {
 });
 
 it('muestra motivo y observaciones junto a la decisión y la fecha y hora del rechazo', function () {
-    config(['app.timezone' => 'America/Argentina/Buenos_Aires']);
+    config(['app.display_timezone' => 'America/Argentina/Buenos_Aires']);
 
     $html = Blade::render('<x-my-experiences.revision-detail :revision="$revision" />', ['revision' => scrum216Revision()]);
     $xpath = scrum216Xpath($html);

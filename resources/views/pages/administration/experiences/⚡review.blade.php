@@ -274,7 +274,7 @@ new class extends Component
                     <span class="inline-flex items-center gap-1.5 text-amber-800 dark:text-amber-200">
                         <flux:icon.clock class="size-4 shrink-0" aria-hidden="true" />
                         {{ __('administration.experiences.review_queue.submitted_ago', ['ago' => $submittedAt->copy()->locale('es')->diffForHumans()]) }}
-                        · <time datetime="{{ $submittedAt->toIso8601String() }}">{{ $submittedAt->copy()->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</time>
+                        · <time datetime="{{ $submittedAt->toIso8601String() }}">{{ $submittedAt->copy()->timezone(config('app.display_timezone'))->format('d/m/Y H:i') }}</time>
                     </span>
                 </div>
 
@@ -321,7 +321,7 @@ new class extends Component
                             @endif
                         </dl>
                         <p class="mt-2 text-xs text-red-800 dark:text-red-300">
-                            {{ __('Versión :version', ['version' => $previousRejection['version_number']]) }}@if ($previousRejection['reviewed_at'] !== null) · {{ $previousRejection['reviewed_at']->copy()->timezone(config('app.timezone'))->format('d/m/Y') }}@endif
+                            {{ __('Versión :version', ['version' => $previousRejection['version_number']]) }}@if ($previousRejection['reviewed_at'] !== null) · {{ $previousRejection['reviewed_at']->copy()->timezone(config('app.display_timezone'))->format('d/m/Y') }}@endif
                         </p>
                     </section>
                 @endif

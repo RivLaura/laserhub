@@ -183,7 +183,7 @@ new class extends Component
                                     <span>
                                         {{ __('administration.experiences.review_queue.submitted_ago', ['ago' => $row['submitted_at']->copy()->locale('es')->diffForHumans()]) }}
                                         ·
-                                        <time datetime="{{ $row['submitted_at']->toIso8601String() }}">{{ $row['submitted_at']->copy()->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</time>
+                                        <time datetime="{{ $row['submitted_at']->toIso8601String() }}">{{ $row['submitted_at']->copy()->timezone(config('app.display_timezone'))->format('d/m/Y H:i') }}</time>
                                     </span>
                                 @else
                                     <span>{{ __('administration.date_unavailable') }}</span>
