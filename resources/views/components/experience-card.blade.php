@@ -72,7 +72,7 @@
                 <dl class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-x-3 gap-y-2 border-t border-ink/15 pt-3 tabular-nums dark:border-zinc-700">
                     @foreach ($parameters as $parameter)
                         <div class="min-w-0">
-                            <dt class="text-xs text-ink-soft dark:text-zinc-400">{{ $parameter['label'] }}</dt>
+                            <dt class="text-xs text-ink-soft dark:text-zinc-400">{{ $parameter['label'] }}:</dt>
                             <dd class="font-bold text-ink dark:text-zinc-100">{{ $parameter['value'] }}</dd>
                         </div>
                     @endforeach
