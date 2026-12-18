@@ -167,7 +167,7 @@ new #[Title('Publicar experiencia')] class extends Component
 
 <div class="w-full min-w-0">
     <header class="mb-6 space-y-2">
-        <h1 class="text-[1.75rem] font-bold leading-tight tracking-tight text-ink sm:text-[2rem] dark:text-zinc-100">
+        <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-[2.75rem] dark:text-zinc-100">
             {{ __('Publicar experiencia') }}
         </h1>
 
@@ -196,7 +196,7 @@ new #[Title('Publicar experiencia')] class extends Component
                     wire:navigate
                     data-saved-edit-link
                     variant="primary"
-                    class="min-h-11 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
+                    class="min-h-11 [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
                 >
                     {{ __('Completar la experiencia') }}
                 </flux:button>
@@ -246,7 +246,7 @@ new #[Title('Publicar experiencia')] class extends Component
 
             {{-- Panel lateral (fijo en escritorio, debajo del formulario en pantallas angostas): pasos,
                  lo que se habilita después de guardar y la acción principal. --}}
-            <aside aria-labelledby="create-next-steps-heading" class="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:sticky xl:top-6 dark:border-zinc-700 dark:bg-zinc-800">
+            <aside aria-labelledby="create-next-steps-heading" class="min-w-0 rounded-2xl border border-night/[0.07] bg-white p-5 shadow-sm xl:sticky xl:top-6 dark:border-zinc-700 dark:bg-zinc-800">
                 <h2 id="create-next-steps-heading" class="text-lg font-bold leading-snug text-ink dark:text-zinc-100">
                     {{ __('Cómo se publica') }}
                 </h2>
@@ -292,7 +292,7 @@ new #[Title('Publicar experiencia')] class extends Component
 
                 {{-- SCRUM-216: el envío a revisión se hace desde la edición (las fotos se cargan después de guardar). --}}
                 <div class="mt-5 border-t border-slate-200 pt-4 dark:border-zinc-700" data-create-actions>
-                    <flux:button type="submit" variant="primary" class="min-h-11 w-full [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
+                    <flux:button type="submit" variant="primary" class="min-h-11 w-full [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
                         {{ __('Guardar borrador') }}
                     </flux:button>
                 </div>

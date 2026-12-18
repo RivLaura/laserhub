@@ -1,6 +1,7 @@
 @props([
     'sidebar' => false,
     'href' => null,
+    'inverse' => false,
 ])
 
 @php
@@ -20,7 +21,7 @@
         class="{{ $sidebar ? 'h-8 w-8' : 'h-10 w-10' }} shrink-0 object-contain"
     >
 
-    <span class="{{ $sidebar ? 'text-lg' : 'text-lg sm:text-[22px]' }} whitespace-nowrap font-bold leading-none tracking-tight text-ink dark:text-zinc-100">
+    <span class="{{ $sidebar ? 'text-lg' : 'text-lg sm:text-[22px]' }} whitespace-nowrap font-bold leading-none tracking-tight {{ $inverse ? 'text-white' : 'text-ink dark:text-zinc-100' }}">
         Comunidad Láser
     </span>
 </a>

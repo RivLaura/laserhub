@@ -24,7 +24,7 @@
                 wire:loading.attr="disabled"
                 data-action="edit"
                 :aria-label="__('category-management.edit').' '.$category['name']"
-                class="size-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
+                class="size-10 [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
             />
         </flux:tooltip>
     @endif

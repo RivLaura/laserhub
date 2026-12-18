@@ -221,11 +221,11 @@ new class extends Component
             $publishedAt = filled($revision['published_at'] ?? null)
                 ? \Illuminate\Support\Carbon::parse($revision['published_at'])->setTimezone(config('app.display_timezone'))->locale('es')
                 : null;
-            $card = 'min-w-0 rounded-[10px] border border-rule bg-white p-5 [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-800';
+            $card = 'min-w-0 rounded-3xl bg-paper p-6 sm:p-7 [overflow-wrap:anywhere] dark:bg-zinc-800';
         @endphp
 
-        <header class="space-y-3 border-b border-rule pb-5 [overflow-wrap:anywhere] dark:border-zinc-700">
-            <h1 id="community-experience-heading" class="font-display max-w-4xl text-3xl font-bold text-ink sm:text-[2.75rem] sm:leading-[1.05] dark:text-zinc-100">
+        <header class="space-y-4 pt-2 pb-4 [overflow-wrap:anywhere] sm:pt-6">
+            <h1 id="community-experience-heading" class="font-display max-w-5xl text-[clamp(2.25rem,5vw,4rem)] leading-[0.95] font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! dark:text-zinc-100">
                 {{ $revision['title'] }}
             </h1>
             @if ($author !== null || $publishedAt !== null)
@@ -254,14 +254,14 @@ new class extends Component
             @if ($tags !== [])
                 <ul role="list" class="flex flex-wrap gap-2" aria-label="Resumen de la experiencia">
                     @foreach ($tags as $tag)
-                        <li class="rounded-md border border-rule bg-white px-2.5 py-1 text-sm font-medium text-ink dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100">{{ $tag }}</li>
+                        <li class="rounded-full bg-paper px-3.5 py-1.5 text-sm font-medium text-night dark:bg-zinc-800 dark:text-zinc-100">{{ $tag }}</li>
                     @endforeach
                 </ul>
             @endif
         </header>
 
         {{-- Fotos e información técnica, lado a lado en pantallas anchas. --}}
-        <div class="grid gap-4 lg:grid-cols-2">
+        <div class="grid gap-5 lg:grid-cols-2">
             @php($photoCount = count($revision['photos']))
             <section
                 class="flex min-w-0 flex-col"
@@ -277,11 +277,11 @@ new class extends Component
                 <h2 id="community-experience-photos" class="sr-only">Fotografías</h2>
 
                 @if ($photoCount === 0)
-                    <div class="grid aspect-[4/3] flex-1 place-items-center rounded-[10px] border border-dashed border-slate-300 bg-paper dark:border-zinc-600 dark:bg-zinc-900">
+                    <div class="grid aspect-[4/3] flex-1 place-items-center rounded-3xl border border-dashed border-slate-300 bg-paper dark:border-zinc-600 dark:bg-zinc-900">
                         <p class="text-slate-600 dark:text-zinc-300">No se registraron fotografías.</p>
                     </div>
                 @else
-                    <div class="relative flex-1 overflow-hidden rounded-[10px] border border-rule bg-paper lg:min-h-64 dark:border-zinc-700 dark:bg-zinc-900">
+                    <div class="relative flex-1 overflow-hidden rounded-3xl bg-paper lg:min-h-64 dark:border-zinc-700 dark:bg-zinc-900">
                         @foreach ($revision['photos'] as $photo)
                             <figure
                                 wire:key="experience-photo-{{ $photo['id'] }}"
@@ -403,7 +403,7 @@ new class extends Component
                 @endif
             </section>
 
-            <section class="min-w-0 rounded-[10px] border border-rule bg-white px-5 py-4 [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="community-experience-technical">
+            <section class="min-w-0 rounded-3xl bg-paper px-6 py-5 sm:px-7 [overflow-wrap:anywhere] dark:bg-zinc-800" aria-labelledby="community-experience-technical">
                 <h2 id="community-experience-technical" class="text-lg font-semibold text-ink dark:text-zinc-100">Información técnica</h2>
 
                 @if ($technicalFields === [])
@@ -429,26 +429,26 @@ new class extends Component
         </div>
 
         {{-- Parámetros técnicos y configuraciones Hatch: siempre visibles, mitad y mitad. --}}
-        <div class="grid gap-4 lg:grid-cols-2">
-            <section class="{{ $card }} flex flex-col" aria-labelledby="community-experience-parameters">
-                <h2 id="community-experience-parameters" class="flex items-center gap-2 text-lg font-semibold text-ink dark:text-zinc-100">
-                    <flux:icon.adjustments-horizontal class="size-5 shrink-0 text-slate-400 dark:text-zinc-500" aria-hidden="true" />
+        <div class="grid gap-5 lg:grid-cols-2">
+            <section class="flex min-w-0 flex-col rounded-3xl bg-night p-6 text-white sm:p-7 [overflow-wrap:anywhere]" aria-labelledby="community-experience-parameters">
+                <h2 id="community-experience-parameters" class="flex items-center gap-2 text-lg font-semibold text-white">
+                    <flux:icon.adjustments-horizontal class="size-5 shrink-0 text-beam-300" aria-hidden="true" />
                     Parámetros técnicos
                 </h2>
                 {{-- Hoja de parámetros: celdas separadas por filetes, valor grande con cifras tabulares. --}}
-                <dl class="mt-4 grid flex-1 content-start gap-px overflow-hidden rounded-md border border-rule bg-rule sm:grid-cols-2 xl:grid-cols-3 dark:border-zinc-700 dark:bg-zinc-700">
+                <dl class="mt-5 grid flex-1 content-start gap-px overflow-hidden rounded-2xl bg-white/10 sm:grid-cols-2 xl:grid-cols-3">
                     @forelse ($technicalParameters as $parameter)
                         {{-- El estilo del valor va en el contenedor: el <dd> del valor queda sin atributos. --}}
-                        <div wire:key="technical-parameter-{{ $parameter['id'] }}" class="font-display min-w-0 bg-white px-4 py-3 text-[1.75rem] leading-tight font-semibold text-ink tabular-nums dark:bg-zinc-800 dark:text-zinc-100">
-                            <dt class="mb-0.5 font-sans text-sm font-normal tracking-normal text-slate-600 [font-stretch:100%] dark:text-zinc-400">{{ $parameter['name'] }}</dt>
+                        <div wire:key="technical-parameter-{{ $parameter['id'] }}" class="font-display min-w-0 bg-night px-5 py-4 text-[2.25rem] leading-tight font-bold text-white tabular-nums [font-stretch:80%]">
+                            <dt class="mb-1 font-sans text-sm font-normal tracking-normal text-white/55 [font-stretch:100%]">{{ $parameter['name'] }}</dt>
                             {{-- Sin @if dentro del <dd>: Livewire agregaría marcadores y los tests esperan <dd>Sí</dd> exacto. --}}
-                            <dd>{{ $parameter['display_value'] }}{!! $parameter['display_unit'] !== null ? ' <span class="text-base font-medium text-slate-500 dark:text-zinc-400">'.e($parameter['display_unit']).'</span>' : '' !!}</dd>
+                            <dd>{{ $parameter['display_value'] }}{!! $parameter['display_unit'] !== null ? ' <span class="text-base font-medium text-beam-300">'.e($parameter['display_unit']).'</span>' : '' !!}</dd>
                             @if (filled($parameter['observation']))
-                                <dd class="mt-1 whitespace-pre-wrap font-sans text-sm font-normal tracking-normal text-slate-600 [font-stretch:100%] dark:text-zinc-400">{{ $parameter['observation'] }}</dd>
+                                <dd class="mt-1 whitespace-pre-wrap font-sans text-sm font-normal tracking-normal text-white/55 [font-stretch:100%]">{{ $parameter['observation'] }}</dd>
                             @endif
                         </div>
                     @empty
-                        <div class="col-span-full bg-white p-4 text-center text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">
+                        <div class="col-span-full bg-night p-4 text-center text-white/70">
                             <dt class="sr-only">Estado</dt><dd>No se registraron parámetros técnicos.</dd>
                         </div>
                     @endforelse
@@ -462,7 +462,7 @@ new class extends Component
                 </h2>
                 <div class="mt-4 grid flex-1 gap-3">
                     @forelse ($revision['hatch_configurations'] as $configuration)
-                        <section wire:key="hatch-configuration-{{ $configuration['id'] }}" class="min-w-0 rounded-md border border-rule p-4 dark:border-zinc-700">
+                        <section wire:key="hatch-configuration-{{ $configuration['id'] }}" class="min-w-0 rounded-2xl bg-white p-4 dark:bg-zinc-900">
                             <h3 class="font-semibold text-ink dark:text-zinc-100">{{ $configuration['name'] }}</h3>
                             @if (filled($configuration['observation']))
                                 <p class="whitespace-pre-wrap text-sm text-slate-600 dark:text-zinc-400">{{ $configuration['observation'] }}</p>
@@ -479,7 +479,7 @@ new class extends Component
                             </dl>
                         </section>
                     @empty
-                        <p class="grid place-items-center rounded-lg border border-dashed border-slate-300 p-4 text-center text-slate-600 dark:border-zinc-600 dark:text-zinc-300">No se registraron configuraciones Hatch.</p>
+                        <p class="grid place-items-center rounded-2xl border border-dashed border-night/15 p-4 text-center text-slate-600 dark:border-zinc-600 dark:text-zinc-300">No se registraron configuraciones Hatch.</p>
                     @endforelse
                 </div>
             </section>
@@ -510,7 +510,7 @@ new class extends Component
             <button
                 type="button"
                 x-on:click="navigator.share ? navigator.share({ title, url }).catch(() => {}) : navigator.clipboard.writeText(url).then(() => { copied = true; setTimeout(() => copied = false, 2500) })"
-                class="inline-flex min-h-11 items-center gap-2 rounded-md border border-brand px-4 text-sm font-semibold text-brand hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:border-brand-300 dark:text-brand-300 dark:hover:bg-zinc-800"
+                class="inline-flex min-h-11 items-center gap-2 rounded-full border border-night/15 px-5 text-sm font-semibold text-night transition-colors hover:border-night/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:border-brand-300 dark:text-brand-300 dark:hover:bg-zinc-800"
             >
                 <flux:icon.share class="size-4" aria-hidden="true" />
                 Compartir experiencia
@@ -519,14 +519,15 @@ new class extends Component
         </div>
 
         @guest
-            <aside aria-labelledby="community-experience-join" class="rounded-[10px] border border-ink bg-ink p-6 text-white dark:border-zinc-600 dark:bg-zinc-800">
-                <h2 id="community-experience-join" class="font-display text-xl font-bold">¿Tenés tus propios parámetros?</h2>
-                <p class="mt-1 max-w-2xl text-slate-200 dark:text-zinc-300">Creá una cuenta para publicar tus experiencias, guardar versiones y consultar al asistente de la comunidad.</p>
-                <div class="mt-3 flex flex-wrap gap-3">
+            <aside aria-labelledby="community-experience-join" class="relative isolate overflow-hidden rounded-3xl bg-night p-8 text-white sm:p-12">
+                <div aria-hidden="true" class="pointer-events-none absolute -right-20 -bottom-24 -z-10 size-96 rounded-full bg-beam/35 blur-[100px]"></div>
+                <h2 id="community-experience-join" class="font-display text-[clamp(1.75rem,3vw,2.5rem)] leading-none font-extrabold tracking-[-0.02em] [font-stretch:80%]!">¿Tenés tus propios parámetros?</h2>
+                <p class="mt-3 max-w-xl text-white/70">Creá una cuenta para publicar tus experiencias, guardar versiones y consultar al asistente de la comunidad.</p>
+                <div class="mt-8 flex flex-wrap gap-3">
                     @if (Route::has('register'))
-                        <a href="{{ route('register') }}" class="inline-flex min-h-11 items-center justify-center rounded-md bg-white px-4 py-2 font-semibold text-ink hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam-200">Crear una cuenta</a>
+                        <a href="{{ route('register') }}" class="inline-flex min-h-11 items-center justify-center rounded-full bg-white px-6 py-2 font-semibold text-night transition-colors hover:bg-beam-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam-200">Crear una cuenta</a>
                     @endif
-                    <a href="{{ route('login') }}" class="inline-flex min-h-11 items-center justify-center rounded-md border border-white/40 px-4 py-2 font-semibold text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam-200">Iniciar sesión</a>
+                    <a href="{{ route('login') }}" class="inline-flex min-h-11 items-center justify-center rounded-full border border-white/25 px-6 py-2 font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam-200">Iniciar sesión</a>
                 </div>
             </aside>
         @endguest

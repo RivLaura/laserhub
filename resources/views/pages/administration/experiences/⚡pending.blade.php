@@ -195,7 +195,7 @@ new class extends Component
                                 :href="route('administration.experiences.review', ['experience' => $row['experience_id'], 'revision' => $row['revision_id']])"
                                 wire:navigate
                                 variant="primary"
-                                class="min-h-11 w-full [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam @min-[52rem]:w-auto dark:focus-visible:outline-beam-200"
+                                class="min-h-11 w-full [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam @min-[52rem]:w-auto dark:focus-visible:outline-beam-200"
                             >
                                 {{ __('administration.experiences.review.action') }}
                             </flux:button>

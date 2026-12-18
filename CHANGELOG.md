@@ -17,6 +17,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Cambiado
 
+- Rediseño completo de la interfaz (v3): portada oscura a pantalla completa con el título que se graba con un haz láser al cargar y la matriz de prueba que se quema celda por celda; secciones con más aire y sin cajas, conversación de ejemplo del asistente, cinta de materiales con pausa y preguntas frecuentes que se despliegan. Encabezado y pie públicos en el azul noche de la marca, fichas del catálogo sin marco, detalle con los parámetros técnicos en un panel oscuro, inicio de sesión con la foto de la máquina, barra lateral oscura en el panel, botones en forma de píldora y títulos condensados en toda la app. Las animaciones se apagan con movimiento reducido.
 - Rediseño visual: tipografía Archivo (títulos semicondensados, cifras tabulares), paleta con nombres de marca en el tema (`ink`, `brand`, `beam`, `paper`, `rule`) y botones primarios de Flux en el azul de la marca. La portada suma una matriz de prueba de potencia × velocidad junto a la foto, secciones alineadas a la izquierda y preguntas frecuentes en lista. Las fichas del catálogo muestran material y tipo de trabajo en celdas, el detalle presenta los parámetros técnicos como hoja de valores grandes, y el inicio de sesión pasa a dos columnas.
 
 ### Mantenimiento

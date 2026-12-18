@@ -250,7 +250,7 @@ new #[Title('Editar experiencia')] class extends Component
             {{ __('Volver a la experiencia') }}
         </a>
 
-        <h1 class="text-[1.75rem] font-bold leading-tight tracking-tight text-ink sm:text-[2rem] dark:text-zinc-100">
+        <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-[2.75rem] dark:text-zinc-100">
             {{ $isCorrection ? __('Corregir experiencia') : __('Editar experiencia') }}
         </h1>
 
@@ -315,7 +315,7 @@ new #[Title('Editar experiencia')] class extends Component
             @endif
 
             @if ($canSubmit)
-                <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="submission-panel-heading" data-submission-panel>
+                <section class="rounded-2xl border border-night/[0.07] bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="submission-panel-heading" data-submission-panel>
                     <h2 id="submission-panel-heading" class="font-bold text-ink dark:text-zinc-100">
                         {{ $isCorrection ? __('Para reenviar') : __('Para enviar') }}
                     </h2>
@@ -339,7 +339,7 @@ new #[Title('Editar experiencia')] class extends Component
                     </ul>
                     <p class="mt-2 text-xs text-[#475569] dark:text-zinc-400">{{ __('Guardá cada sección antes de enviar: lo que no se guardó no se envía.') }}</p>
 
-                    <div class="mt-3 [--color-accent:#3156A3] [--color-accent-foreground:white]">
+                    <div class="mt-3 [--color-accent:var(--color-night)] [--color-accent-foreground:white]">
                         <livewire:experience-form.submission
                             :experience-id="$experienceId"
                             :revision-id="$revisionId"
@@ -406,7 +406,7 @@ new #[Title('Editar experiencia')] class extends Component
                     />
 
                     <div class="flex justify-end">
-                        <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
+                        <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
                             {{ __('Guardar parámetros') }}
                         </flux:button>
                     </div>
@@ -461,7 +461,7 @@ new #[Title('Editar experiencia')] class extends Component
                     />
 
                     <div class="flex justify-end">
-                        <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
+                        <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
                             {{ __('Guardar configuraciones Hatch') }}
                         </flux:button>
                     </div>
