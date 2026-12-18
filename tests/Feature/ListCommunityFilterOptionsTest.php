@@ -5,7 +5,6 @@ use App\Models\Category;
 use App\Models\Material;
 use App\Models\User;
 use App\Models\WorkType;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 test('allows verified and unverified users without write permissions', function (bool $verified) {
@@ -24,9 +23,13 @@ test('allows verified and unverified users without write permissions', function 
         ->and($options['materials'])->not->toBe($options['work_types']);
 })->with([true, false]);
 
-test('rejects guests', function () {
-    expect(fn () => app(ListCommunityFilterOptions::class)->execute(null))
-        ->toThrow(AuthorizationException::class);
+test('returns active options to guests for the public catalog', function () {
+    Material::create(['name' => 'Vidrio', 'active' => true]);
+    Material::create(['name' => 'Oculto', 'active' => false]);
+
+    $options = app(ListCommunityFilterOptions::class)->execute(null);
+
+    expect($options['materials']->pluck('name')->all())->toBe(['Vidrio']);
 });
 
 test('returns only active options in stable order through read-only queries', function () {
