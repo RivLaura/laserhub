@@ -480,12 +480,12 @@ new class extends Component
 
                 {{-- v1.2: filtros por rango sobre los parámetros reconocidos. --}}
                 <details open class="group mt-3 border-t border-slate-200 pt-3 dark:border-zinc-700">
-                    <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md font-semibold text-[#172554] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-zinc-100 dark:focus-visible:outline-[#C4B5FD] [&::-webkit-details-marker]:hidden">
+                    <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-zinc-100 dark:focus-visible:outline-beam-200 [&::-webkit-details-marker]:hidden">
                         <span class="flex items-center gap-2">
-                            <flux:icon.adjustments-vertical class="size-5 shrink-0 text-[#6838AA] dark:text-[#C4B5FD]" aria-hidden="true" />
+                            <flux:icon.adjustments-vertical class="size-5 shrink-0 text-beam-700 dark:text-beam-200" aria-hidden="true" />
                             {{ __('experiences.community_filter_parameters') }}
                         </span>
-                        <flux:icon.chevron-down class="size-4 shrink-0 text-[#6838AA] transition group-open:rotate-180 dark:text-[#C4B5FD]" aria-hidden="true" />
+                        <flux:icon.chevron-down class="size-4 shrink-0 text-beam-700 transition group-open:rotate-180 dark:text-beam-200" aria-hidden="true" />
                     </summary>
 
                     <div class="space-y-4">
@@ -508,7 +508,7 @@ new class extends Component
                                     <div class="flex gap-3 text-sm text-[#334155] dark:text-zinc-300">
                                         @foreach (['%', 'W'] as $choice)
                                             <label class="flex min-h-9 cursor-pointer items-center gap-1.5">
-                                                <input type="radio" name="powerUnit" value="{{ $choice }}" wire:model.live="powerUnit" class="size-4 accent-[#6838AA] dark:accent-[#C4B5FD]">
+                                                <input type="radio" name="powerUnit" value="{{ $choice }}" wire:model.live="powerUnit" class="size-4 accent-beam-700 dark:accent-beam-200">
                                                 {{ $choice }}
                                             </label>
                                         @endforeach
@@ -525,7 +525,7 @@ new class extends Component
                                                 autocomplete="off"
                                                 wire:model.live.debounce.500ms="ranges.{{ $kind->value }}.{{ $bound }}"
                                                 @if ($rangeError !== '') aria-invalid="true" @endif
-                                                class="mt-0.5 block min-h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-[#172554] focus-visible:outline-2 focus-visible:outline-[#8050C7] dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100"
+                                                class="mt-0.5 block min-h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-beam dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100"
                                             >
                                         </label>
                                     @endforeach
@@ -614,7 +614,7 @@ new class extends Component
                                 wire:click="toggleCompare({{ $experience->id }})"
                                 aria-pressed="{{ $selectedForCompare ? 'true' : 'false' }}"
                                 @disabled(! $selectedForCompare && count($compareIds) >= 3)
-                                class="inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] disabled:cursor-not-allowed disabled:opacity-50 {{ $selectedForCompare ? 'border-[#6838AA] bg-[#F5F3FC] text-[#6838AA] dark:border-[#C4B5FD] dark:bg-zinc-700 dark:text-[#C4B5FD]' : 'border-slate-300 text-[#334155] hover:bg-slate-100 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-700' }}"
+                                class="inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam disabled:cursor-not-allowed disabled:opacity-50 {{ $selectedForCompare ? 'border-beam bg-beam-50 text-beam-800 dark:border-beam-200 dark:bg-zinc-700 dark:text-beam-200' : 'border-rule text-ink hover:bg-paper dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-700' }}"
                             >
                                 <flux:icon :name="$selectedForCompare ? 'check' : 'scale'" class="size-4" aria-hidden="true" />
                                 {{ $selectedForCompare ? 'En comparación' : 'Comparar' }}
@@ -642,7 +642,7 @@ new class extends Component
     </div>
 
     @if ($compareIds !== [])
-        <div role="region" aria-label="Comparación" class="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#6838AA] bg-white p-3 shadow-lg dark:border-[#C4B5FD] dark:bg-zinc-800">
+        <div role="region" aria-label="Comparación" class="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-ink bg-white p-3 shadow-lg dark:border-beam-200 dark:bg-zinc-800">
             <p class="text-sm text-[#334155] dark:text-zinc-200">
                 {{ count($compareIds) }} de 3 experiencias elegidas para comparar.
                 @if (count($compareIds) < 2)

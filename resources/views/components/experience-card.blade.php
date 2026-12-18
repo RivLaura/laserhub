@@ -44,8 +44,9 @@
             </a>
         </h2>
 
+        <div class="mt-auto">
         @if ($material || $workType)
-            <dl class="mt-auto grid grid-cols-2 border-t border-rule text-sm dark:border-zinc-700">
+            <dl class="grid grid-cols-2 border-t border-rule text-sm dark:border-zinc-700">
                 @if ($material)
                     <div @class(['min-w-0 px-4 py-2.5', 'col-span-2' => ! $workType])>
                         <dt class="text-xs text-slate-500 dark:text-zinc-400">Material base</dt>
@@ -64,18 +65,20 @@
 
         {{-- v1.2: parámetros reconocidos (potencia, velocidad…), en su unidad canónica. --}}
         @if ($parameters !== [])
-            <dl class="flex flex-wrap gap-1.5 text-xs">
+            <dl class="flex flex-wrap gap-x-4 gap-y-1 border-t border-rule px-4 py-2.5 text-sm tabular-nums dark:border-zinc-700">
                 @foreach ($parameters as $parameter)
-                    <div class="rounded-md bg-[#F5F3FC] px-2 py-1 text-[#4c2a85] dark:bg-zinc-700 dark:text-zinc-100">
+                    <div class="text-slate-500 dark:text-zinc-400">
                         <dt class="inline">{{ $parameter['label'] }}:</dt>
-                        <dd class="inline font-semibold">{{ $parameter['value'] }}</dd>
+                        <dd class="inline font-semibold text-ink dark:text-zinc-100">{{ $parameter['value'] }}</dd>
                     </div>
                 @endforeach
             </dl>
         @endif
 
+        {{-- Las acciones quedan por encima del enlace que cubre toda la ficha. --}}
         @if (! $slot->isEmpty())
-            <div class="pt-1">{{ $slot }}</div>
+            <div class="relative z-10 px-4 pb-4 @if ($parameters === []) pt-3 border-t border-rule dark:border-zinc-700 @endif">{{ $slot }}</div>
         @endif
+        </div>
     </div>
 </article>
