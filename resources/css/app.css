@@ -432,7 +432,7 @@ select:focus[data-flux-control] {
     animation:
         engrave 0.55s cubic-bezier(0.55, 0, 0.45, 1) forwards,
         engrave-cool 1.4s ease-out forwards;
-    animation-delay: calc(var(--i, 0) * 0.11s + 0.35s);
+    animation-delay: calc(var(--i, 0) * 0.09s + 3.9s);
 }
 
 .is-engraving .engrave::after {
@@ -449,7 +449,7 @@ select:focus[data-flux-control] {
     opacity: 0;
     pointer-events: none;
     animation: beam-sweep 0.55s cubic-bezier(0.55, 0, 0.45, 1) forwards;
-    animation-delay: calc(var(--i, 0) * 0.11s + 0.35s);
+    animation-delay: calc(var(--i, 0) * 0.09s + 3.9s);
 }
 
 @keyframes engrave {
@@ -465,6 +465,158 @@ select:focus[data-flux-control] {
     0% { left: 0; opacity: 1; }
     90% { opacity: 1; }
     100% { left: 100%; opacity: 0; }
+}
+
+/* Área de grabado de la portada: el riel del eje X con su regla y el cabezal que recorre cada línea. */
+:root {
+    --burn-step: 0.85s;   /* lo que tarda el cabezal en recorrer una línea */
+    --burn-start: 0.4s;
+}
+
+.laser-rail {
+    height: 14px;
+    border-radius: 3px;
+    background:
+        repeating-linear-gradient(90deg, rgb(255 255 255 / 0.55) 0 1px, transparent 1px 10px) left 0 bottom 0 / 100% 4px no-repeat,
+        repeating-linear-gradient(90deg, rgb(255 255 255 / 0.8) 0 1px, transparent 1px 50px) left 0 bottom 0 / 100% 7px no-repeat,
+        linear-gradient(180deg, #3B434B, var(--color-grafito));
+    box-shadow: 0 2px 0 rgb(28 33 38 / 0.25);
+}
+
+/* Cabezal estacionado: solo se ve con movimiento reducido, cuando no hay recorrido. */
+.laser-parked {
+    display: none;
+}
+
+.burn-line {
+    position: relative;
+    display: block;
+    width: fit-content;
+    white-space: nowrap;
+}
+
+.burn-text {
+    display: block;
+    clip-path: inset(-0.25em 100% -0.25em 0);
+    animation:
+        engrave var(--burn-step) linear forwards,
+        burn-cool 1.6s ease-out forwards;
+    animation-delay: calc(var(--i, 0) * var(--burn-step) + var(--burn-start));
+}
+
+@keyframes burn-cool {
+    0% { color: var(--color-ventana); text-shadow: 0 0 18px rgb(255 91 20 / 0.75), 0 0 2px #FFD2BC; }
+    35% { color: #C4501C; text-shadow: 0 0 8px rgb(255 91 20 / 0.35); }
+    100% { text-shadow: 0 0 0 transparent; }
+}
+
+/* Cabezal: el carro va sobre el riel y el haz baja hasta la mitad de la línea que graba. */
+.laser-head {
+    position: absolute;
+    top: calc(-1 * var(--to-rail, 0px) - 14px);
+    bottom: 48%;
+    left: 0;
+    width: 0;
+    opacity: 0;
+    pointer-events: none;
+    animation:
+        head-move var(--burn-step) linear forwards,
+        head-show var(--burn-step) linear;
+    animation-delay: calc(var(--i, 0) * var(--burn-step) + var(--burn-start));
+}
+
+.burn-line.is-last .laser-head {
+    animation:
+        head-move var(--burn-step) linear forwards,
+        head-park 0.6s ease-out forwards;
+    animation-delay: calc(var(--i, 0) * var(--burn-step) + var(--burn-start));
+}
+
+/* Carro con el lente naranja. */
+.laser-head::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: -15px;
+    width: 30px;
+    height: 26px;
+    border-radius: 4px;
+    background:
+        radial-gradient(circle at 50% 78%, var(--color-ventana) 0 3px, transparent 4px),
+        linear-gradient(180deg, #4A535C, #2A3036);
+    box-shadow: 0 3px 6px rgb(28 33 38 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2);
+}
+
+/* Haz: una línea fina que termina en un punto de luz con chispas. */
+.laser-head::after {
+    content: '';
+    position: absolute;
+    top: 20px;
+    bottom: 0;
+    left: -1px;
+    width: 2px;
+    background: linear-gradient(180deg, rgb(255 91 20 / 0.15), var(--color-ventana));
+    box-shadow: 0 0 6px 1px rgb(255 91 20 / 0.55);
+    animation: beam-flicker 0.09s steps(2) infinite;
+}
+
+/* Punto de quemado donde el haz toca la letra, con chispas que titilan. */
+.laser-head > i {
+    position: absolute;
+    bottom: -5px;
+    left: -5px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 6px 3px var(--color-ventana), 0 0 22px 8px rgb(255 91 20 / 0.55), 7px -5px 0 -3px #FFD2BC, -6px -7px 0 -3px #FF8A57;
+    animation: spark 0.12s steps(2) infinite;
+}
+
+.burn-line.is-last .laser-head > i {
+    animation:
+        spark 0.12s steps(2) infinite,
+        beam-off 0.25s ease-out forwards;
+    animation-delay: 0s, calc((var(--i, 0) + 1) * var(--burn-step) + var(--burn-start));
+}
+
+@keyframes spark {
+    0% { box-shadow: 0 0 6px 3px var(--color-ventana), 0 0 22px 8px rgb(255 91 20 / 0.55), 7px -5px 0 -3px #FFD2BC, -6px -7px 0 -3px #FF8A57; }
+    100% { box-shadow: 0 0 8px 4px var(--color-ventana), 0 0 28px 10px rgb(255 91 20 / 0.45), -8px -4px 0 -3px #FFD2BC, 5px -9px 0 -3px #FF8A57; }
+}
+
+.burn-line.is-last .laser-head::after {
+    animation:
+        beam-flicker 0.09s steps(2) infinite,
+        beam-off 0.25s ease-out forwards;
+    animation-delay: 0s, calc((var(--i, 0) + 1) * var(--burn-step) + var(--burn-start));
+}
+
+@keyframes beam-off {
+    to { opacity: 0; box-shadow: none; }
+}
+
+@keyframes head-move {
+    from { left: 0; }
+    to { left: 100%; }
+}
+
+@keyframes head-show {
+    0%, 100% { opacity: 1; }
+}
+
+/* Al terminar la última línea el haz se apaga y el carro queda quieto sobre el riel. */
+@keyframes head-park {
+    0%, 100% { opacity: 1; }
+}
+
+.burn-line.is-last .laser-head {
+    opacity: 0;
+}
+
+@keyframes beam-flicker {
+    0% { opacity: 1; filter: drop-shadow(0 0 4px #FF5B14); }
+    100% { opacity: 0.75; filter: drop-shadow(0 0 9px #FF8A57); }
 }
 
 /* Placa de parámetros: chapa de aluminio con los valores grabados, como la etiqueta de una muestra. */
@@ -600,6 +752,22 @@ select:focus[data-flux-control] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .burn-text { animation: none !important; clip-path: none; }
+    .laser-head { display: none; }
+    .laser-parked {
+        display: block;
+        position: absolute;
+        top: -6px;
+        right: 12%;
+        width: 30px;
+        height: 26px;
+        border-radius: 4px;
+        background:
+            radial-gradient(circle at 50% 78%, var(--color-ventana) 0 3px, transparent 4px),
+            linear-gradient(180deg, #4A535C, #2A3036);
+        box-shadow: 0 3px 6px rgb(28 33 38 / 0.35);
+    }
+
     .is-engraving .engrave > span,
     .is-engraving .engrave::after,
     .track-line::after {

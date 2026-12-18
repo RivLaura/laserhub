@@ -159,9 +159,40 @@
             --}}
             <section id="inicio" aria-labelledby="titulo-principal" class="pb-6">
                 <div class="mx-auto grid max-w-[88rem] gap-x-12 gap-y-8 px-5 pt-8 pb-10 sm:px-8 lg:grid-cols-[minmax(0,1fr)_25rem] lg:items-end lg:pt-14 lg:pb-14">
-                    <h1 id="titulo-principal" class="max-w-[13ch] font-display text-balance text-[clamp(2.5rem,6.4vw,5.75rem)] leading-[0.92] font-extrabold text-grafito [font-stretch:112%]!">
-                        ¿Con qué potencia y velocidad lo hago?
-                    </h1>
+                    {{--
+                        Área de trabajo de la máquina: un riel con regla en milímetros y, al cargar, el cabezal
+                        graba el título línea por línea. Las letras salen naranjas y se enfrían a grafito.
+                        El texto completo queda para lectores de pantalla; las líneas animadas se ocultan.
+                    --}}
+                    <div id="area-de-grabado" class="laser-stage relative min-w-0 pt-14 sm:pt-16">
+                        <div aria-hidden="true" class="laser-rail absolute inset-x-0 top-0">
+                            <span class="laser-parked"></span>
+                        </div>
+                        <h1 id="titulo-principal" class="font-display text-[clamp(2.5rem,6.4vw,5.75rem)] leading-[0.95] font-extrabold text-grafito [font-stretch:112%]!">
+                            <span class="sr-only">¿Con qué potencia y velocidad lo hago?</span>
+                            <span aria-hidden="true">
+                                @foreach (['¿Con qué', 'potencia y', 'velocidad', 'lo hago?'] as $line)
+                                    <span @class(['burn-line', 'is-last' => $loop->last]) style="--i: {{ $loop->index }}"><span class="burn-text">{{ $line }}</span><span class="laser-head"><i></i></span></span>
+                                @endforeach
+                            </span>
+                        </h1>
+                    </div>
+                    <script>
+                        (() => {
+                            // Distancia de cada línea al riel, para que el haz baje desde el cabezal hasta la letra.
+                            const stage = document.getElementById('area-de-grabado');
+                            const rail = stage.querySelector('.laser-rail');
+                            const place = () => {
+                                const railBottom = rail.getBoundingClientRect().bottom;
+                                stage.querySelectorAll('.burn-line').forEach((line) => {
+                                    line.style.setProperty('--to-rail', (line.getBoundingClientRect().top - railBottom) + 'px');
+                                });
+                            };
+                            place();
+                            document.fonts?.ready.then(place);
+                            window.addEventListener('resize', place);
+                        })();
+                    </script>
                     <div class="max-w-md lg:pb-2">
                         <p class="text-lg leading-relaxed">
                             Elegí el material. Vas a ver lo que le funcionó a otras personas de la comunidad: con qué máquina, a qué potencia, a qué velocidad y cómo quedó.
