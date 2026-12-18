@@ -1,40 +1,65 @@
 <!DOCTYPE html>
-<html lang="es" class="scroll-pt-20 bg-night">
+<html lang="es" class="scroll-pt-20 bg-chapa">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Consultá y compartí experiencias documentadas sobre trabajos láser.">
-    <meta name="theme-color" content="#0C1430">
+    <meta name="description" content="Parámetros de corte, grabado y marcado láser que ya le funcionaron a la comunidad, material por material.">
+    <meta name="theme-color" content="#F4F5F5">
     @include('partials.title', ['pageTitle' => null])
     @include('partials.icons')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body class="bg-white font-sans text-slate-600 antialiased">
+<body class="bg-chapa font-sans text-grafito-700 antialiased">
     @php
         $isAuthenticated = auth()->check();
         $accountUrl = $isAuthenticated ? route('dashboard') : route('register');
         $accountLabel = $isAuthenticated ? 'Ir al panel' : 'Crear una cuenta';
-        // Botones: sólido sobre fondo oscuro, sólido sobre fondo claro y contorno sobre fondo oscuro.
-        $buttonOnDark = 'inline-flex min-h-12 items-center justify-center rounded-full bg-white px-6 py-3 text-center font-semibold text-night transition-colors hover:bg-beam-100';
-        $buttonOnLight = 'inline-flex min-h-12 items-center justify-center rounded-full bg-night px-6 py-3 text-center font-semibold text-white transition-colors hover:bg-brand';
-        $ghostOnDark = 'inline-flex min-h-12 items-center justify-center rounded-full border border-white/25 px-6 py-3 text-center font-semibold text-white transition-colors hover:border-white/60 hover:bg-white/5';
-        $sectionTitle = 'font-display text-[clamp(2.25rem,4.5vw,3.5rem)] leading-[1] font-bold tracking-[-0.025em] text-night [font-stretch:80%]!';
+        $catalogUrl = route('community.experiences.index');
+        $sectionTitle = 'font-display text-[clamp(1.875rem,3.4vw,2.75rem)] leading-[1.04] font-bold text-grafito';
+
+        // Muestrario: el orden y las fotos son fijos; las cifras y los enlaces salen del catálogo real.
+        $materialSamples = [
+            ['Madera', 'madera', 'Muestra cuadrada de madera maciza clara con un pequeño diseño de montañas grabado con láser'],
+            ['MDF', 'mdf', 'Placa cuadrada de MDF de canto liso sobre una mesa de taller'],
+            ['Cartón', 'carton', 'Plancha cuadrada de cartón corrugado marrón con el canto ondulado visible'],
+            ['Papel', 'papel', 'Hoja cuadrada de papel blanco grueso con textura'],
+            ['Corcho', 'corcho', 'Plancha cuadrada de corcho natural granulado'],
+            ['Acrílico', 'acrilico', 'Placa cuadrada de acrílico transparente con cantos pulidos'],
+            ['Goma', 'goma', 'Lámina cuadrada de goma negra mate'],
+            ['Metal', 'metal', 'Chapa cuadrada de acero inoxidable cepillado'],
+            ['Vidrio', 'vidrio', 'Placa cuadrada de vidrio transparente con canto verdoso'],
+            ['Cerámica', 'ceramica', 'Azulejo cuadrado de cerámica blanca esmaltada'],
+            ['Piedra', 'piedra', 'Laja cuadrada de pizarra negra con bordes irregulares'],
+            ['Cuero', 'cuero', 'Retazo cuadrado de cuero natural color suela'],
+            ['Tela', 'tela', 'Retazo cuadrado de tela de jean con bordes deshilachados'],
+        ];
+        $catalogMaterials = collect($catalog['materials'] ?? [])->keyBy('slug');
+        $catalogWorkTypes = collect($catalog['work_types'] ?? [])->keyBy('slug');
+        $countLabel = static fn (?int $count): string => match (true) {
+            $count === null => 'Ver en el catálogo',
+            $count === 0 => 'Sin experiencias todavía',
+            $count === 1 => '1 experiencia',
+            default => $count.' experiencias',
+        };
+        $filterUrl = static fn (string $key, ?array $entry): string => $entry === null
+            ? route('community.experiences.index')
+            : route('community.experiences.index', [$key => $entry['id']]);
     @endphp
 
-    <div class="[&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-4 [&_a:focus-visible]:outline-beam [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-4 [&_button:focus-visible]:outline-beam [&_summary:focus-visible]:outline-2 [&_summary:focus-visible]:outline-offset-4 [&_summary:focus-visible]:outline-beam">
-        <a href="#contenido" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-[60] focus:bg-white focus:px-4 focus:py-3 focus:text-ink">
+    <div class="[&_a:focus-visible]:outline-3 [&_a:focus-visible]:outline-offset-3 [&_a:focus-visible]:outline-ventana [&_button:focus-visible]:outline-3 [&_button:focus-visible]:outline-offset-3 [&_button:focus-visible]:outline-ventana [&_summary:focus-visible]:outline-3 [&_summary:focus-visible]:outline-offset-3 [&_summary:focus-visible]:outline-ventana">
+        <a href="#contenido" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-[60] focus:bg-white focus:px-4 focus:py-3 focus:text-grafito">
             Saltar al contenido principal
         </a>
 
-        <header id="encabezado-publico" class="sticky top-0 z-50 border-b border-white/10 bg-night/95 text-white/75 backdrop-blur-md">
-            <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 py-3 sm:px-8 lg:gap-x-6">
-                <a href="#inicio" class="inline-flex min-h-11 min-w-0 items-center gap-3 font-semibold text-white">
-                    <img src="{{ asset('images/comunidad-laser-simbolo.png') }}" alt="" width="36" height="36" class="size-8 shrink-0 object-contain">
+        <header id="encabezado-publico" class="relative z-50 text-grafito">
+            <div class="mx-auto flex max-w-[88rem] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 py-4 sm:px-8 lg:gap-x-10">
+                <a href="#inicio" class="inline-flex min-h-11 min-w-0 items-center gap-3 text-[1.0625rem] font-semibold tracking-[-0.01em]">
+                    <img src="{{ asset('images/comunidad-laser-simbolo.png') }}" alt="" width="36" height="36" class="size-9 shrink-0 object-contain">
                     <span>Comunidad Láser</span>
                 </a>
 
-                <button type="button" hidden aria-label="Abrir menú" aria-expanded="false" aria-controls="navegacion-publica" class="group grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-white/20 text-white hover:bg-white/10 lg:hidden">
+                <button type="button" hidden aria-label="Abrir menú" aria-expanded="false" aria-controls="navegacion-publica" class="group grid size-11 shrink-0 cursor-pointer place-items-center rounded-md bg-white text-grafito shadow-[0_0_0_1px_rgb(28_33_38/0.14)] lg:hidden">
                     <svg aria-hidden="true" class="size-6 group-aria-expanded:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
                         <path d="M4 8h16M4 16h16" />
                     </svg>
@@ -43,22 +68,21 @@
                     </svg>
                 </button>
 
-                <div id="navegacion-publica" class="w-full lg:contents">
-                    <nav aria-label="Navegación principal" class="w-full max-lg:border-t max-lg:border-white/10 max-lg:pt-2 lg:w-auto">
-                        <ul class="flex flex-wrap gap-x-7 text-sm max-lg:flex-col">
-                            <li><a href="#plataforma" class="inline-flex min-h-11 items-center transition-colors hover:text-white max-lg:w-full">Plataforma</a></li>
-                            <li><a href="#trabajos" class="inline-flex min-h-11 items-center transition-colors hover:text-white max-lg:w-full">Trabajos</a></li>
-                            <li><a href="#materiales" class="inline-flex min-h-11 items-center transition-colors hover:text-white max-lg:w-full">Materiales</a></li>
-                            <li><a href="#preguntas" class="inline-flex min-h-11 items-center transition-colors hover:text-white max-lg:w-full">Preguntas frecuentes</a></li>
-                            <li><a href="{{ route('community.experiences.index') }}" class="inline-flex min-h-11 items-center text-white transition-colors hover:text-beam-300 max-lg:w-full">Explorar experiencias</a></li>
+                <div id="navegacion-publica" class="w-full lg:flex lg:w-auto lg:flex-1 lg:items-center lg:justify-between lg:gap-10">
+                    <nav aria-label="Navegación principal" class="w-full max-lg:border-t max-lg:border-grafito/10 max-lg:pt-2 lg:w-auto">
+                        <ul class="flex flex-wrap gap-x-7 text-[0.9375rem] font-medium max-lg:flex-col">
+                            <li><a href="{{ $catalogUrl }}" class="inline-flex min-h-11 items-center underline-offset-[6px] hover:underline hover:decoration-ventana hover:decoration-2 max-lg:w-full">Catálogo</a></li>
+                            <li><a href="#publicar" class="inline-flex min-h-11 items-center underline-offset-[6px] hover:underline hover:decoration-ventana hover:decoration-2 max-lg:w-full">Cómo se publica</a></li>
+                            <li><a href="#asistente" class="inline-flex min-h-11 items-center underline-offset-[6px] hover:underline hover:decoration-ventana hover:decoration-2 max-lg:w-full">Asistente</a></li>
+                            <li><a href="#preguntas" class="inline-flex min-h-11 items-center underline-offset-[6px] hover:underline hover:decoration-ventana hover:decoration-2 max-lg:w-full">Preguntas frecuentes</a></li>
                         </ul>
                     </nav>
 
-                    <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm max-lg:mt-2 max-lg:border-t max-lg:border-white/10 max-lg:py-3">
+                    <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[0.9375rem] max-lg:mt-2 max-lg:border-t max-lg:border-grafito/10 max-lg:py-3">
                         @guest
-                            <a href="{{ route('login') }}" class="inline-flex min-h-11 items-center font-semibold text-white transition-colors hover:text-beam-300">Iniciar sesión</a>
+                            <a href="{{ route('login') }}" class="inline-flex min-h-11 items-center font-semibold underline-offset-[6px] hover:underline hover:decoration-ventana hover:decoration-2">Iniciar sesión</a>
                         @endguest
-                        <a href="{{ $accountUrl }}" class="inline-flex min-h-10 items-center justify-center rounded-full bg-white px-5 py-2 font-semibold text-night transition-colors hover:bg-beam-100">{{ $accountLabel }}</a>
+                        <a href="{{ $accountUrl }}" class="key key-dark min-h-11! py-2!">{{ $accountLabel }}</a>
                     </div>
                 </div>
             </div>
@@ -130,398 +154,295 @@
 
         <main id="contenido" tabindex="-1">
             {{--
-                Portada: el título se graba con un haz láser al cargar y la matriz de prueba potencia ×
-                velocidad (la grilla con la que se calibra cualquier material nuevo) se quema celda por celda.
-                El texto completo del título queda para lectores de pantalla; las líneas animadas se ocultan.
+                Portada: la pregunta que se hace cualquiera frente a un material nuevo y, debajo, el muestrario.
+                Cada muestra lleva a las experiencias de ese material; al cargar, el haz graba sus nombres.
             --}}
-            <section id="inicio" aria-labelledby="titulo-principal" class="relative isolate overflow-hidden bg-night text-white">
-                <div aria-hidden="true" class="pointer-events-none absolute -top-40 -left-40 -z-10 size-[40rem] rounded-full bg-brand/25 blur-[120px]"></div>
-
-                <div class="relative mx-auto grid max-w-7xl gap-12 px-5 pt-14 pb-16 sm:px-8 lg:min-h-[calc(100svh-4.25rem)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center lg:pt-10 lg:pb-20">
-                    <div class="relative z-10">
-                        <h1 id="titulo-principal" class="font-display text-[clamp(2.75rem,6.1vw,5.75rem)] leading-[0.92] font-extrabold tracking-[-0.035em] [font-stretch:75%]!">
-                            <span class="sr-only">Experiencias que construyen conocimiento.</span>
-                            <span aria-hidden="true">
-                                @foreach (['Experiencias que', 'construyen', 'conocimiento.'] as $line)
-                                    <span class="engrave-line whitespace-nowrap" style="--i: {{ $loop->index }}"><span class="engrave-text">{{ $line }}</span></span>
-                                @endforeach
-                            </span>
-                        </h1>
-                        <p class="hero-rise mt-8 max-w-md text-lg leading-relaxed text-white/70">
-                            Parámetros reales de corte, grabado y marcado, documentados por la comunidad y revisados antes de publicarse.
+            <section id="inicio" aria-labelledby="titulo-principal" class="pb-6">
+                <div class="mx-auto grid max-w-[88rem] gap-x-12 gap-y-8 px-5 pt-8 pb-10 sm:px-8 lg:grid-cols-[minmax(0,1fr)_25rem] lg:items-end lg:pt-14 lg:pb-14">
+                    <h1 id="titulo-principal" class="max-w-[13ch] font-display text-balance text-[clamp(2.5rem,6.4vw,5.75rem)] leading-[0.92] font-extrabold text-grafito [font-stretch:112%]!">
+                        ¿Con qué potencia y velocidad lo hago?
+                    </h1>
+                    <div class="max-w-md lg:pb-2">
+                        <p class="text-lg leading-relaxed">
+                            Elegí el material. Vas a ver lo que le funcionó a otras personas de la comunidad: con qué máquina, a qué potencia, a qué velocidad y cómo quedó.
                         </p>
-                        <div class="hero-rise mt-10 flex flex-wrap items-center gap-3" style="--delay: 2.05s">
-                            <a href="{{ $accountUrl }}" class="{{ $buttonOnDark }}">{{ $accountLabel }}</a>
-                            <a href="{{ route('community.experiences.index') }}" class="{{ $ghostOnDark }}">Explorar experiencias</a>
+                        <div class="mt-7 flex flex-wrap items-center gap-3">
+                            <a href="{{ $catalogUrl }}" class="key key-dark">Buscar en el catálogo</a>
+                            <a href="{{ $accountUrl }}" class="key key-light">{{ $accountLabel }}</a>
                         </div>
                     </div>
+                </div>
 
-                    <div class="relative lg:h-full lg:min-h-[34rem]">
-                        <div class="relative overflow-hidden rounded-3xl lg:absolute lg:inset-y-6 lg:-right-[max(2rem,calc((100vw-80rem)/2+2rem))] lg:left-0 lg:rounded-e-none">
-                            <img src="{{ asset('images/maquina-laser-comunidad.png') }}" alt="Máquina láser grabando el símbolo de Comunidad Láser sobre madera" width="1536" height="1024" fetchpriority="high" class="hero-rise aspect-3/2 size-full object-cover lg:aspect-auto" style="--delay: 0.1s">
-                            <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-r from-night via-night/10 to-transparent max-lg:hidden"></div>
-                        </div>
-
-                        @php
-                            // Matriz de prueba ilustrativa: más potencia y menos velocidad queman más (tono 0 a 4).
-                            $matrixSpeeds = [300, 200, 100, 50];
-                            $matrixPowers = [20, 40, 60, 80];
-                        @endphp
-                        <figure class="hero-rise relative mt-4 w-fit rounded-2xl border border-white/10 bg-night/75 p-5 backdrop-blur-md sm:absolute sm:bottom-4 sm:left-4 sm:mt-0 lg:bottom-0 lg:-left-10" style="--delay: 2s">
-                            <div aria-hidden="true" class="grid grid-cols-[auto_repeat(4,1.75rem)] items-center gap-1.5 text-[0.6875rem] text-white/50 tabular-nums sm:grid-cols-[auto_repeat(4,2.125rem)]">
-                                <span></span>
-                                @foreach ($matrixSpeeds as $speed)
-                                    <span class="text-center">{{ $speed }}</span>
-                                @endforeach
-                                @foreach ($matrixPowers as $power)
-                                    <span class="pe-1 text-end">{{ $power }}%</span>
-                                    @foreach ($matrixSpeeds as $speed)
-                                        <span class="burn-cell aspect-square rounded-[4px] {{ ['bg-burn-0', 'bg-burn-1', 'bg-burn-2', 'bg-burn-3', 'bg-burn-4'][intdiv(($loop->parent->index + $loop->index) * 4 + 3, 6)] }}" style="--d: {{ $loop->parent->index * 4 + $loop->index }}"></span>
-                                    @endforeach
-                                @endforeach
-                            </div>
-                            <figcaption class="mt-4 max-w-[13.5rem] text-xs leading-snug text-white/60">
-                                <span class="font-semibold text-white">Matriz de prueba en MDF.</span>
-                                Potencia en filas, velocidad en mm/s en columnas.
-                            </figcaption>
-                        </figure>
+                <div class="mx-auto max-w-[88rem] sm:px-8">
+                    <div class="honeycomb is-engraving rounded-none p-3 shadow-[inset_0_2px_10px_rgb(28_33_38/0.18)] sm:rounded-[14px] sm:p-5 lg:p-6">
+                        <h2 class="sr-only">Experiencias por material</h2>
+                        <ul role="list" class="grid grid-cols-3 gap-2 sm:gap-4 md:grid-cols-5 lg:grid-cols-7">
+                            @foreach ($materialSamples as [$label, $slug, $description])
+                                @php $entry = $catalogMaterials->get(\Illuminate\Support\Str::slug($label)); @endphp
+                                <li>
+                                    <a href="{{ $filterUrl('material_id', $entry) }}" class="sample group aspect-square bg-grafito text-white">
+                                        <img src="{{ asset('images/landing/materiales/'.$slug.'.webp') }}" alt="{{ $description }}" width="640" height="480" decoding="async" @if ($loop->index >= 7) loading="lazy" @endif class="absolute inset-0 -z-10 size-full object-cover">
+                                        <span aria-hidden="true" class="absolute inset-x-0 bottom-0 -z-10 h-2/3 bg-gradient-to-t from-grafito/85 via-grafito/35 to-transparent"></span>
+                                        <span class="absolute inset-x-0 bottom-0 z-10 p-2 sm:p-3.5">
+                                            <span class="engrave font-display text-[0.9375rem] leading-none font-extrabold [font-stretch:118%] sm:text-xl" style="--i: {{ $loop->index }}"><span>{{ $label }}</span></span>
+                                            <span class="mt-1 block text-[0.6875rem] leading-tight text-white/80 tabular-nums group-hover:text-white sm:mt-1.5 sm:text-[0.8125rem]">{{ $countLabel($entry['count'] ?? null) }}</span>
+                                        </span>
+                                    </a>
+                                </li>
+                            @endforeach
+                            <li>
+                                <a href="{{ $catalogUrl }}" class="sample flex aspect-square flex-col justify-between bg-grafito p-2 text-white sm:p-3.5">
+                                    <svg aria-hidden="true" class="size-7 text-ventana" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 21l-4.5-4.5M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z" /></svg>
+                                    <span>
+                                        <span class="engrave font-display text-[0.9375rem] leading-none font-extrabold [font-stretch:118%] sm:text-xl" style="--i: 13"><span>Todo el catálogo</span></span>
+                                        @if (isset($catalog['total']))
+                                            <span class="mt-1 block text-[0.6875rem] leading-tight text-white/70 tabular-nums sm:mt-1.5 sm:text-[0.8125rem]">{{ $countLabel($catalog['total']) }} en total</span>
+                                        @endif
+                                    </span>
+                                </a>
+                            </li>
+                        </ul>
                     </div>
+                    <p class="mt-4 px-5 text-sm leading-relaxed text-grafito-500 sm:px-0">La inclusión de un material no implica compatibilidad universal con todas las tecnologías láser.</p>
                 </div>
             </section>
 
-            <section id="plataforma" aria-labelledby="titulo-plataforma" class="bg-white">
-                <div class="mx-auto max-w-7xl px-5 py-24 sm:px-8 lg:py-36">
-                    <div class="reveal grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
-                        <h2 id="titulo-plataforma" class="{{ $sectionTitle }}">Aprendé con la comunidad</h2>
-                        <p class="max-w-md text-lg leading-relaxed lg:justify-self-end">Un espacio donde cada experiencia aporta nuevos conocimientos.</p>
-                    </div>
-                    <ul role="list" class="mt-16 grid gap-x-10 gap-y-12 md:grid-cols-3">
+            {{-- Tipos de trabajo: las cuatro operaciones, con qué hace cada una y cuántas experiencias hay. --}}
+            <section id="trabajos" aria-labelledby="titulo-trabajos" class="border-t border-grafito/10">
+                <div class="mx-auto max-w-[88rem] px-5 py-20 sm:px-8 lg:py-28">
+                    <h2 id="titulo-trabajos" class="{{ $sectionTitle }}">Qué le vas a hacer al material</h2>
+                    <ul role="list" class="mt-10 grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-[1.25fr_1fr_1fr_1.25fr]">
                         @foreach ([
-                            ['Consultá experiencias documentadas', 'Explorá trabajos aprobados y conocé los resultados que comparte la comunidad.', 'M12 6v15m0-15C9 4 6 4 3 5v14c3-1 6-1 9 2 3-3 6-3 9-2V5c-3-1-6-1-9 1Z'],
-                            ['Encontrá lo que necesitás', 'Buscá por título y filtrá por material base y tipo de trabajo.', 'M21 21l-4.5-4.5M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z'],
-                            ['Compartí tus experiencias', 'Documentá tus trabajos y aportá lo que aprendiste.', 'm12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5'],
-                        ] as [$title, $description, $icon])
-                            <li class="reveal">
-                                <div aria-hidden="true" class="draw-rule h-px bg-night/15"></div>
-                                <svg aria-hidden="true" class="mt-8 size-7 text-beam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="{{ $icon }}" />
-                                </svg>
-                                <h3 class="mt-5 text-xl leading-tight font-semibold text-night">{{ $title }}</h3>
-                                <p class="mt-3 max-w-xs leading-relaxed">{{ $description }}</p>
+                            ['Grabado', 'grabado', 'El haz quema o vaporiza la superficie sin atravesarla.', 'Tabla de picar de madera clara con un paisaje de montañas, lago y pinos grabado con láser'],
+                            ['Marcado', 'marcado', 'Cambia el color de la superficie sin quitar material. Es lo habitual en metal.', 'Mate de cuero con la virola de metal marcada con láser con el nombre Sofía'],
+                            ['Corte', 'corte', 'El haz atraviesa el material de lado a lado y separa la pieza.', 'Reloj de pared de madera calado con láser con un diseño de ramas y hojas'],
+                            ['Corte y grabado', 'corte-y-grabado', 'Las dos operaciones en el mismo trabajo, cada una en su capa.', 'Posavasos hexagonal de MDF con una mandala grabada y dos llaveros cortados con iniciales grabadas'],
+                        ] as [$label, $image, $definition, $alt])
+                            @php $entry = $catalogWorkTypes->get(\Illuminate\Support\Str::slug($label)); @endphp
+                            <li @class(['min-w-0', 'lg:mt-14' => $loop->odd === false])>
+                                <a href="{{ $filterUrl('work_type_id', $entry) }}" class="group block">
+                                    <span class="block overflow-hidden rounded-[10px] bg-aluminio">
+                                        <img src="{{ asset('images/landing/trabajos/'.$image.'.webp') }}" alt="{{ $alt }}" width="960" height="720" loading="lazy" decoding="async" class="aspect-[4/3] w-full object-cover sm:aspect-[4/5] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100">
+                                    </span>
+                                    <span class="mt-4 flex items-baseline justify-between gap-3">
+                                        <span class="font-display text-xl font-extrabold text-grafito [font-stretch:118%] group-hover:underline group-hover:decoration-ventana group-hover:decoration-2 group-hover:underline-offset-4">{{ $label }}</span>
+                                        <span class="shrink-0 text-sm text-grafito-500 tabular-nums">{{ $countLabel($entry['count'] ?? null) }}</span>
+                                    </span>
+                                    <span class="mt-1.5 block max-w-xs leading-relaxed">{{ $definition }}</span>
+                                </a>
                             </li>
                         @endforeach
                     </ul>
-                    <p class="reveal mt-16 flex max-w-2xl items-start gap-3 text-sm leading-relaxed">
-                        <svg aria-hidden="true" class="mt-0.5 size-5 shrink-0 text-beam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M20 6 9 17l-5-5" />
-                        </svg>
-                        <span><strong class="font-semibold text-night">Revisión antes de publicar.</strong> Las experiencias se revisan antes de publicarse. Su aprobación no implica una certificación técnica ni garantiza resultados.</span>
-                    </p>
+                    <p class="mt-12 max-w-prose text-sm leading-relaxed text-grafito-500">Fotos ilustrativas generadas con inteligencia artificial. No corresponden a experiencias registradas en Comunidad Láser. <a href="{{ route('creditos') }}" class="font-medium text-grafito underline decoration-grafito/30 underline-offset-2 hover:decoration-ventana">Créditos de imágenes</a></p>
                 </div>
             </section>
 
-            <section id="como-funciona" aria-labelledby="titulo-recorrido" class="bg-paper">
-                <div class="mx-auto max-w-7xl px-5 py-24 sm:px-8 lg:py-36">
-                    <div class="reveal grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
-                        <h2 id="titulo-recorrido" class="{{ $sectionTitle }}">Cómo funciona</h2>
-                        <p class="max-w-md text-lg leading-relaxed lg:justify-self-end">Tres pasos para formar parte de Comunidad Láser.</p>
+            {{-- Últimas publicaciones: una bitácora con los dos parámetros que más se consultan. --}}
+            <section id="ultimos" aria-labelledby="titulo-ultimos" class="bg-white">
+                <div class="mx-auto max-w-[88rem] px-5 py-20 sm:px-8 lg:py-28">
+                    <div class="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+                        <h2 id="titulo-ultimos" class="{{ $sectionTitle }}">Lo último que se publicó</h2>
+                        <a href="{{ $catalogUrl }}" class="inline-flex min-h-11 items-center font-semibold text-grafito underline decoration-ventana decoration-2 underline-offset-[6px] hover:decoration-4">Ver todas las experiencias</a>
                     </div>
-                    <ol role="list" class="mt-16 grid gap-y-12 md:grid-cols-3">
+
+                    @if ($recent === [])
+                        <div class="mt-10 rounded-[10px] border-2 border-dashed border-grafito/15 px-6 py-12 text-center">
+                            <p class="text-lg text-grafito">Todavía no hay experiencias publicadas.</p>
+                            <p class="mt-2">La primera puede ser la tuya.</p>
+                        </div>
+                    @else
+                        <div class="mt-10 hidden grid-cols-[6rem_minmax(0,1fr)_8rem_8rem] gap-x-6 border-b-2 border-grafito px-1 pb-2 text-sm font-semibold text-grafito md:grid">
+                            <span class="col-span-2">Trabajo</span>
+                            <span class="text-right">Potencia</span>
+                            <span class="text-right">Velocidad</span>
+                        </div>
+                        <ul role="list" class="max-md:mt-8 max-md:grid max-md:gap-6">
+                            @foreach ($recent as $item)
+                                @php
+                                    $parameters = collect($item['parameters'])->keyBy('label');
+                                @endphp
+                                <li class="md:border-b md:border-grafito/12">
+                                    <a href="{{ route('community.experiences.show', $item['id']) }}" class="group grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 md:grid-cols-[6rem_minmax(0,1fr)_8rem_8rem] md:gap-x-6 md:px-1 md:py-4">
+                                        <span class="row-span-2 block aspect-square overflow-hidden rounded-[6px] bg-aluminio md:row-span-1">
+                                            @if ($item['image'])
+                                                <img src="{{ $item['image'] }}" alt="{{ $item['image_alt'] }}" loading="lazy" class="size-full object-cover">
+                                            @endif
+                                        </span>
+                                        <span class="min-w-0">
+                                            <span class="block font-semibold text-pretty text-grafito group-hover:underline group-hover:decoration-ventana group-hover:decoration-2 group-hover:underline-offset-4 [overflow-wrap:anywhere]">{{ $item['title'] }}</span>
+                                            <span class="mt-1 block text-sm text-grafito-500">{{ collect([$item['work_type'], $item['material'] ? 'en '.mb_strtolower($item['material']) : null])->filter()->implode(' ') }}</span>
+                                        </span>
+                                        @foreach (['Potencia', 'Velocidad'] as $kind)
+                                            <span class="text-sm tabular-nums md:text-right">
+                                                <span class="text-grafito-500 md:sr-only">{{ $kind }}: </span>
+                                                @if ($parameters->has($kind))
+                                                    <span class="font-display text-lg font-bold text-grafito [font-stretch:105%] md:text-xl">{{ $parameters->get($kind)['value'] }}</span>
+                                                @else
+                                                    <span class="text-grafito-500">Sin dato</span>
+                                                @endif
+                                            </span>
+                                        @endforeach
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </div>
+            </section>
+
+            {{-- Cómo se publica: es un recorrido real, por eso va numerado y sobre una línea que se completa. --}}
+            <section id="publicar" aria-labelledby="titulo-publicar" class="border-t border-grafito/10">
+                <div class="mx-auto max-w-[88rem] px-5 py-20 sm:px-8 lg:py-28">
+                    <div class="grid gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-end">
+                        <h2 id="titulo-publicar" class="{{ $sectionTitle }}">Cómo se publica una experiencia</h2>
+                        <p class="text-lg leading-relaxed">Podés mirar el catálogo sin cuenta. Para aportar, el recorrido es este.</p>
+                    </div>
+
+                    <div class="relative mt-14">
+                    <div aria-hidden="true" class="track-line absolute top-[1.1875rem] right-0 left-0 h-[3px] bg-grafito/12 max-md:hidden"></div>
+                    <ol role="list" class="relative grid gap-10 md:grid-cols-4 md:gap-6">
                         @foreach ([
-                            ['Registrate', 'Creá una cuenta e iniciá sesión.'],
-                            ['Explorá', 'Con la sesión iniciada podés consultar, buscar y filtrar experiencias aprobadas antes de verificar tu correo.'],
-                            ['Participá', 'Verificá tu correo electrónico para publicar experiencias y acceder al asistente, sujeto a la disponibilidad del servicio.'],
+                            ['Creás tu cuenta', 'Con la sesión iniciada ya tenés tu panel, incluso antes de verificar tu correo.'],
+                            ['Verificás tu correo', 'Verificá tu correo electrónico para publicar experiencias y acceder al asistente, sujeto a la disponibilidad del servicio.'],
+                            ['Cargás el trabajo', 'Material, máquina, potencia, velocidad, pasadas, fotos del resultado y lo que aprendiste.'],
+                            ['Lo revisa la moderación', 'Si se aprueba, se publica en el catálogo. Si se rechaza, ves el motivo y podés enviar una corrección.'],
                         ] as [$title, $description])
-                            <li class="reveal relative md:pe-10">
-                                <div class="flex items-center gap-4">
-                                    <span class="font-display text-6xl leading-none font-extrabold text-beam tabular-nums [font-stretch:75%]!">{{ $loop->iteration }}</span>
-                                    <div aria-hidden="true" class="draw-rule h-px flex-1 bg-gradient-to-r from-beam/60 to-transparent"></div>
-                                </div>
-                                <h3 class="mt-6 text-xl leading-tight font-semibold text-night">{{ $title }}</h3>
-                                <p class="mt-3 max-w-xs leading-relaxed">{{ $description }}</p>
+                            <li class="relative max-md:grid max-md:grid-cols-[2.5rem_minmax(0,1fr)] max-md:gap-x-4">
+                                <span class="relative z-10 grid size-10 place-items-center rounded-full bg-grafito font-display text-base font-extrabold text-white tabular-nums ring-[6px] ring-chapa max-md:row-span-2">{{ $loop->iteration }}</span>
+                                <h3 class="text-lg font-semibold text-grafito md:mt-5">{{ $title }}</h3>
+                                <p class="mt-2 max-w-xs leading-relaxed max-md:col-start-2">{{ $description }}</p>
                             </li>
                         @endforeach
                     </ol>
-                </div>
-            </section>
-
-            <section id="asistente" aria-labelledby="titulo-asistente" class="relative isolate overflow-hidden bg-night text-white/70">
-                @php
-                    $needsEmailVerification = $isAuthenticated && ! auth()->user()->hasVerifiedEmail();
-                    $assistantCtaUrl = $needsEmailVerification ? route('verification.notice') : $accountUrl;
-                    $assistantCtaLabel = $needsEmailVerification ? 'Verificá tu correo electrónico' : ($isAuthenticated ? $accountLabel : 'Creá una cuenta para acceder');
-                @endphp
-                <div aria-hidden="true" class="pointer-events-none absolute right-0 bottom-0 -z-10 size-[36rem] translate-x-1/3 translate-y-1/3 rounded-full bg-beam/30 blur-[140px]"></div>
-
-                <div class="mx-auto grid max-w-7xl gap-16 px-5 py-24 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:py-36">
-                    <div class="reveal min-w-0">
-                        <h2 id="titulo-asistente" class="font-display text-[clamp(2.25rem,4.5vw,3.5rem)] leading-[1] font-bold tracking-[-0.025em] text-white [font-stretch:80%]!">La comunidad comparte. La IA te guía.</h2>
-                        <p class="mt-6 text-lg font-semibold text-white">Conocimiento conectado a tus consultas.</p>
-                        <p class="mt-3 max-w-md leading-relaxed">Conocé nuestro asistente inteligente, diseñado para relacionar tus consultas con experiencias aprobadas y pertinentes de la comunidad.</p>
-                        <a href="{{ $assistantCtaUrl }}" class="mt-10 {{ $buttonOnDark }}">{{ $assistantCtaLabel }}</a>
-
-                        <dl class="mt-14 grid gap-6 border-t border-white/10 pt-8 text-sm sm:grid-cols-2">
-                            <div>
-                                <dt class="flex items-center gap-2 font-semibold text-white"><span aria-hidden="true" class="size-2 rounded-full bg-emerald-400"></span>Evidencia disponible</dt>
-                                <dd class="mt-2 leading-relaxed">Respuesta con referencias a experiencias aprobadas y pertinentes de la comunidad.</dd>
-                            </div>
-                            <div>
-                                <dt class="flex items-center gap-2 font-semibold text-white"><span aria-hidden="true" class="size-2 rounded-full bg-amber-300"></span>Evidencia insuficiente</dt>
-                                <dd class="mt-2 leading-relaxed">Aviso de limitación cuando la evidencia disponible no resulta suficiente para respaldar una respuesta.</dd>
-                            </div>
-                        </dl>
                     </div>
 
-                    {{-- Conversación de ejemplo: muestra cómo responde el asistente, con la experiencia que lo respalda. --}}
-                    <figure class="reveal min-w-0">
-                        <div class="rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-[0_40px_120px_-40px_rgb(128_80_199/0.6)] backdrop-blur sm:p-7">
-                            <div class="ms-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-white px-4 py-3 text-sm leading-relaxed text-night">
-                                ¿Con qué parámetros corto MDF de 3 mm en un láser de CO₂ de 60 W?
-                            </div>
-                            <div class="mt-5 flex items-start gap-3">
-                                <span aria-hidden="true" class="mt-1 grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand to-beam">
-                                    <svg class="size-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.7 4.2 2.1 5.6 6.3 6.3-4.2.7-5.6 2.1-6.3 6.3-.7-4.2-2.1-5.6-6.3-6.3C9.9 8.6 11.3 7.2 12 3Z" /></svg>
-                                </span>
-                                <div class="min-w-0 rounded-2xl rounded-tl-md border border-white/10 bg-night-800 px-4 py-3 text-sm leading-relaxed text-white/80">
-                                    <p>Dos experiencias aprobadas cortaron en una pasada con <strong class="font-semibold text-white">65 % de potencia a 15 mm/s</strong>, con asistencia de aire.</p>
-                                    <ul role="list" class="mt-3 grid gap-2">
-                                        @foreach (['Corte de cajas en MDF 3 mm', 'Llaveros calados en MDF'] as $reference)
-                                            <li class="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-white/70">
-                                                <svg aria-hidden="true" class="size-4 shrink-0 text-beam-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v15m0-15C9 4 6 4 3 5v14c3-1 6-1 9 2 3-3 6-3 9-2V5c-3-1-6-1-9 1Z" /></svg>
-                                                {{ $reference }}
-                                            </li>
-                                        @endforeach
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-                        <figcaption class="mt-4 text-xs leading-relaxed text-white/50">Conversación de ejemplo. Las respuestas tienen carácter orientativo y no constituyen una certificación técnica ni una garantía de resultados.</figcaption>
-                    </figure>
-                </div>
-
-                <div class="mx-auto max-w-7xl px-5 pb-20 sm:px-8">
-                    <ul role="list" class="grid gap-6 border-t border-white/10 pt-8 text-sm md:grid-cols-3">
-                        @foreach ([
-                            ['Conocimiento colectivo', 'Aportes documentados por la comunidad.'],
-                            ['Experiencias aprobadas', 'Experiencias revisadas antes de su publicación.'],
-                            ['Consultas inteligentes', 'Respuestas con referencias cuando existe evidencia pertinente.'],
-                        ] as [$title, $description])
-                            <li>
-                                <h3 class="font-semibold text-white">{{ $title }}</h3>
-                                <p class="mt-1 leading-relaxed">{{ $description }}</p>
-                            </li>
-                        @endforeach
-                    </ul>
-                    <p class="mt-8 max-w-3xl text-xs leading-relaxed text-white/50">
-                        Cuando se encuentre habilitada la orientación adicional, esta se diferenciará claramente del conocimiento aportado por la comunidad. El acceso al asistente requiere una cuenta con correo electrónico verificado y está sujeto a la disponibilidad del servicio.
+                    <p class="mt-14 max-w-2xl border-s-[3px] border-ventana ps-4 text-sm leading-relaxed">
+                        <strong class="font-semibold text-grafito">Revisión antes de publicar.</strong>
+                        La aprobación confirma que la experiencia está completa y es pertinente. No es una certificación técnica ni garantiza resultados: cada máquina, lente y lote de material se comporta distinto.
                     </p>
                 </div>
             </section>
 
-            <section id="trabajos" aria-labelledby="titulo-trabajos" class="bg-white">
-                <div class="mx-auto max-w-7xl px-5 py-24 sm:px-8 lg:py-36">
-                    <div class="reveal grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
-                        <h2 id="titulo-trabajos" class="{{ $sectionTitle }}">Trabajos que inspiran</h2>
-                        <p class="max-w-md text-lg leading-relaxed lg:justify-self-end">Descubrí la diversidad de resultados que representan las tecnologías láser.</p>
-                    </div>
-                    <div class="mt-16 grid gap-x-6 gap-y-10 sm:grid-cols-2">
-                        @foreach ([
-                            ['Grabado', 'grabado', 'Tabla de picar de madera clara con un paisaje de montañas, lago y pinos grabado con láser', 960, 720],
-                            ['Marcado', 'marcado', 'Mate de cuero con la virola de metal marcada con láser con el nombre Sofía', 960, 720],
-                            ['Corte', 'corte', 'Reloj de pared de madera calado con láser con un diseño de ramas y hojas', 960, 720],
-                            ['Corte y grabado', 'corte-y-grabado', 'Posavasos hexagonal de MDF con una mandala grabada y dos llaveros cortados con iniciales grabadas', 960, 720],
-                        ] as [$label, $image, $description, $width, $height])
-                            <figure class="reveal group min-w-0">
-                                <div class="overflow-hidden rounded-3xl bg-paper">
-                                    <img src="{{ asset('images/landing/trabajos/'.$image.'.webp') }}" alt="{{ $description }}" width="{{ $width }}" height="{{ $height }}" loading="lazy" decoding="async" class="aspect-4/3 w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04] motion-reduce:transition-none">
-                                </div>
-                                <figcaption class="mt-4 text-lg font-semibold text-night">{{ $label }}</figcaption>
-                            </figure>
-                        @endforeach
-                    </div>
-                    <p class="mt-10 max-w-prose text-sm leading-relaxed text-slate-500">Imágenes ilustrativas generadas con inteligencia artificial que representan trabajos realizados mediante tecnologías láser. No corresponden a experiencias registradas en Comunidad Láser.</p>
-                </div>
-            </section>
-
-            <section id="materiales" aria-labelledby="titulo-materiales" class="overflow-hidden bg-paper">
-                <div class="mx-auto max-w-7xl px-5 pt-24 sm:px-8 lg:pt-36">
-                    <div class="reveal grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
-                        <h2 id="titulo-materiales" class="{{ $sectionTitle }}">Diversidad de materiales</h2>
-                        <p class="max-w-md text-lg leading-relaxed lg:justify-self-end">Conocé los trece materiales base contemplados en nuestro catálogo.</p>
-                    </div>
-                </div>
-
+            {{-- Asistente: la sección oscura es el gabinete de la máquina; la conversación es un ejemplo. --}}
+            <section id="asistente" aria-labelledby="titulo-asistente" class="honeycomb-dark text-white/75">
                 @php
-                    $materials = [
-                        ['Madera', 'madera', 'Muestra cuadrada de madera maciza clara con un pequeño diseño de montañas grabado con láser'],
-                        ['MDF', 'mdf', 'Placa cuadrada de MDF de canto liso sobre una mesa de taller'],
-                        ['Cartón', 'carton', 'Plancha cuadrada de cartón corrugado marrón con el canto ondulado visible'],
-                        ['Papel', 'papel', 'Hoja cuadrada de papel blanco grueso con textura'],
-                        ['Corcho', 'corcho', 'Plancha cuadrada de corcho natural granulado'],
-                        ['Acrílico', 'acrilico', 'Placa cuadrada de acrílico transparente con cantos pulidos'],
-                        ['Goma', 'goma', 'Lámina cuadrada de goma negra mate'],
-                        ['Metal', 'metal', 'Chapa cuadrada de acero inoxidable cepillado'],
-                        ['Vidrio', 'vidrio', 'Placa cuadrada de vidrio transparente con canto verdoso'],
-                        ['Cerámica', 'ceramica', 'Azulejo cuadrado de cerámica blanca esmaltada'],
-                        ['Piedra', 'piedra', 'Laja cuadrada de pizarra negra con bordes irregulares'],
-                        ['Cuero', 'cuero', 'Retazo cuadrado de cuero natural color suela'],
-                        ['Tela', 'tela', 'Retazo cuadrado de tela de jean con bordes deshilachados'],
-                    ];
+                    $needsEmailVerification = $isAuthenticated && ! auth()->user()->hasVerifiedEmail();
+                    $assistantCtaUrl = $needsEmailVerification ? route('verification.notice') : $accountUrl;
+                    $assistantCtaLabel = $needsEmailVerification ? 'Verificá tu correo electrónico' : ($isAuthenticated ? $accountLabel : 'Creá una cuenta para usarlo');
                 @endphp
-
-                {{-- Cinta continua: la segunda copia es decorativa y se oculta a lectores de pantalla. --}}
-                <div id="cinta-materiales" class="marquee-host relative mt-16 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)] max-sm:[mask-image:none]">
-                    <div class="marquee">
-                        @foreach ([false, true] as $isCopy)
-                            <ul role="list" @if ($isCopy) aria-hidden="true" @endif @class(['flex shrink-0 gap-5 pe-5 max-sm:flex-wrap max-sm:px-5', 'marquee-copy max-sm:hidden' => $isCopy])>
-                                @foreach ($materials as [$label, $image, $description])
-                                    <li class="w-44 shrink-0 sm:w-52">
-                                        <figure>
-                                            <img src="{{ asset('images/landing/materiales/'.$image.'.webp') }}" alt="{{ $isCopy ? '' : $description }}" width="640" height="480" decoding="async" class="aspect-4/3 w-full rounded-2xl bg-white object-cover">
-                                            <figcaption class="mt-3 text-sm font-semibold text-night">{{ $label }}</figcaption>
-                                        </figure>
+                <div class="mx-auto grid max-w-[88rem] gap-14 px-5 py-20 sm:px-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center lg:gap-20 lg:py-28">
+                    <figure class="min-w-0 rounded-[14px] bg-grafito p-5 shadow-[0_0_0_1px_rgb(255_255_255/0.08)] sm:p-7 lg:order-2">
+                        <div class="ms-auto w-fit max-w-[85%] rounded-[10px] rounded-br-[3px] bg-white px-4 py-3 leading-relaxed text-grafito">
+                            ¿Con qué parámetros corto MDF de 3 mm en un láser de CO₂ de 60 W?
+                        </div>
+                        <div class="mt-5 max-w-[92%] rounded-[10px] rounded-tl-[3px] bg-night-800 px-4 py-4 leading-relaxed text-white/85">
+                            <p>Dos experiencias aprobadas cortaron en una pasada con <strong class="font-semibold text-white">65 % de potencia a 15 mm/s</strong>, con asistencia de aire.</p>
+                            <ul role="list" class="mt-4 grid gap-2 text-sm">
+                                @foreach (['Corte de cajas en MDF 3 mm', 'Llaveros calados en MDF'] as $reference)
+                                    <li class="flex items-center gap-2.5 border-t border-white/10 pt-2 text-white/70">
+                                        <span aria-hidden="true" class="size-2 shrink-0 rounded-full bg-ventana"></span>
+                                        {{ $reference }}
                                     </li>
                                 @endforeach
                             </ul>
-                        @endforeach
+                        </div>
+                        <figcaption class="mt-5 text-xs leading-relaxed text-white/50">Conversación de ejemplo. Las respuestas son orientativas y no constituyen una certificación técnica ni una garantía de resultados.</figcaption>
+                    </figure>
+
+                    <div class="min-w-0">
+                        <h2 id="titulo-asistente" class="font-display text-[clamp(1.875rem,3.4vw,2.75rem)] leading-[1.04] font-bold text-white">Preguntale al asistente</h2>
+                        <p class="mt-5 max-w-md text-lg leading-relaxed">Responde con las experiencias aprobadas de la comunidad y te dice en cuáles se basó. Si no encuentra respaldo suficiente, te lo avisa en lugar de inventar.</p>
+                        <dl class="mt-10 grid max-w-lg gap-6 text-sm sm:grid-cols-2">
+                            <div class="border-t border-white/15 pt-4">
+                                <dt class="flex items-center gap-2 font-semibold text-white"><span aria-hidden="true" class="size-2.5 rounded-full bg-emerald-400"></span>Evidencia disponible</dt>
+                                <dd class="mt-2 leading-relaxed">La respuesta cita las experiencias aprobadas en las que se apoya.</dd>
+                            </div>
+                            <div class="border-t border-white/15 pt-4">
+                                <dt class="flex items-center gap-2 font-semibold text-white"><span aria-hidden="true" class="size-2.5 rounded-full bg-amber-300"></span>Evidencia insuficiente</dt>
+                                <dd class="mt-2 leading-relaxed">Un aviso de que no hay experiencias suficientes para respaldar una respuesta.</dd>
+                            </div>
+                        </dl>
+                        <a href="{{ $assistantCtaUrl }}" class="key key-hot mt-10">{{ $assistantCtaLabel }}</a>
+                        <p class="mt-5 max-w-md text-xs leading-relaxed text-white/50">Requiere una cuenta con correo electrónico verificado y está sujeto a la disponibilidad del servicio.</p>
                     </div>
                 </div>
-
-                <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 pt-10 pb-24 sm:px-8 lg:pb-36">
-                    <p class="max-w-xl text-sm leading-relaxed">La inclusión de un material no implica compatibilidad universal con todas las tecnologías láser.</p>
-                    <button type="button" aria-controls="cinta-materiales" aria-pressed="false" class="marquee-control inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-night/15 px-4 text-sm font-semibold text-night transition-colors hover:border-night/40 max-sm:hidden">
-                        <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="currentColor"><path d="M5 3h2v10H5zM9 3h2v10H9z" /></svg>
-                        <span>Pausar la cinta</span>
-                    </button>
-                </div>
-                <script>
-                    (() => {
-                        const host = document.getElementById('cinta-materiales');
-                        const button = document.querySelector('[aria-controls="cinta-materiales"]');
-                        const label = button.querySelector('span');
-
-                        button.addEventListener('click', () => {
-                            const paused = button.getAttribute('aria-pressed') !== 'true';
-                            button.setAttribute('aria-pressed', String(paused));
-                            host.toggleAttribute('data-paused', paused);
-                            label.textContent = paused ? 'Reanudar la cinta' : 'Pausar la cinta';
-                        });
-                    })();
-                </script>
             </section>
 
-            <section id="equipo" aria-labelledby="titulo-equipo" class="bg-white">
-                <div class="mx-auto max-w-7xl px-5 py-24 sm:px-8 lg:py-36">
-                    <div class="reveal grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
-                        <h2 id="titulo-equipo" class="{{ $sectionTitle }}">Quiénes somos</h2>
-                        <div class="max-w-md lg:justify-self-end">
-                            <p class="text-lg font-semibold text-night">Las personas detrás del proyecto</p>
-                            <p class="mt-2 leading-relaxed">Comunidad Láser nace como un proyecto de estudiantes de la Tecnicatura Universitaria en Programación.</p>
+            {{-- El proyecto: quiénes lo hacen y las preguntas frecuentes, lado a lado. --}}
+            <section id="proyecto" aria-label="Sobre el proyecto" class="bg-white">
+                <div class="mx-auto grid max-w-[88rem] gap-x-20 gap-y-16 px-5 py-20 sm:px-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:py-28">
+                    <div id="equipo">
+                        <h2 class="{{ $sectionTitle }}">Quiénes somos</h2>
+                        <p class="mt-5 max-w-sm leading-relaxed">Comunidad Láser nació como proyecto final de la Tecnicatura Universitaria en Programación y sigue creciendo como herramienta abierta para quienes trabajan con láser.</p>
+                        <ul role="list" class="mt-10 grid gap-6">
+                            @foreach ([
+                                ['MLR', 'Maria Laura Riveros', 'Desarrollo backend'],
+                                ['AQ', 'Alejandro Quiroga', 'Desarrollo frontend'],
+                                ['FN', 'Fernando Nieva', 'Inteligencia Artificial'],
+                            ] as [$initials, $name, $role])
+                                <li class="flex items-center gap-4">
+                                    @php $teamPhoto = 'images/equipo/'.\Illuminate\Support\Str::slug($name).'.webp'; @endphp
+                                    @if (file_exists(public_path($teamPhoto)))
+                                        <img src="{{ asset($teamPhoto) }}" alt="" width="128" height="128" loading="lazy" decoding="async" class="size-14 shrink-0 rounded-[6px] object-cover">
+                                    @else
+                                        <span aria-hidden="true" class="grid size-14 shrink-0 place-items-center rounded-[6px] bg-aluminio font-display font-bold text-grafito">{{ $initials }}</span>
+                                    @endif
+                                    <div>
+                                        <h3 class="font-semibold text-grafito">{{ $name }}</h3>
+                                        <p class="text-sm">{{ $role }}</p>
+                                    </div>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+
+                    <div id="preguntas">
+                        <h2 class="{{ $sectionTitle }}">Preguntas frecuentes</h2>
+                        <div class="mt-8 border-t-2 border-grafito">
+                            @foreach ([
+                                '¿Necesito una cuenta para ver los parámetros?' => 'No. El catálogo y cada experiencia publicada se pueden ver sin cuenta. La cuenta hace falta para publicar y para usar el asistente.',
+                                '¿Para qué debo verificar mi correo?' => 'La verificación habilita la publicación de experiencias y el acceso al asistente, sujeto a la disponibilidad del servicio.',
+                                '¿Qué significa que una experiencia esté aprobada?' => 'Que pasó la revisión previa requerida para su publicación. Esa revisión no certifica su exactitud técnica ni garantiza resultados.',
+                                '¿Qué sucede si rechazan mi experiencia?' => 'Podés consultar el motivo del rechazo, preparar una revisión corregida y volver a enviarla para moderación.',
+                                '¿Los parámetros me van a servir en mi máquina?' => 'Son un punto de partida. Cada experiencia indica máquina, potencia nominal y software, así podés buscar la más parecida a tu equipo y ajustar desde ahí con una prueba.',
+                                '¿Qué sucede si el asistente no tiene evidencia suficiente?' => 'Te informa esa limitación. Si ofrece orientación adicional, la diferencia del conocimiento documentado por la comunidad. Sus respuestas son orientativas.',
+                            ] as $question => $answer)
+                                <details class="faq group border-b border-grafito/15">
+                                    <summary class="flex min-h-16 cursor-pointer list-none items-center justify-between gap-6 py-4 text-lg font-semibold text-grafito [&::-webkit-details-marker]:hidden">
+                                        {{ $question }}
+                                        <svg aria-hidden="true" class="size-5 shrink-0 text-grafito-500 transition-transform duration-300 group-open:rotate-45 group-open:text-ventana-700 motion-reduce:transition-none" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M8 2v12M2 8h12" /></svg>
+                                    </summary>
+                                    <p class="max-w-prose pe-10 pb-6 leading-relaxed">{{ $answer }}</p>
+                                </details>
+                            @endforeach
                         </div>
                     </div>
-                    <ul role="list" class="mt-16 grid gap-10 sm:grid-cols-3">
-                        @foreach ([
-                            ['MLR', 'Maria Laura Riveros', 'Desarrollo backend'],
-                            ['AQ', 'Alejandro Quiroga', 'Desarrollo frontend'],
-                            ['FN', 'Fernando Nieva', 'Inteligencia Artificial'],
-                        ] as [$initials, $name, $role])
-                            <li class="reveal flex items-center gap-5">
-                                @php($teamPhoto = 'images/equipo/'.\Illuminate\Support\Str::slug($name).'.webp')
-                                @if (file_exists(public_path($teamPhoto)))
-                                    <img src="{{ asset($teamPhoto) }}" alt="" width="128" height="128" loading="lazy" decoding="async" class="size-20 shrink-0 rounded-full object-cover grayscale transition duration-500 hover:grayscale-0 motion-reduce:transition-none">
-                                @else
-                                    <span aria-hidden="true" class="grid size-20 shrink-0 place-items-center rounded-full bg-night text-xl font-bold text-white">{{ $initials }}</span>
-                                @endif
-                                <div>
-                                    <h3 class="text-lg leading-tight font-semibold text-night">{{ $name }}</h3>
-                                    <p class="mt-1 text-sm">{{ $role }}</p>
-                                </div>
-                            </li>
-                        @endforeach
-                    </ul>
-                </div>
-            </section>
-
-            <section id="preguntas" aria-labelledby="titulo-preguntas" class="bg-paper">
-                <div class="mx-auto grid max-w-7xl gap-10 px-5 py-24 sm:px-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16 lg:py-36">
-                    <h2 id="titulo-preguntas" class="reveal {{ $sectionTitle }}">Preguntas frecuentes</h2>
-                    <div class="reveal border-t border-night/10">
-                        @foreach ([
-                            '¿Para qué sirve Comunidad Láser?' => 'Para consultar y compartir experiencias documentadas sobre trabajos láser. Podés buscar experiencias aprobadas por título y filtrarlas por material base y tipo de trabajo.',
-                            '¿Cómo empiezo a participar?' => 'Creá una cuenta o iniciá sesión si ya tenés una. Con la sesión iniciada podés consultar, buscar y filtrar experiencias aprobadas.',
-                            '¿Para qué debo verificar mi correo?' => 'La verificación habilita la publicación de experiencias y el acceso al asistente, sujeto a la disponibilidad del servicio. Podés consultar experiencias aprobadas antes de verificarlo.',
-                            '¿Qué significa que una experiencia esté aprobada?' => 'Que pasó la revisión previa requerida para su publicación. Esa revisión no certifica su exactitud técnica ni garantiza resultados.',
-                            '¿Qué sucede si rechazan mi experiencia?' => 'Podés consultar el motivo del rechazo, preparar una revisión corregida y volver a enviarla para moderación.',
-                            '¿Cómo funciona el asistente?' => 'Está diseñado para relacionar consultas con experiencias aprobadas pertinentes y presentar referencias cuando existe respaldo. Requiere una cuenta con correo electrónico verificado.',
-                            '¿Qué sucede si no hay evidencia suficiente?' => 'El asistente debe informar esa limitación. Si ofrece orientación adicional, esta debe diferenciarse del conocimiento documentado por la comunidad. Sus respuestas son orientativas.',
-                        ] as $question => $answer)
-                            <details class="faq group border-b border-night/10">
-                                <summary class="flex min-h-16 cursor-pointer list-none items-center justify-between gap-6 py-4 text-lg font-semibold text-night transition-colors hover:text-brand [&::-webkit-details-marker]:hidden">
-                                    {{ $question }}
-                                    <span aria-hidden="true" class="grid size-9 shrink-0 place-items-center rounded-full border border-night/15 transition-[transform,background-color,color] duration-300 group-open:rotate-45 group-open:bg-night group-open:text-white motion-reduce:transition-none">
-                                        <svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M8 2v12M2 8h12" /></svg>
-                                    </span>
-                                </summary>
-                                <p class="max-w-prose pe-14 pb-6 leading-relaxed">{{ $answer }}</p>
-                            </details>
-                        @endforeach
-                    </div>
-                </div>
-            </section>
-
-            <section id="participar" aria-labelledby="titulo-participar" class="relative isolate overflow-hidden bg-night">
-                <div aria-hidden="true" class="pointer-events-none absolute top-1/2 left-1/2 -z-10 h-64 w-[48rem] -translate-1/2 rounded-full bg-beam/25 blur-[120px]"></div>
-                <div aria-hidden="true" class="beam-rule"></div>
-                <div class="mx-auto flex max-w-7xl flex-col items-start gap-10 px-5 py-24 sm:px-8 lg:py-32">
-                    <h2 id="titulo-participar" class="reveal max-w-4xl font-display text-[clamp(2.5rem,6vw,5rem)] leading-[0.95] font-extrabold tracking-[-0.035em] text-white [font-stretch:75%]!">Tu experiencia también puede aportar conocimiento.</h2>
-                    <a href="{{ $accountUrl }}" class="{{ $buttonOnDark }}">{{ $accountLabel }}</a>
                 </div>
             </section>
         </main>
 
-        <footer class="bg-night text-sm text-white/60">
-            <div class="mx-auto max-w-7xl border-t border-white/10 px-5 pt-14 pb-8 sm:px-8">
-                <div class="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
-                    <div>
-                        <a href="#inicio" class="inline-flex min-h-11 items-center gap-2 font-semibold text-white">
-                            <img src="{{ asset('images/comunidad-laser-simbolo.png') }}" alt="" width="36" height="36" class="size-8 shrink-0 object-contain">
-                            <span>Comunidad Láser</span>
-                        </a>
-                        <p class="mt-3 max-w-xs leading-relaxed">Conocimiento colaborativo, experiencias documentadas e Inteligencia Artificial.</p>
-                    </div>
-                    @foreach ([
-                        'Plataforma' => [
-                            ['Qué ofrecemos', '#plataforma'],
-                            ['Cómo funciona', '#como-funciona'],
-                            ['Asistente de IA', '#asistente'],
-                            ['Trabajos', '#trabajos'],
-                            ['Materiales', '#materiales'],
-                        ],
-                        'Comunidad' => [
-                            ['Quiénes somos', '#equipo'],
-                            ['Preguntas frecuentes', '#preguntas'],
-                            ['Créditos de imágenes', route('creditos')],
-                        ],
-                    ] as $group => $links)
-                        <nav aria-label="{{ $group }}">
-                            <h2 class="font-semibold text-white">{{ $group }}</h2>
-                            <ul role="list" class="mt-3">
-                                @foreach ($links as [$label, $url])
-                                    <li><a href="{{ $url }}" class="inline-flex min-h-8 items-center py-1 transition-colors hover:text-white">{{ $label }}</a></li>
-                                @endforeach
-                            </ul>
-                        </nav>
-                    @endforeach
-                    <nav aria-label="Tu cuenta">
-                        <h2 class="font-semibold text-white">Tu cuenta</h2>
-                        @guest
-                            <a href="{{ route('login') }}" class="mt-3 flex min-h-8 w-fit items-center py-1 transition-colors hover:text-white">Iniciar sesión</a>
-                        @endguest
-                        <a href="{{ $accountUrl }}" class="mt-3 inline-flex min-h-10 items-center justify-center rounded-full bg-white px-5 py-2 font-semibold text-night transition-colors hover:bg-beam-100">{{ $accountLabel }}</a>
-                    </nav>
+        <footer class="honeycomb-dark text-sm text-white/60">
+            <div class="mx-auto max-w-[88rem] px-5 sm:px-8">
+                <div class="flex flex-wrap items-end justify-between gap-x-12 gap-y-8 border-b border-white/10 py-16 lg:py-20">
+                    <p class="max-w-3xl font-display text-[clamp(1.875rem,4vw,3.25rem)] leading-[1.02] font-bold text-white">Tu experiencia también puede aportar conocimiento.</p>
+                    <a href="{{ $accountUrl }}" class="key key-hot">{{ $accountLabel }}</a>
                 </div>
-                <div class="mt-12 flex justify-end border-t border-white/10 pt-4">
-                    <a href="#inicio" class="inline-flex min-h-8 items-center font-semibold text-white transition-colors hover:text-beam-300">Volver arriba</a>
+                <div class="flex flex-wrap items-center justify-between gap-x-10 gap-y-4 py-8">
+                    <a href="#inicio" class="inline-flex min-h-11 items-center gap-3 font-semibold text-white">
+                        <img src="{{ asset('images/comunidad-laser-simbolo.png') }}" alt="" width="36" height="36" class="size-8 shrink-0 object-contain">
+                        <span>Comunidad Láser</span>
+                    </a>
+                    <nav aria-label="Pie de página">
+                        <ul role="list" class="flex flex-wrap gap-x-6">
+                            <li><a href="{{ $catalogUrl }}" class="inline-flex min-h-11 items-center hover:text-white">Catálogo</a></li>
+                            <li><a href="#publicar" class="inline-flex min-h-11 items-center hover:text-white">Cómo se publica</a></li>
+                            <li><a href="#equipo" class="inline-flex min-h-11 items-center hover:text-white">Quiénes somos</a></li>
+                            <li><a href="{{ route('creditos') }}" class="inline-flex min-h-11 items-center hover:text-white">Créditos de imágenes</a></li>
+                            @guest
+                                <li><a href="{{ route('login') }}" class="inline-flex min-h-11 items-center hover:text-white">Iniciar sesión</a></li>
+                            @endguest
+                        </ul>
+                    </nav>
                 </div>
             </div>
         </footer>

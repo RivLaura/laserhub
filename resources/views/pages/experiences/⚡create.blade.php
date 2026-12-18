@@ -167,7 +167,7 @@ new #[Title('Publicar experiencia')] class extends Component
 
 <div class="w-full min-w-0">
     <header class="mb-6 space-y-2">
-        <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-[2.75rem] dark:text-zinc-100">
+        <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night sm:text-[2.75rem] dark:text-zinc-100">
             {{ __('Publicar experiencia') }}
         </h1>
 
@@ -246,7 +246,7 @@ new #[Title('Publicar experiencia')] class extends Component
 
             {{-- Panel lateral (fijo en escritorio, debajo del formulario en pantallas angostas): pasos,
                  lo que se habilita después de guardar y la acción principal. --}}
-            <aside aria-labelledby="create-next-steps-heading" class="min-w-0 rounded-2xl border border-night/[0.07] bg-white p-5 shadow-sm xl:sticky xl:top-6 dark:border-zinc-700 dark:bg-zinc-800">
+            <aside aria-labelledby="create-next-steps-heading" class="min-w-0 rounded-[10px] border border-night/[0.07] bg-white p-5 shadow-sm xl:sticky xl:top-6 dark:border-zinc-700 dark:bg-zinc-800">
                 <h2 id="create-next-steps-heading" class="text-lg font-bold leading-snug text-ink dark:text-zinc-100">
                     {{ __('Cómo se publica') }}
                 </h2>

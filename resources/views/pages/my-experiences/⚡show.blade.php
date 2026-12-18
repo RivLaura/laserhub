@@ -162,7 +162,7 @@ new class extends Component
                 {{ __('Volver a mis experiencias') }}
             </a>
 
-            <h1 class="[overflow-wrap:anywhere] font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-[2.75rem] dark:text-zinc-100">
+            <h1 class="[overflow-wrap:anywhere] font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night sm:text-[2.75rem] dark:text-zinc-100">
                 {{ $shown['title'] }}
             </h1>
 
@@ -445,7 +445,7 @@ new class extends Component
         <x-my-experiences.own-revision :revision="$shown" />
 
         <div class="grid items-start gap-4 lg:grid-cols-2">
-            <div class="min-w-0 rounded-2xl border border-night/[0.07] bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-800">
+            <div class="min-w-0 rounded-[10px] border border-night/[0.07] bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-800">
                 <x-my-experiences.revision-history
                     :revisions="$detail['revision_history']"
                     :current-revision-id="$shown['id']"

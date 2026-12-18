@@ -10,12 +10,11 @@ test('the public landing presents the platform and links guests to their account
     $this->get(route('home'))
         ->assertOk()
         ->assertSeeInOrder([
-            'Experiencias que construyen conocimiento.',
-            'Aprendé con la comunidad',
-            'Cómo funciona',
-            'Conocimiento conectado a tus consultas.',
-            'Trabajos que inspiran',
-            'Diversidad de materiales',
+            '¿Con qué potencia y velocidad lo hago?',
+            'Qué le vas a hacer al material',
+            'Lo último que se publicó',
+            'Cómo se publica una experiencia',
+            'Preguntale al asistente',
             'Quiénes somos',
             'Preguntas frecuentes',
             'Tu experiencia también puede aportar conocimiento.',
@@ -55,7 +54,6 @@ test('the landing publishes its illustrative galleries and credits as local reso
         ->assertSee('Créditos de imágenes')
         ->assertSeeHtml('href="'.route('creditos').'"')
         ->assertSeeHtml('src="'.asset('images/comunidad-laser-simbolo.png').'"')
-        ->assertSeeHtml('src="'.asset('images/maquina-laser-comunidad.png').'"')
         ->assertSeeInOrder(['Grabado', 'Marcado', 'Corte', 'Corte y grabado'])
         ->assertSeeInOrder([
             'Madera', 'MDF', 'Cartón', 'Papel', 'Corcho', 'Acrílico', 'Goma',

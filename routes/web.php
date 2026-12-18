@@ -9,6 +9,7 @@ use App\Http\Controllers\AssistantHealthController;
 use App\Http\Controllers\CommunityExperienceController;
 use App\Http\Controllers\ExperienceCatalogController;
 use App\Http\Controllers\ExperiencePhotoController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ModerationDecisionController;
 use App\Http\Controllers\ModerationQueueController;
 use App\Http\Controllers\ModerationRevisionDetailController;
@@ -27,7 +28,7 @@ use App\Models\Experience;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'welcome')->name('home');
+Route::get('/', HomeController::class)->name('home');
 Route::view('/creditos', 'creditos')->name('creditos');
 
 // v1.1: catálogo público. Cualquier visitante puede explorar las experiencias aprobadas y abrir su

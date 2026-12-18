@@ -338,31 +338,91 @@ new class extends Component
 };
 ?>
 
-<section class="mx-auto w-full max-w-[100rem] space-y-5 {{ $embedded ? '' : 'px-3 py-5 sm:px-6 sm:py-6' }}" aria-labelledby="community-experiences-heading">
+<section class="mx-auto w-full max-w-[88rem] {{ $embedded ? '' : 'px-5 pt-8 sm:px-8 sm:pt-12' }}" aria-labelledby="community-experiences-heading">
     {{-- El título queda como hijo directo del encabezado: los tests ubican la sección por esa ruta. --}}
-    <header class="grid items-end gap-x-6 gap-y-3 pt-2 pb-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:pt-6 sm:pb-6">
-        <h1 id="community-experiences-heading" class="font-display text-[clamp(2.25rem,5vw,4rem)] leading-[0.95] font-extrabold tracking-[-0.03em] text-night sm:col-span-2 [font-stretch:75%]! dark:text-zinc-100">
+    <header class="grid items-end gap-x-8 gap-y-3 pb-8 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <h1 id="community-experiences-heading" class="font-display text-[clamp(2rem,4.6vw,3.75rem)] leading-[0.98] font-extrabold text-grafito sm:col-span-2 dark:text-zinc-100">
             Explorador de experiencias
         </h1>
-        <p class="text-base text-slate-600 sm:text-lg dark:text-zinc-300">
+        <p class="text-lg text-grafito-700 dark:text-zinc-300">
             Consultá experiencias compartidas por la comunidad.
         </p>
 
         @if ($experiences !== null && $experiences->total() > 0)
-            <p class="text-sm text-slate-600 tabular-nums sm:justify-self-end dark:text-zinc-400">
-                <span class="font-semibold text-ink dark:text-zinc-100">{{ number_format($experiences->total(), 0, ',', '.') }}</span>
+            <p class="text-sm text-grafito-500 tabular-nums sm:justify-self-end dark:text-zinc-400">
+                <span class="font-display text-2xl font-bold text-grafito dark:text-zinc-100">{{ number_format($experiences->total(), 0, ',', '.') }}</span>
                 {{ $experiences->total() === 1 ? 'experiencia publicada' : 'experiencias publicadas' }}
             </p>
         @endif
     </header>
 
+    {{-- Material: el muestrario de la portada, en chico. Cada muestra es una opción del filtro. --}}
+    @if ($options !== null)
+        <fieldset class="min-w-0" @if ($materialError !== '') aria-describedby="community-material-error" @endif>
+            <legend class="mb-3 text-sm font-semibold text-grafito dark:text-zinc-100">{{ __('experiences.community_filter_material') }}</legend>
+            <div class="honeycomb -mx-5 overflow-x-auto px-5 py-3 sm:mx-0 sm:rounded-[10px] sm:px-3 dark:bg-zinc-800 dark:bg-none">
+                <ul role="list" class="flex w-max gap-2.5 2xl:w-full">
+                    @foreach (collect([['id' => '', 'name' => __('experiences.community_filter_all_materials')]])->concat($options['materials']) as $choice)
+                        @php
+                            $swatch = 'images/landing/materiales/'.\Illuminate\Support\Str::slug($choice['name']).'.webp';
+                            $hasSwatch = $choice['id'] !== '' && file_exists(public_path($swatch));
+                        @endphp
+                        <li wire:key="material-{{ $choice['id'] === '' ? 'all' : $choice['id'] }}" class="2xl:min-w-0 2xl:flex-1">
+                            <label class="group relative block cursor-pointer">
+                                <input
+                                    type="radio"
+                                    name="materialId"
+                                    value="{{ $choice['id'] }}"
+                                    wire:model.live="materialId"
+                                    @if ($materialError !== '') aria-invalid="true" @endif
+                                    class="peer sr-only"
+                                >
+                                <span class="relative isolate flex h-[5.5rem] w-[6.5rem] flex-col 2xl:w-full justify-end overflow-hidden rounded-[4px] bg-grafito p-2 text-white shadow-[0_2px_0_rgb(28_33_38/0.2),0_8px_14px_-8px_rgb(28_33_38/0.5)] transition-transform duration-200 group-hover:-translate-y-0.5 peer-checked:ring-3 peer-checked:ring-ventana peer-checked:ring-offset-2 peer-checked:ring-offset-aluminio peer-focus-visible:outline-3 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ventana motion-reduce:transition-none">
+                                    @if ($hasSwatch)
+                                        <img src="{{ asset($swatch) }}" alt="" width="640" height="480" loading="lazy" class="absolute inset-0 -z-10 size-full object-cover">
+                                        <span aria-hidden="true" class="absolute inset-0 -z-10 bg-gradient-to-t from-grafito/85 via-grafito/20 to-transparent"></span>
+                                    @endif
+                                    <span @class(['text-[0.8125rem] leading-tight font-semibold', 'font-normal text-white/85' => $choice['id'] === ''])>{{ $choice['name'] }}</span>
+                                </span>
+                            </label>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+            @if ($materialError !== '')
+                <p id="community-material-error" role="alert" class="mt-2 text-sm text-red-700 dark:text-red-300">{{ $materialError }}</p>
+            @endif
+        </fieldset>
+    @endif
+
     <div
-        x-data="{ showFilters: @js($materialError !== '' || $workTypeError !== '' || $rangeErrors !== []) }"
-        class="grid min-w-0 items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_17rem] lg:grid-rows-[auto_1fr]"
+        x-data="{ showFilters: @js($rangeErrors !== [] || $activeRanges > 0) }"
+        class="mt-6 min-w-0"
     >
-        <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-                <div class="min-w-[min(100%,12rem)] flex-1">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-3 border-b-2 border-grafito pb-4 dark:border-zinc-600">
+            @if ($options !== null)
+                <fieldset class="min-w-0" @if ($workTypeError !== '') aria-describedby="community-work-type-error" @endif>
+                    <legend class="sr-only">{{ __('experiences.community_filter_work_type') }}</legend>
+                    <div class="flex flex-wrap gap-1 rounded-[8px] bg-aluminio-100 p-1 dark:bg-zinc-800">
+                        @foreach (collect([['id' => '', 'name' => __('experiences.community_filter_all_work_types')]])->concat($options['work_types']) as $choice)
+                            <label wire:key="work-type-{{ $choice['id'] === '' ? 'all' : $choice['id'] }}" class="relative cursor-pointer">
+                                <input
+                                    type="radio"
+                                    name="workTypeId"
+                                    value="{{ $choice['id'] }}"
+                                    wire:model.live="workTypeId"
+                                    @if ($workTypeError !== '') aria-invalid="true" @endif
+                                    class="peer sr-only"
+                                >
+                                <span class="flex min-h-10 items-center rounded-[6px] px-3.5 text-sm font-medium text-grafito-700 transition-colors hover:text-grafito peer-checked:bg-grafito peer-checked:text-white peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ventana dark:text-zinc-300 dark:peer-checked:bg-zinc-100 dark:peer-checked:text-zinc-900">{{ $choice['name'] }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </fieldset>
+            @endif
+
+            <div class="flex min-w-[min(100%,16rem)] flex-1 items-center gap-2">
+                <div class="min-w-0 flex-1">
                     <flux:input
                         wire:model.live.debounce.350ms="search"
                         :aria-label="__('experiences.community_search_label')"
@@ -376,188 +436,116 @@ new class extends Component
                 </div>
 
                 @if ($canClearSearch)
-                    <flux:button wire:click="clearSearch" wire:loading.attr="disabled" icon="x-mark" class="min-h-11">
+                    <flux:button wire:click="clearSearch" wire:loading.attr="disabled" icon="x-mark" class="min-h-10">
                         {{ __('experiences.community_search_clear') }}
                     </flux:button>
                 @endif
-
-                @if ($options !== null)
-                    <button
-                        type="button"
-                        aria-controls="community-filter-panel"
-                        x-bind:aria-expanded="showFilters.toString()"
-                        x-on:click="showFilters = !showFilters"
-                        class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-beam lg:hidden dark:border-zinc-600"
-                    >
-                        <flux:icon.adjustments-horizontal class="size-4" aria-hidden="true" />
-                        Filtros
-                        @if ($hasFilters)
-                            <span class="font-normal">(activos)</span>
-                        @endif
-                    </button>
-                @endif
             </div>
 
-            @if ($searchError !== '')
-                <p id="community-search-error" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ $searchError }}</p>
+            @if ($options !== null)
+                <button
+                    type="button"
+                    aria-controls="community-filter-panel"
+                    x-bind:aria-expanded="showFilters.toString()"
+                    x-on:click="showFilters = !showFilters"
+                    class="inline-flex min-h-10 items-center justify-center gap-2 rounded-[6px] px-3.5 text-sm font-semibold text-grafito shadow-[inset_0_0_0_1px_rgb(28_33_38/0.2)] hover:bg-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ventana aria-expanded:bg-grafito aria-expanded:text-white dark:text-zinc-100 dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.2)]"
+                >
+                    <flux:icon.adjustments-horizontal class="size-4" aria-hidden="true" />
+                    {{ __('experiences.community_filter_parameters') }}
+                    @if ($activeRanges > 0)
+                        <span class="grid size-5 place-items-center rounded-full bg-ventana text-xs font-bold text-grafito tabular-nums">{{ $activeRanges }}</span>
+                    @endif
+                </button>
             @endif
         </div>
 
+        @if ($searchError !== '')
+            <p id="community-search-error" role="alert" class="mt-2 text-sm text-red-700 dark:text-red-300">{{ $searchError }}</p>
+        @endif
+        @if ($workTypeError !== '')
+            <p id="community-work-type-error" role="alert" class="mt-2 text-sm text-red-700 dark:text-red-300">{{ $workTypeError }}</p>
+        @endif
+
         @if ($options !== null)
-            <aside
+            {{-- v1.2: filtros por rango sobre los parámetros reconocidos, en una placa desplegable. --}}
+            <div
                 id="community-filter-panel"
+                role="group"
                 aria-labelledby="community-filter-heading"
-                x-bind:class="showFilters ? '' : 'max-lg:hidden'"
+                x-show="showFilters"
                 x-cloak
-                class="min-w-0 rounded-2xl bg-paper p-5 max-lg:[&[x-cloak]]:hidden lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1 dark:bg-zinc-800"
+                class="plate mt-4 rounded-[10px] p-5 dark:bg-zinc-800"
             >
-                <h2 id="community-filter-heading" class="flex items-center gap-2 text-base font-semibold text-ink dark:text-zinc-100">
-                    <flux:icon.funnel class="size-5 shrink-0 text-slate-500 dark:text-zinc-400" aria-hidden="true" />
-                    Filtros
-                </h2>
+                <h2 id="community-filter-heading" class="sr-only">{{ __('experiences.community_filter_parameters') }}</h2>
+                <div class="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-5">
+                    @foreach (\App\Support\LaserParameters\ParameterKind::cases() as $kind)
+                        @php
+                            $rangeError = $rangeErrors[$kind->value] ?? '';
+                            $unitLabel = $kind === \App\Support\LaserParameters\ParameterKind::Power
+                                ? $selectedPowerUnit
+                                : $kind->canonicalUnits()[0];
+                        @endphp
+                        <fieldset
+                            class="min-w-0 space-y-1.5"
+                            aria-describedby="community-range-{{ $kind->value }}-hint{{ $rangeError !== '' ? ' community-range-'.$kind->value.'-error' : '' }}"
+                        >
+                            <legend class="text-sm font-semibold text-grafito dark:text-zinc-200">
+                                {{ $kind->label() }}@if ($unitLabel !== '') <span class="font-normal text-grafito-500">({{ $unitLabel }})</span>@endif
+                            </legend>
 
-                @foreach ([
-                    ['materialId', __('experiences.community_filter_material'), 'square-3-stack-3d', __('experiences.community_filter_all_materials'), $options['materials'], $materialError, 'community-material-error'],
-                    ['workTypeId', __('experiences.community_filter_work_type'), 'viewfinder-circle', __('experiences.community_filter_all_work_types'), $options['work_types'], $workTypeError, 'community-work-type-error'],
-                ] as [$property, $legend, $icon, $allLabel, $choices, $error, $errorId])
-                    @php
-                        $selected = is_int($this->{$property}) || is_string($this->{$property}) ? (string) $this->{$property} : '';
-                        // Se muestran "Todos…" y las primeras opciones; el resto queda en "Ver todos",
-                        // salvo la opción elegida, que siempre queda a la vista.
-                        $all = collect([['id' => '', 'name' => $allLabel]])->concat($choices);
-                        [$visible, $more] = $all->partition(
-                            fn (array $choice, int $index): bool => $index <= 5 || (string) $choice['id'] === $selected
-                        );
-                    @endphp
-
-                    <details open @class(['group mt-3', 'border-t border-slate-200 pt-3 dark:border-zinc-700' => ! $loop->first])>
-                        <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-zinc-100 dark:focus-visible:outline-beam-200 [&::-webkit-details-marker]:hidden">
-                            <span class="flex items-center gap-2">
-                                <flux:icon :name="$icon" class="size-4 shrink-0 text-slate-500 dark:text-zinc-400" aria-hidden="true" />
-                                {{ $legend }}
-                            </span>
-                            <flux:icon.chevron-down class="size-4 shrink-0 text-slate-500 transition group-open:rotate-180 dark:text-zinc-400" aria-hidden="true" />
-                        </summary>
-
-                        <fieldset class="space-y-0.5" @if ($error !== '') aria-describedby="{{ $errorId }}" @endif>
-                            <legend class="sr-only">{{ $legend }}</legend>
-
-                            @foreach ([$visible, $more] as $group)
-                                @if ($loop->last && $group->isNotEmpty())
-                                    <details class="group/more">
-                                        <summary class="mt-1 flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-md px-1 text-sm font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-brand-300 [&::-webkit-details-marker]:hidden">
-                                            <span class="group-open/more:hidden">Ver todos ({{ $choices->count() }})</span>
-                                            <span class="hidden group-open/more:inline">Ver menos</span>
-                                        </summary>
-                                @endif
-
-                                @foreach ($group as $choice)
-                                    <label class="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-1 text-sm text-[#334155] hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-zinc-700/60">
-                                        <input
-                                            type="radio"
-                                            name="{{ $property }}"
-                                            value="{{ $choice['id'] }}"
-                                            wire:model.live="{{ $property }}"
-                                            @if ($error !== '') aria-invalid="true" @endif
-                                            class="size-4 shrink-0 accent-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:accent-brand-300"
-                                        >
-                                        <span @class(['font-medium' => (string) $choice['id'] === ''])>{{ $choice['name'] }}</span>
-                                    </label>
-                                @endforeach
-
-                                @if ($loop->last && $group->isNotEmpty())
-                                    </details>
-                                @endif
-                            @endforeach
-                        </fieldset>
-
-                        @if ($error !== '')
-                            <p id="{{ $errorId }}" role="alert" class="mt-2 text-sm text-red-700 dark:text-red-300">{{ $error }}</p>
-                        @endif
-                    </details>
-                @endforeach
-
-                {{-- v1.2: filtros por rango sobre los parámetros reconocidos. --}}
-                <details open class="group mt-3 border-t border-slate-200 pt-3 dark:border-zinc-700">
-                    <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-zinc-100 dark:focus-visible:outline-beam-200 [&::-webkit-details-marker]:hidden">
-                        <span class="flex items-center gap-2">
-                            <flux:icon.adjustments-vertical class="size-5 shrink-0 text-beam-700 dark:text-beam-200" aria-hidden="true" />
-                            {{ __('experiences.community_filter_parameters') }}
-                        </span>
-                        <flux:icon.chevron-down class="size-4 shrink-0 text-beam-700 transition group-open:rotate-180 dark:text-beam-200" aria-hidden="true" />
-                    </summary>
-
-                    <div class="space-y-4">
-                        @foreach (\App\Support\LaserParameters\ParameterKind::cases() as $kind)
-                            @php
-                                $rangeError = $rangeErrors[$kind->value] ?? '';
-                                $unitLabel = $kind === \App\Support\LaserParameters\ParameterKind::Power
-                                    ? $selectedPowerUnit
-                                    : $kind->canonicalUnits()[0];
-                            @endphp
-                            <fieldset
-                                class="space-y-1.5"
-                                aria-describedby="community-range-{{ $kind->value }}-hint{{ $rangeError !== '' ? ' community-range-'.$kind->value.'-error' : '' }}"
-                            >
-                                <legend class="text-sm font-semibold text-[#334155] dark:text-zinc-200">
-                                    {{ $kind->label() }}@if ($unitLabel !== '') <span class="font-normal">({{ $unitLabel }})</span>@endif
-                                </legend>
-
-                                @if ($kind === \App\Support\LaserParameters\ParameterKind::Power)
-                                    <div class="flex gap-3 text-sm text-[#334155] dark:text-zinc-300">
-                                        @foreach (['%', 'W'] as $choice)
-                                            <label class="flex min-h-9 cursor-pointer items-center gap-1.5">
-                                                <input type="radio" name="powerUnit" value="{{ $choice }}" wire:model.live="powerUnit" class="size-4 accent-beam-700 dark:accent-beam-200">
-                                                {{ $choice }}
-                                            </label>
-                                        @endforeach
-                                    </div>
-                                @endif
-
-                                <div class="grid grid-cols-2 gap-2">
-                                    @foreach (['min' => 'Mín.', 'max' => 'Máx.'] as $bound => $boundLabel)
-                                        <label class="text-xs text-[#475569] dark:text-zinc-400">
-                                            {{ $boundLabel }}
-                                            <input
-                                                type="text"
-                                                inputmode="decimal"
-                                                autocomplete="off"
-                                                wire:model.live.debounce.500ms="ranges.{{ $kind->value }}.{{ $bound }}"
-                                                @if ($rangeError !== '') aria-invalid="true" @endif
-                                                class="mt-0.5 block min-h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-beam dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100"
-                                            >
+                            @if ($kind === \App\Support\LaserParameters\ParameterKind::Power)
+                                <div class="flex gap-3 text-sm text-grafito-700 dark:text-zinc-300">
+                                    @foreach (['%', 'W'] as $choice)
+                                        <label class="flex min-h-8 cursor-pointer items-center gap-1.5">
+                                            <input type="radio" name="powerUnit" value="{{ $choice }}" wire:model.live="powerUnit" class="size-4 accent-grafito dark:accent-zinc-100">
+                                            {{ $choice }}
                                         </label>
                                     @endforeach
                                 </div>
+                            @endif
 
-                                <p id="community-range-{{ $kind->value }}-hint" class="text-xs text-[#64748b] dark:text-zinc-400">{{ $kind->hint() }}</p>
+                            <div class="grid grid-cols-2 gap-2">
+                                @foreach (['min' => 'Mín.', 'max' => 'Máx.'] as $bound => $boundLabel)
+                                    <label class="text-xs text-grafito-500 dark:text-zinc-400">
+                                        {{ $boundLabel }}
+                                        <input
+                                            type="text"
+                                            inputmode="decimal"
+                                            autocomplete="off"
+                                            wire:model.live.debounce.500ms="ranges.{{ $kind->value }}.{{ $bound }}"
+                                            @if ($rangeError !== '') aria-invalid="true" @endif
+                                            class="mt-0.5 block min-h-9 w-full rounded-[6px] border border-grafito/20 bg-white px-2 text-sm text-grafito tabular-nums focus-visible:outline-3 focus-visible:outline-ventana dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100"
+                                        >
+                                    </label>
+                                @endforeach
+                            </div>
 
-                                @if ($rangeError !== '')
-                                    <p id="community-range-{{ $kind->value }}-error" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ $rangeError }}</p>
-                                @endif
-                            </fieldset>
-                        @endforeach
-                    </div>
-                </details>
+                            <p id="community-range-{{ $kind->value }}-hint" class="text-xs text-grafito-500 dark:text-zinc-400">{{ $kind->hint() }}</p>
 
-                @if ($canClearFilters)
-                    <div class="mt-4 border-t border-slate-200 pt-4 dark:border-zinc-700">
-                        <button
-                            type="button"
-                            wire:click="clearFilters"
-                            wire:loading.attr="disabled"
-                            class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-rule px-4 text-sm font-semibold text-ink hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam disabled:opacity-60 dark:border-zinc-600 dark:text-zinc-100 dark:hover:bg-zinc-700/60"
-                        >
-                            <flux:icon.arrow-path class="size-4" aria-hidden="true" />
-                            {{ __('experiences.community_filter_clear') }}
-                        </button>
-                    </div>
-                @endif
-            </aside>
+                            @if ($rangeError !== '')
+                                <p id="community-range-{{ $kind->value }}-error" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ $rangeError }}</p>
+                            @endif
+                        </fieldset>
+                    @endforeach
+                </div>
+            </div>
+
+            @if ($canClearFilters)
+                <div class="mt-3 flex justify-end">
+                    <button
+                        type="button"
+                        wire:click="clearFilters"
+                        wire:loading.attr="disabled"
+                        class="inline-flex min-h-10 items-center gap-2 rounded-[6px] px-2 text-sm font-semibold text-grafito underline decoration-ventana decoration-2 underline-offset-4 hover:decoration-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ventana disabled:opacity-60 dark:text-zinc-100"
+                    >
+                        {{ __('experiences.community_filter_clear') }}
+                    </button>
+                </div>
+            @endif
         @endif
 
-        <div class="min-w-0 lg:col-start-1 lg:row-start-2">
-            <p wire:loading.delay role="status" class="text-sm text-[#475569] dark:text-zinc-300">
+        <div class="min-w-0 pt-2">
+            <p wire:loading.delay role="status" class="py-3 text-sm text-grafito-500 dark:text-zinc-300">
                 Cargando experiencias…
             </p>
 
@@ -590,7 +578,7 @@ new class extends Component
                     <p>Todavía no hay experiencias publicadas por la comunidad.</p>
                 @endif
             @elseif ($experiences !== null)
-                <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-x-6 gap-y-10">
+                <div>
                     @foreach ($experiences as $experience)
                         @php
                             $revision = $experience->latestRevision;
@@ -613,7 +601,7 @@ new class extends Component
                                 wire:click="toggleCompare({{ $experience->id }})"
                                 aria-pressed="{{ $selectedForCompare ? 'true' : 'false' }}"
                                 @disabled(! $selectedForCompare && count($compareIds) >= 3)
-                                class="inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam disabled:cursor-not-allowed disabled:opacity-50 {{ $selectedForCompare ? 'border-beam bg-beam-50 text-beam-800 dark:border-beam-200 dark:bg-zinc-700 dark:text-beam-200' : 'border-night/15 text-night hover:border-night/40 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-700' }}"
+                                class="inline-flex min-h-9 items-center gap-1.5 rounded-[6px] px-3 text-sm font-semibold transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ventana disabled:cursor-not-allowed disabled:opacity-50 {{ $selectedForCompare ? 'bg-ventana text-grafito' : 'text-grafito-700 shadow-[inset_0_0_0_1px_rgb(28_33_38/0.18)] hover:bg-white dark:text-zinc-200 dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.2)] dark:hover:bg-zinc-700' }}"
                             >
                                 <flux:icon :name="$selectedForCompare ? 'check' : 'scale'" class="size-4" aria-hidden="true" />
                                 {{ $selectedForCompare ? 'En comparación' : 'Comparar' }}
@@ -629,7 +617,7 @@ new class extends Component
                             <flux:button wire:click="goToPage({{ $experiences->currentPage() - 1 }})" wire:loading.attr="disabled">Anterior</flux:button>
                         @endunless
 
-                        <span class="text-sm text-[#475569] dark:text-zinc-300">Página {{ $experiences->currentPage() }} de {{ min($experiences->lastPage(), $maxPage) }}</span>
+                        <span class="text-sm text-grafito-500 dark:text-zinc-300">Página {{ $experiences->currentPage() }} de {{ min($experiences->lastPage(), $maxPage) }}</span>
 
                         @if ($experiences->hasMorePages() && $experiences->currentPage() < $maxPage)
                             <flux:button wire:click="goToPage({{ $experiences->currentPage() + 1 }})" wire:loading.attr="disabled">Siguiente</flux:button>
@@ -641,20 +629,20 @@ new class extends Component
     </div>
 
     @if ($compareIds !== [])
-        <div role="region" aria-label="Comparación" class="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-night/10 bg-white/90 p-3 ps-5 shadow-[0_20px_60px_-20px_rgb(12_20_48/0.45)] backdrop-blur dark:border-beam-200 dark:bg-zinc-800">
-            <p class="text-sm text-[#334155] dark:text-zinc-200">
+        <div role="region" aria-label="Comparación" class="sticky bottom-4 z-10 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-[10px] bg-grafito p-3 ps-5 text-white shadow-[0_20px_50px_-20px_rgb(28_33_38/0.7)] dark:bg-zinc-800">
+            <p class="text-sm text-white/85">
                 {{ count($compareIds) }} de 3 experiencias elegidas para comparar.
                 @if (count($compareIds) < 2)
                     Elegí al menos una más.
                 @endif
             </p>
             <div class="flex gap-2">
-                <flux:button wire:click="clearCompare" variant="ghost" class="min-h-11">Quitar todas</flux:button>
+                <flux:button wire:click="clearCompare" variant="ghost" class="min-h-11 text-white! hover:bg-white/10!">Quitar todas</flux:button>
                 @if (count($compareIds) >= 2)
                     <flux:button
                         variant="primary"
                         icon="scale"
-                        class="min-h-11"
+                        class="min-h-11 bg-ventana! text-grafito! hover:bg-[#FF6F30]!"
                         :href="route('community.experiences.compare', ['ids' => implode(',', $compareIds)])"
                         wire:navigate
                     >

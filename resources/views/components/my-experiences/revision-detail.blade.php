@@ -63,7 +63,7 @@
 ]) }} data-revision-detail="{{ $revision['id'] }}">
     <section @class([
         'space-y-4',
-        'min-w-0 rounded-2xl border border-night/[0.07] bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800' => isset($gallery) || $sideBySidePhotos,
+        'min-w-0 rounded-[10px] border border-night/[0.07] bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800' => isset($gallery) || $sideBySidePhotos,
     ]) aria-labelledby="my-experience-general">
         <h2 id="my-experience-general" class="text-xl font-semibold text-ink dark:text-zinc-100">
             {{ __('Información general') }}
@@ -86,7 +86,7 @@
     @if ($showPhotos && ! isset($gallery))
         <section @class([
             'min-w-0 space-y-4',
-            '@container/own-photos rounded-2xl border border-night/[0.07] bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800' => $sideBySidePhotos,
+            '@container/own-photos rounded-[10px] border border-night/[0.07] bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800' => $sideBySidePhotos,
         ]) aria-labelledby="my-experience-photos">
             <h2 id="my-experience-photos" class="text-xl font-semibold text-ink dark:text-zinc-100">
                 {{ __('Fotografías') }}

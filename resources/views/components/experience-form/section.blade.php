@@ -4,7 +4,7 @@
     'description' => null,
 ])
 
-<fieldset {{ $attributes->merge(['class' => 'min-w-0 rounded-2xl border border-night/[0.07] bg-white p-5 shadow-sm sm:p-6 dark:border-zinc-700 dark:bg-zinc-800']) }}>
+<fieldset {{ $attributes->merge(['class' => 'min-w-0 rounded-[10px] border border-night/[0.07] bg-white p-5 shadow-sm sm:p-6 dark:border-zinc-700 dark:bg-zinc-800']) }}>
     <legend class="float-left w-full text-lg font-bold leading-snug text-ink dark:text-zinc-100">
         {{ $title }}
     </legend>

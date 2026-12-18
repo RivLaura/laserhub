@@ -7,7 +7,7 @@
 
     <div class="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
         <header class="space-y-2">
-            <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-5xl dark:text-zinc-100">{{ __('administration.panel_title') }}</h1>
+            <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night sm:text-5xl dark:text-zinc-100">{{ __('administration.panel_title') }}</h1>
             <p class="text-sm text-[#334155] dark:text-zinc-300">{{ __('administration.panel_description') }}</p>
         </header>
 

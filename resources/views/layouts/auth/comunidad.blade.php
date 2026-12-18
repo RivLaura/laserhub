@@ -3,28 +3,26 @@
     <head>
         @include('partials.head')
     </head>
-    <body class="min-h-svh bg-white font-sans text-ink antialiased">
-        {{-- Dos columnas en escritorio: a la izquierda la máquina sobre la noche de la marca, a la derecha el formulario. --}}
+    <body class="min-h-svh bg-chapa font-sans text-grafito antialiased">
+        {{-- Dos columnas en escritorio: a la izquierda la cama de la máquina con muestras de material, a la derecha el formulario. --}}
         <div class="grid min-h-svh lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-            <aside class="relative isolate hidden overflow-hidden bg-night p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
-                <img src="{{ asset('images/maquina-laser-comunidad.png') }}" alt="" width="1536" height="1024" class="absolute inset-0 -z-10 size-full object-cover opacity-55">
-                <div aria-hidden="true" class="absolute inset-0 -z-10 bg-gradient-to-t from-night via-night/70 to-night/30"></div>
-
-                <a href="{{ route('home') }}" class="relative inline-flex w-fit items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-beam-300" wire:navigate>
+            <aside class="honeycomb relative isolate hidden overflow-hidden p-8 lg:flex lg:flex-col lg:justify-between xl:p-12">
+                <a href="{{ route('home') }}" class="relative inline-flex w-fit items-center gap-3 rounded-md font-semibold text-grafito focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-ventana" wire:navigate>
                     <img src="{{ asset('images/comunidad-laser-simbolo.png') }}" alt="" width="40" height="40" class="size-9 object-contain">
-                    <span class="text-lg font-semibold">Comunidad Láser</span>
+                    <span class="text-lg">Comunidad Láser</span>
                 </a>
 
-                <div class="relative max-w-md">
-                    <p class="font-display text-[3.25rem] leading-[0.95] font-extrabold tracking-[-0.03em] [font-stretch:75%]">
-                        <span class="sr-only">Parámetros probados por personas que trabajan con láser.</span>
-                        <span aria-hidden="true">
-                            @foreach (['Parámetros probados', 'por personas que', 'trabajan con láser.'] as $line)
-                                <span class="engrave-line whitespace-nowrap" style="--i: {{ $loop->index }}"><span class="engrave-text">{{ $line }}</span></span>
-                            @endforeach
-                        </span>
-                    </p>
-                    <p class="hero-rise mt-5 text-white/70">Consultá experiencias revisadas, documentá las tuyas y guardá cada versión de tus ajustes.</p>
+                <ul aria-hidden="true" class="my-10 grid grid-cols-3 gap-3 xl:gap-4">
+                    @foreach (['madera', 'acrilico', 'cuero', 'piedra', 'mdf', 'metal'] as $sample)
+                        <li class="sample aspect-square">
+                            <img src="{{ asset('images/landing/materiales/'.$sample.'.webp') }}" alt="" width="640" height="480" class="size-full object-cover">
+                        </li>
+                    @endforeach
+                </ul>
+
+                <div class="rounded-[10px] bg-grafito p-6 text-white xl:p-8">
+                    <p class="font-display text-[clamp(1.75rem,2.6vw,2.375rem)] leading-[1.02] font-bold">Parámetros probados por personas que trabajan con láser.</p>
+                    <p class="mt-4 text-white/70">Consultá experiencias revisadas, documentá las tuyas y guardá cada versión de tus ajustes.</p>
                 </div>
             </aside>
 
@@ -37,11 +35,11 @@
                             width="40"
                             height="40"
                             class="size-10 object-contain">
-                        <span class="font-display text-lg font-bold">Comunidad Láser</span>
+                        <span class="text-lg font-semibold">Comunidad Láser</span>
                     </a>
 
                     <!-- Superficie del formulario -->
-                    <div class="w-full bg-white [--color-accent:#0C1430] [--color-accent-foreground:#FFFFFF]">
+                    <div class="w-full [--color-accent:#1C2126] [--color-accent-foreground:#FFFFFF]">
                         <div class="flex flex-col gap-6 py-8 sm:px-4">
                             {{ $slot }}
                         </div>

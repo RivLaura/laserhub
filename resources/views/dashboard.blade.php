@@ -1,13 +1,12 @@
 <x-layouts::app :title="__('Inicio de la comunidad')">
-    <div class="mx-auto w-full max-w-[100rem] space-y-5 px-3 py-5 sm:px-6 sm:py-6">
-        <div class="relative isolate flex items-center gap-4 overflow-hidden rounded-2xl bg-night px-5 py-4 text-white">
-            <div aria-hidden="true" class="pointer-events-none absolute -top-16 right-0 -z-10 h-40 w-96 rounded-full bg-beam/40 blur-[80px]"></div>
-            <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-full bg-white/10">
-                <flux:icon.user-group class="size-5 text-beam-300" />
+    <div class="mx-auto w-full max-w-[88rem] space-y-5 px-5 py-6 sm:px-8 sm:py-8">
+        <div class="flex items-center gap-4 rounded-[10px] border-s-4 border-ventana bg-white px-5 py-4 text-grafito shadow-[0_0_0_1px_rgb(28_33_38/0.08)] dark:bg-zinc-800 dark:text-zinc-100">
+            <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-[6px] bg-aluminio-100 dark:bg-zinc-700">
+                <flux:icon.user-group class="size-5 text-ventana-700 dark:text-beam-300" />
             </span>
             <div>
                 <p class="font-semibold">¡Bienvenido a Comunidad Láser!</p>
-                <p class="text-sm text-white/65">Explorá, compartí y consultá experiencias junto a la comunidad.</p>
+                <p class="text-sm text-grafito-500 dark:text-zinc-400">Explorá, compartí y consultá experiencias junto a la comunidad.</p>
             </div>
         </div>
 

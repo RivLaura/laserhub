@@ -287,7 +287,7 @@ new class extends Component
 <div class="w-full min-w-0 space-y-6">
     <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-            <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-5xl dark:text-zinc-100">{{ __('category-management.title') }}</h1>
+            <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night sm:text-5xl dark:text-zinc-100">{{ __('category-management.title') }}</h1>
             <p class="mt-2 text-base text-[#334155] dark:text-zinc-300">{{ __('category-management.intro') }}</p>
         </div>
         @can('create', \App\Models\Category::class)
@@ -317,7 +317,7 @@ new class extends Component
                 'active' => ['active_filter', 'check', 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'],
                 'inactive' => ['inactive_filter', 'minus-circle', 'bg-violet-50 text-[#5B3293] dark:bg-violet-950 dark:text-violet-200'],
             ] as $key => [$label, $icon, $colors])
-                <div class="flex min-w-0 items-center gap-4 rounded-2xl border border-night/[0.07] bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800">
+                <div class="flex min-w-0 items-center gap-4 rounded-[10px] border border-night/[0.07] bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800">
                     <span class="grid size-12 shrink-0 place-items-center rounded-lg {{ $colors }}">
                         <flux:icon :name="$icon" class="size-6" aria-hidden="true" />
                     </span>
@@ -345,7 +345,7 @@ new class extends Component
         @endforeach
     </div>
 
-    <section class="min-w-0 space-y-5 rounded-2xl border border-night/[0.07] bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800">
+    <section class="min-w-0 space-y-5 rounded-[10px] border border-night/[0.07] bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800">
         <div class="grid items-end gap-3 [&>*]:min-w-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
             <flux:input wire:model.live.debounce.350ms="search" :label="__('category-management.search')" :placeholder="__('category-management.search_placeholder')" icon="magnifying-glass" maxlength="100" type="search" />
             <flux:select wire:model.live="active" :label="__('category-management.state')">

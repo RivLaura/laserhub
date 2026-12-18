@@ -18,7 +18,7 @@
     ];
 @endphp
 
-<section {{ $attributes->class('min-w-0 space-y-3 rounded-2xl border border-night/[0.07] bg-white p-5 shadow-sm [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-800') }} aria-labelledby="my-experience-moderations">
+<section {{ $attributes->class('min-w-0 space-y-3 rounded-[10px] border border-night/[0.07] bg-white p-5 shadow-sm [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-800') }} aria-labelledby="my-experience-moderations">
     <h2 id="my-experience-moderations" class="flex items-center gap-2 text-xl font-semibold text-ink dark:text-zinc-100">
         <flux:icon.shield-check class="size-5 shrink-0 text-beam-700 dark:text-beam-200" aria-hidden="true" />
         {{ __('Moderación de esta versión') }}

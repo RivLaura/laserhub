@@ -8,11 +8,14 @@
     'parameters' => [],
 ])
 
-{{-- Ficha de experiencia: foto sin marco, título y una línea con material y tipo de trabajo. Toda la ficha es clicable. --}}
-<article {{ $attributes->class('group relative flex min-w-0 flex-col rounded-2xl has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-4 has-[a:focus-visible]:outline-beam') }}>
+{{--
+    Fila del catálogo: foto, título con material y tipo de trabajo, y a la derecha la placa con los
+    parámetros reconocidos, alineados en columnas para comparar de un vistazo. Toda la fila es clicable.
+--}}
+<article {{ $attributes->class('group relative grid min-w-0 grid-cols-[6rem_minmax(0,1fr)] gap-x-4 gap-y-3 border-b border-grafito/12 py-5 has-[a:focus-visible]:outline-3 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ventana sm:grid-cols-[9.5rem_minmax(0,1fr)] sm:gap-x-6 xl:grid-cols-[9.5rem_minmax(0,1fr)_minmax(0,24rem)] dark:border-zinc-700') }}>
     <div
         x-data="{ unavailable: false }"
-        class="relative grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-2xl bg-paper ring-1 ring-night/5 ring-inset dark:bg-zinc-800 dark:ring-white/5"
+        class="relative row-span-2 grid aspect-[4/3] w-full place-items-center self-start overflow-hidden rounded-[6px] bg-aluminio xl:row-span-1 dark:bg-zinc-800"
     >
         @if ($image)
             <img
@@ -22,63 +25,59 @@
                 x-on:error="unavailable = true"
                 x-init="unavailable = $el.complete && $el.naturalWidth === 0"
                 x-show="!unavailable"
-                class="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.05] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                class="absolute inset-0 h-full w-full object-cover"
             >
 
-            <span x-show="unavailable" style="display: none" class="flex items-center gap-2 px-3 text-sm text-[#334155] dark:text-zinc-200">
-                <flux:icon.photo class="size-5 shrink-0" aria-hidden="true" />
+            <span x-show="unavailable" style="display: none" class="px-2 text-center text-xs text-grafito-700 dark:text-zinc-200">
                 Fotografía no disponible
             </span>
         @else
-            <span class="flex items-center gap-2 px-3 text-sm text-[#334155] dark:text-zinc-200">
-                <flux:icon.photo class="size-5 shrink-0" aria-hidden="true" />
+            <span class="px-2 text-center text-xs text-grafito-700 dark:text-zinc-200">
                 Sin fotografía
             </span>
         @endif
     </div>
 
-    <div class="flex flex-1 flex-col">
-        <h2 class="font-display pt-4 text-lg font-semibold leading-snug text-night transition-colors group-hover:text-brand dark:text-zinc-100 dark:group-hover:text-brand-300">
-            <a href="{{ $href }}" wire:navigate class="[overflow-wrap:anywhere] outline-none after:absolute after:inset-0 after:content-['']">
+    <div class="flex min-w-0 flex-col gap-2">
+        <h2 class="font-sans text-lg leading-snug font-semibold tracking-normal text-grafito [font-stretch:100%] sm:text-xl dark:text-zinc-100">
+            <a href="{{ $href }}" wire:navigate class="[overflow-wrap:anywhere] outline-none group-hover:underline group-hover:decoration-ventana group-hover:decoration-2 group-hover:underline-offset-4 after:absolute after:inset-0 after:content-['']">
                 {{ $title }}
             </a>
         </h2>
 
-        <div class="mt-auto">
         @if ($material || $workType)
-            <dl class="mt-2 flex flex-wrap gap-1.5 text-sm">
-                @if ($material)
-                    <div class="min-w-0 rounded-full bg-paper px-3 py-1 dark:bg-zinc-800">
-                        <dt class="sr-only">Material base</dt>
-                        <dd class="truncate text-slate-700 dark:text-zinc-200" title="{{ $material }}">{{ $material }}</dd>
-                    </div>
-                @endif
-
+            <dl class="flex flex-wrap gap-x-2 gap-y-1 text-sm text-grafito-500 dark:text-zinc-400">
                 @if ($workType)
-                    <div class="min-w-0 rounded-full bg-paper px-3 py-1 dark:bg-zinc-800">
+                    <div class="min-w-0">
                         <dt class="sr-only">Tipo de trabajo</dt>
-                        <dd class="truncate text-slate-700 dark:text-zinc-200" title="{{ $workType }}">{{ $workType }}</dd>
+                        <dd class="truncate font-medium text-grafito-700 dark:text-zinc-200" title="{{ $workType }}">{{ $workType }}</dd>
+                    </div>
+                @endif
+
+                @if ($material)
+                    <div class="min-w-0">
+                        <dt class="sr-only">Material base</dt>
+                        <dd class="truncate" title="{{ $material }}">{{ $material }}</dd>
                     </div>
                 @endif
             </dl>
         @endif
 
-        {{-- v1.2: parámetros reconocidos (potencia, velocidad…), en su unidad canónica. --}}
-        @if ($parameters !== [])
-            <dl class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
-                @foreach ($parameters as $parameter)
-                    <div class="text-slate-500 dark:text-zinc-400">
-                        <dt class="inline">{{ $parameter['label'] }}:</dt>
-                        <dd class="inline font-semibold text-ink dark:text-zinc-100">{{ $parameter['value'] }}</dd>
-                    </div>
-                @endforeach
-            </dl>
-        @endif
-
-        {{-- Las acciones quedan por encima del enlace que cubre toda la ficha. --}}
+        {{-- Las acciones quedan por encima del enlace que cubre toda la fila. --}}
         @if (! $slot->isEmpty())
-            <div class="relative z-10 pt-3">{{ $slot }}</div>
+            <div class="relative z-10 mt-auto pt-1">{{ $slot }}</div>
         @endif
-        </div>
     </div>
+
+    {{-- v1.2: parámetros reconocidos (potencia, velocidad…), en su unidad canónica. --}}
+    @if ($parameters !== [])
+        <dl class="col-start-2 grid min-w-0 grid-cols-2 gap-px self-start overflow-hidden rounded-[6px] bg-grafito/10 sm:grid-cols-4 xl:col-start-3 xl:grid-cols-2 dark:bg-zinc-700">
+            @foreach ($parameters as $parameter)
+                <div class="plate min-w-0 px-2.5 py-2 tabular-nums sm:px-3">
+                    <dt class="text-xs text-grafito-500 dark:text-zinc-400">{{ $parameter['label'] }}:</dt>
+                    <dd class="font-display truncate text-base leading-tight sm:text-lg font-bold text-grafito [font-stretch:105%] dark:text-zinc-100">{{ $parameter['value'] }}</dd>
+                </div>
+            @endforeach
+        </dl>
+    @endif
 </article>
