@@ -10,6 +10,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+### Mantenimiento
+
+- Dependencias npm actualizadas (Tailwind 4.3.5, vite-plus 1.10.0, concurrently 10.1.0, laravel-vite-plugin 3.2.1) y alias `vite` alineado con `vite-plus-core` 8.4.2000. Dependabot ya no propone `vite-plus` ni `vite` porque requieren alinear el alias a mano.
+
 ## [1.0.0] - 2026-12-18
 
 Primera versión estable. Corresponde al MVP presentado como proyecto final de la carrera, desarrollado en equipo a lo largo de tres sprints (tareas SCRUM-50 a SCRUM-253, pull requests #1 a #184 del repositorio original).
