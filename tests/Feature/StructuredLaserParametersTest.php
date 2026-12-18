@@ -194,7 +194,7 @@ test('catalog cards summarize the recognized parameters', function () {
     structuredRevision('Grabado lento', [['Potencia', '30', '%'], ['Velocidad', '6000', 'mm/min'], ['Modo', 'Línea']]);
 
     Livewire::test('pages::experiences.index')
-        ->assertSeeInOrder(['Potencia:', '30 %', 'Velocidad:', '100 mm/s'])
+        ->assertSeeInOrder(['Potencia', '30 %', 'Velocidad', '100 mm/s'])
         ->assertDontSee('Línea');
 });
 
