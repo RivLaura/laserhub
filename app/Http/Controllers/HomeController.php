@@ -93,7 +93,7 @@ class HomeController extends Controller
             ->unique('experience_revision_id')
             ->keyBy('experience_revision_id');
 
-        return $latest->map(function (Experience $experience) use ($covers): array {
+        return array_values($latest->map(function (Experience $experience) use ($covers): array {
             $revision = $experience->latestRevision;
             $cover = $covers->get($revision->id);
 
@@ -106,6 +106,6 @@ class HomeController extends Controller
                 'image_alt' => $cover && filled($cover->alt_text) ? $cover->alt_text : 'Fotografía de '.$revision->title,
                 'parameters' => ParameterSummary::forCard($revision->technicalParameters, 2),
             ];
-        })->values()->all();
+        })->all());
     }
 }
