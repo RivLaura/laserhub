@@ -441,7 +441,8 @@ new class extends Component
                         {{-- El estilo del valor va en el contenedor: el <dd> del valor queda sin atributos. --}}
                         <div wire:key="technical-parameter-{{ $parameter['id'] }}" class="font-display min-w-0 bg-white px-4 py-3 text-[1.75rem] leading-tight font-semibold text-ink tabular-nums dark:bg-zinc-800 dark:text-zinc-100">
                             <dt class="mb-0.5 font-sans text-sm font-normal tracking-normal text-slate-600 [font-stretch:100%] dark:text-zinc-400">{{ $parameter['name'] }}</dt>
-                            <dd>{{ $parameter['display_value'] }}@if ($parameter['display_unit'] !== null) <span class="text-base font-medium text-slate-500 dark:text-zinc-400">{{ $parameter['display_unit'] }}</span>@endif</dd>
+                            {{-- Sin @if dentro del <dd>: Livewire agregaría marcadores y los tests esperan <dd>Sí</dd> exacto. --}}
+                            <dd>{{ $parameter['display_value'] }}{!! $parameter['display_unit'] !== null ? ' <span class="text-base font-medium text-slate-500 dark:text-zinc-400">'.e($parameter['display_unit']).'</span>' : '' !!}</dd>
                             @if (filled($parameter['observation']))
                                 <dd class="mt-1 whitespace-pre-wrap font-sans text-sm font-normal tracking-normal text-slate-600 [font-stretch:100%] dark:text-zinc-400">{{ $parameter['observation'] }}</dd>
                             @endif

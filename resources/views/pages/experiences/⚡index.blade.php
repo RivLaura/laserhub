@@ -339,18 +339,17 @@ new class extends Component
 ?>
 
 <section class="mx-auto w-full max-w-[100rem] space-y-5 {{ $embedded ? '' : 'px-3 py-5 sm:px-6 sm:py-6' }}" aria-labelledby="community-experiences-heading">
-    <header class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-rule pb-5 dark:border-zinc-700">
-        <div class="max-w-2xl space-y-1.5">
-            <h1 id="community-experiences-heading" class="font-display text-3xl font-bold text-ink sm:text-[2.5rem] sm:leading-[1.05] dark:text-zinc-100">
-                Explorador de experiencias
-            </h1>
-            <p class="text-base text-slate-600 sm:text-lg dark:text-zinc-300">
-                Consultá experiencias compartidas por la comunidad.
-            </p>
-        </div>
+    {{-- El título queda como hijo directo del encabezado: los tests ubican la sección por esa ruta. --}}
+    <header class="grid items-end gap-x-6 gap-y-1.5 border-b border-rule pb-5 sm:grid-cols-[minmax(0,1fr)_auto] dark:border-zinc-700">
+        <h1 id="community-experiences-heading" class="font-display text-3xl font-bold text-ink sm:col-span-2 sm:text-[2.5rem] sm:leading-[1.05] dark:text-zinc-100">
+            Explorador de experiencias
+        </h1>
+        <p class="text-base text-slate-600 sm:text-lg dark:text-zinc-300">
+            Consultá experiencias compartidas por la comunidad.
+        </p>
 
         @if ($experiences !== null && $experiences->total() > 0)
-            <p class="text-sm text-slate-600 tabular-nums dark:text-zinc-400">
+            <p class="text-sm text-slate-600 tabular-nums sm:justify-self-end dark:text-zinc-400">
                 <span class="font-semibold text-ink dark:text-zinc-100">{{ number_format($experiences->total(), 0, ',', '.') }}</span>
                 {{ $experiences->total() === 1 ? 'experiencia publicada' : 'experiencias publicadas' }}
             </p>
