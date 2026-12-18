@@ -49,7 +49,7 @@
 
     $photos = $revision['photos'] ?? [];
     $photoCount = count($photos);
-    $card = 'min-w-0 rounded-2xl border border-night/[0.07] bg-white p-5 shadow-sm [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-800';
+    $card = 'min-w-0 rounded-3xl bg-paper p-5 [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-800';
 @endphp
 
 <div {{ $attributes->class('space-y-4') }} data-revision-detail="{{ $revision['id'] }}">
@@ -71,11 +71,11 @@
                 <h2 id="my-experience-photos" class="sr-only">{{ __('Fotografías') }}</h2>
 
                 @if ($photoCount === 0)
-                    <div class="grid aspect-[4/3] flex-1 place-items-center rounded-xl border border-dashed border-slate-300 bg-slate-50 dark:border-zinc-600 dark:bg-zinc-900">
+                    <div class="grid aspect-[4/3] flex-1 place-items-center rounded-3xl border border-dashed border-slate-300 bg-paper dark:border-zinc-600 dark:bg-zinc-900">
                         <p data-photos-empty class="px-4 text-center text-slate-600 dark:text-zinc-300">{{ __('Esta versión no tiene fotografías.') }}</p>
                     </div>
                 @else
-                    <div class="relative flex-1 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 lg:min-h-64 dark:border-zinc-700 dark:bg-zinc-900">
+                    <div class="relative flex-1 overflow-hidden rounded-3xl bg-paper lg:min-h-64 dark:border-zinc-700 dark:bg-zinc-900">
                         @foreach ($photos as $photo)
                             <figure
                                 wire:key="my-experience-photo-{{ $photo['id'] }}"
@@ -171,7 +171,7 @@
             </section>
         @endisset
 
-        <section class="min-w-0 self-start rounded-2xl border border-night/[0.07] bg-white px-4 py-3 shadow-sm [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="my-experience-technical">
+        <section class="min-w-0 self-start rounded-3xl bg-paper px-4 py-3 [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="my-experience-technical">
             <h2 id="my-experience-technical" class="text-lg font-semibold text-ink dark:text-zinc-100">{{ __('Información técnica') }}</h2>
 
             @if ($technicalFields === [])
@@ -198,22 +198,22 @@
 
     @if ($showParameters)
         <div class="grid gap-4 lg:grid-cols-2" data-revision-parameters>
-            <section class="{{ $card }} flex flex-col" aria-labelledby="my-experience-parameters" data-section="technical-parameters">
-                <h2 id="my-experience-parameters" class="flex items-center gap-2 text-xl font-semibold text-ink dark:text-zinc-100">
-                    <flux:icon.adjustments-horizontal class="size-5 shrink-0 text-beam-700 dark:text-beam-200" aria-hidden="true" />
+            <section class="flex min-w-0 flex-col rounded-3xl bg-night p-6 text-white sm:p-7" aria-labelledby="my-experience-parameters" data-section="technical-parameters">
+                <h2 id="my-experience-parameters" class="flex items-center gap-2 text-xl font-semibold text-white">
+                    <flux:icon.adjustments-horizontal class="size-5 shrink-0 text-beam-300" aria-hidden="true" />
                     {{ __('Parámetros técnicos') }}
                 </h2>
 
                 @if (count($revision['technical_parameters'] ?? []) === 0)
-                    <p data-parameters-empty class="mt-4 grid flex-1 place-items-center rounded-lg border border-dashed border-slate-300 p-4 text-center text-slate-600 dark:border-zinc-600 dark:text-zinc-300">{{ __('No se registraron parámetros técnicos.') }}</p>
+                    <p data-parameters-empty class="mt-4 grid flex-1 place-items-center rounded-2xl border border-dashed border-white/20 p-4 text-center text-white/70">{{ __('No se registraron parámetros técnicos.') }}</p>
                 @else
-                    <dl class="mt-4 grid flex-1 content-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <dl class="mt-5 grid flex-1 content-start gap-2 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]">
                         @foreach ($revision['technical_parameters'] as $parameter)
-                            <div wire:key="my-technical-parameter-{{ $parameter['id'] }}" data-technical-parameter-id="{{ $parameter['id'] }}" class="min-w-0 rounded-lg bg-slate-100 p-3 text-lg font-semibold text-ink dark:bg-zinc-900 dark:text-zinc-100">
-                                <dt class="text-sm font-normal text-slate-600 dark:text-zinc-400">{{ $parameter['name'] }}</dt>
+                            <div wire:key="my-technical-parameter-{{ $parameter['id'] }}" data-technical-parameter-id="{{ $parameter['id'] }}" class="font-display min-w-0 rounded-2xl bg-white/[0.06] px-5 py-4 text-3xl leading-tight font-bold text-white [overflow-wrap:normal] [font-stretch:80%] dark:bg-night dark:text-zinc-100">
+                                <dt class="mb-1 font-sans text-sm font-normal text-white/55 [font-stretch:100%] dark:text-white/55">{{ $parameter['name'] }}</dt>
                                 <dd data-value>{{ $formatParameter($parameter) }}</dd>
                                 @if (filled($parameter['observation'] ?? null))
-                                    <dd class="mt-1 whitespace-pre-wrap text-sm font-normal text-slate-600 dark:text-zinc-400">{{ $parameter['observation'] }}</dd>
+                                    <dd class="mt-1 whitespace-pre-wrap font-sans text-sm font-normal text-white/55 [font-stretch:100%]">{{ $parameter['observation'] }}</dd>
                                 @endif
                             </div>
                         @endforeach
@@ -244,7 +244,7 @@
                                     <dl class="mt-2 grid gap-2 sm:grid-cols-2">
                                         @foreach ($configuration['parameters'] as $parameter)
                                             <div wire:key="my-hatch-parameter-{{ $parameter['id'] }}" data-hatch-parameter-id="{{ $parameter['id'] }}" class="font-semibold text-ink dark:text-zinc-100">
-                                                <dt class="text-sm font-normal text-slate-600 dark:text-zinc-400">{{ $parameter['name'] }}</dt>
+                                                <dt class="mb-1 font-sans text-sm font-normal text-white/55 [font-stretch:100%] dark:text-white/55">{{ $parameter['name'] }}</dt>
                                                 <dd data-value>{{ $formatParameter($parameter) }}</dd>
                                             </div>
                                         @endforeach

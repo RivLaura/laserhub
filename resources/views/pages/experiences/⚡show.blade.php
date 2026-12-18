@@ -436,10 +436,10 @@ new class extends Component
                     Parámetros técnicos
                 </h2>
                 {{-- Hoja de parámetros: celdas separadas por filetes, valor grande con cifras tabulares. --}}
-                <dl class="mt-5 grid flex-1 content-start gap-px overflow-hidden rounded-2xl bg-white/10 sm:grid-cols-2 xl:grid-cols-3">
+                <dl class="mt-5 grid flex-1 content-start gap-2 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]">
                     @forelse ($technicalParameters as $parameter)
                         {{-- El estilo del valor va en el contenedor: el <dd> del valor queda sin atributos. --}}
-                        <div wire:key="technical-parameter-{{ $parameter['id'] }}" class="font-display min-w-0 bg-night px-5 py-4 text-[2.25rem] leading-tight font-bold text-white tabular-nums [font-stretch:80%]">
+                        <div wire:key="technical-parameter-{{ $parameter['id'] }}" class="font-display min-w-0 rounded-2xl bg-white/[0.06] px-5 py-4 text-[2rem] leading-tight font-bold text-white tabular-nums [overflow-wrap:normal] [font-stretch:80%]">
                             <dt class="mb-1 font-sans text-sm font-normal tracking-normal text-white/55 [font-stretch:100%]">{{ $parameter['name'] }}</dt>
                             {{-- Sin @if dentro del <dd>: Livewire agregaría marcadores y los tests esperan <dd>Sí</dd> exacto. --}}
                             <dd>{{ $parameter['display_value'] }}{!! $parameter['display_unit'] !== null ? ' <span class="text-base font-medium text-beam-300">'.e($parameter['display_unit']).'</span>' : '' !!}</dd>
@@ -448,7 +448,7 @@ new class extends Component
                             @endif
                         </div>
                     @empty
-                        <div class="col-span-full bg-night p-4 text-center text-white/70">
+                        <div class="col-span-full rounded-2xl bg-white/[0.06] p-4 text-center text-white/70">
                             <dt class="sr-only">Estado</dt><dd>No se registraron parámetros técnicos.</dd>
                         </div>
                     @endforelse

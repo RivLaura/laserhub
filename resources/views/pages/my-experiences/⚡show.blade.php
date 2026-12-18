@@ -445,7 +445,7 @@ new class extends Component
         <x-my-experiences.own-revision :revision="$shown" />
 
         <div class="grid items-start gap-4 lg:grid-cols-2">
-            <div class="min-w-0 rounded-2xl border border-night/[0.07] bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-800">
+            <div class="min-w-0 rounded-3xl bg-paper p-5 dark:border-zinc-700 dark:bg-zinc-800">
                 <x-my-experiences.revision-history
                     :revisions="$detail['revision_history']"
                     :current-revision-id="$shown['id']"
