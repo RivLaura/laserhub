@@ -10,15 +10,15 @@ test('the public landing presents the platform and links guests to their account
     $this->get(route('home'))
         ->assertOk()
         ->assertSeeInOrder([
-            'Experiencias que construyen conocimiento.',
-            'Aprendé con la comunidad',
+            'Dejá de quemar material en pruebas.',
+            'Todo lo que necesitás para repetir un trabajo',
             'Cómo funciona',
             'Conocimiento conectado a tus consultas.',
-            'Trabajos que inspiran',
-            'Diversidad de materiales',
+            'Lo que se hace con un láser',
+            'Trece materiales base',
             'Quiénes somos',
             'Preguntas frecuentes',
-            'Tu experiencia también puede aportar conocimiento.',
+            'Tu próxima prueba puede ahorrarle material a otro taller.',
         ])
         ->assertSeeHtml('href="'.route('register').'"')
         ->assertSeeHtml('href="'.route('login').'"')

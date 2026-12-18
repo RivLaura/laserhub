@@ -2,7 +2,7 @@
     <div class="flex flex-col gap-6" x-data="{ recovery: {{ $errors->has('recovery_code') ? 'true' : 'false' }} }">
 
         <div class="flex w-full flex-col">
-            <h1 class="font-display text-[2.75rem] leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]!">
+            <h1 class="font-display text-[2.75rem] leading-none font-semibold tracking-[-0.03em] text-ink">
                 {{ __('Enter your code') }}
             </h1>
             <p class="mt-2 text-slate-600" x-show="! recovery">
@@ -43,7 +43,7 @@
             <button
                 type="submit"
                 data-test="two-factor-login-button"
-                class="w-full rounded-full bg-night! hover:bg-brand! px-7 py-3 font-semibold text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam">
+                class="w-full rounded-[var(--radius-control)] bg-ink! hover:bg-brand! px-7 py-3 font-semibold text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam">
                 {{ __('Continue') }}
             </button>
         </form>

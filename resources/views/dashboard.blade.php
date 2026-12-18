@@ -1,14 +1,17 @@
 <x-layouts::app :title="__('Inicio de la comunidad')">
     <div class="mx-auto w-full max-w-[100rem] space-y-5 px-3 py-5 sm:px-6 sm:py-6">
-        <div class="relative isolate flex items-center gap-4 overflow-hidden rounded-2xl bg-night px-5 py-4 text-white">
-            <div aria-hidden="true" class="pointer-events-none absolute -top-16 right-0 -z-10 h-40 w-96 rounded-full bg-beam/40 blur-[80px]"></div>
-            <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-full bg-white/10">
-                <flux:icon.user-group class="size-5 text-beam-300" />
-            </span>
+        @php($member = auth()->user())
+        <div class="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-panel)] border border-rule bg-paper px-5 py-4 dark:border-zinc-700 dark:bg-zinc-800">
             <div>
-                <p class="font-semibold">¡Bienvenido a Comunidad Láser!</p>
-                <p class="text-sm text-white/65">Explorá, compartí y consultá experiencias junto a la comunidad.</p>
+                <p class="font-display text-xl font-semibold text-ink dark:text-zinc-100">Hola, {{ $member->name }}</p>
+                <p class="text-sm text-muted dark:text-zinc-300">Buscá parámetros probados o documentá lo que te funcionó.</p>
             </div>
+            @can('create', \App\Models\Experience::class)
+                <a href="{{ route('my-experiences.create') }}" wire:navigate class="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-ink px-4 text-sm font-semibold text-white transition-colors hover:bg-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam">
+                    <flux:icon.plus class="size-4" aria-hidden="true" />
+                    Publicar experiencia
+                </a>
+            @endcan
         </div>
 
         @if (! auth()->user()->hasVerifiedEmail())

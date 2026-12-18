@@ -13,12 +13,12 @@
         type="button"
         aria-label="{{ __('Menú de usuario') }}"
         data-test="sidebar-menu-button"
-        class="flex min-h-14 w-full items-center gap-3 rounded-lg border border-rule p-2 text-start transition hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:border-zinc-700 dark:hover:bg-zinc-800 dark:focus-visible:outline-beam-200"
+        class="flex min-h-14 w-full items-center gap-3 rounded-[var(--radius-control)] border border-rule bg-white p-2 text-start transition hover:border-ink/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:border-zinc-700 dark:hover:bg-zinc-800 dark:focus-visible:outline-beam-200"
     >
         @if ($user->avatarUrl())
             <img src="{{ $user->avatarUrl() }}" alt="" class="size-10 shrink-0 rounded-full object-cover">
         @else
-            <span aria-hidden="true" class="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-white">
+            <span aria-hidden="true" class="flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-sm font-bold text-white">
                 {{ $user->initials() }}
             </span>
         @endif

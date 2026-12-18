@@ -84,7 +84,7 @@ test('allows every authenticated member to browse the community', function (stri
         ->get(route('community.experiences.index'))
         ->assertOk()
         ->assertSee('Explorador de experiencias')
-        ->assertSee('Consultá experiencias compartidas por la comunidad.')
+        ->assertSee('Parámetros de corte, grabado y marcado probados por la comunidad.')
         ->assertSee('Todavía no hay experiencias publicadas por la comunidad.')
         ->getContent();
 

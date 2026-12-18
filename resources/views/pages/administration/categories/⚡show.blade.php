@@ -281,7 +281,7 @@ new class extends Component
 
         <header class="space-y-2">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <h1 class="min-w-0 font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! [overflow-wrap:anywhere] sm:text-5xl dark:text-zinc-100">{{ $category['name'] }}</h1>
+                <h1 class="min-w-0 font-display text-4xl leading-none font-semibold tracking-[-0.03em] text-ink [overflow-wrap:anywhere] sm:text-5xl dark:text-zinc-100">{{ $category['name'] }}</h1>
                 @if ($canUpdate)
                     <flux:button wire:click="openEdit" variant="primary" icon="pencil" class="min-h-11 shrink-0 [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">{{ __('category-management.edit') }}</flux:button>
                 @endif

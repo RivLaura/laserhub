@@ -8,8 +8,8 @@
     <style>
         body {
             margin: 0;
-            background: #F5F7FB;
-            color: #172554;
+            background: #F2F4F8;
+            color: #131F4A;
             font: 1rem/1.5 system-ui, sans-serif;
         }
 
@@ -25,9 +25,9 @@
             box-sizing: border-box;
             width: 100%;
             max-width: 38rem;
-            border: 1px solid #E2E8F0;
+            border: 1px solid #DCE1EB;
             border-radius: 1rem;
-            background: linear-gradient(100deg, #3156A3, #8050C7) top / 100% 0.375rem no-repeat #FFFFFF;
+            background: linear-gradient(90deg, #12B5EA, #1F5FD8 35%, #7E2BD6 70%, #D61FD6) top / 100% 2px no-repeat #FFFFFF;
             padding: clamp(1.5rem, 6vw, 3rem);
             text-align: center;
         }
@@ -47,9 +47,9 @@
 
         .error-code {
             margin: 1.5rem 0 0.5rem;
-            color: #3156A3;
+            color: #131F4A;
             font-size: clamp(3rem, 12vw, 5rem);
-            font-weight: 800;
+            font-weight: 600;
             line-height: 1;
         }
 
@@ -61,7 +61,7 @@
 
         .error-message {
             margin: 0.75rem 0 1.5rem;
-            color: #475569;
+            color: #55607E;
         }
 
         .error-home {
@@ -71,7 +71,7 @@
             justify-content: center;
             min-height: 2.75rem;
             border-radius: 0.5rem;
-            background: #3156A3;
+            background: #131F4A;
             color: #FFFFFF;
             padding: 0.625rem 1.25rem;
             font-weight: 600;
@@ -79,11 +79,11 @@
         }
 
         .error-home:hover {
-            background: #172554;
+            background: #1F5FD8;
         }
 
         .error-home:focus-visible {
-            outline: 2px solid #8050C7;
+            outline: 2px solid #7E2BD6;
             outline-offset: 3px;
         }
     </style>
