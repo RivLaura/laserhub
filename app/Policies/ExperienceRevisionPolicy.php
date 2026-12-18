@@ -12,13 +12,18 @@ class ExperienceRevisionPolicy
      * Consultar una revisión según su visibilidad.
      */
     public function view(
-        User $user,
+        ?User $user,
         ExperienceRevision $revision
     ): bool {
         $experience = $revision->experience;
 
         if ($experience === null || $experience->trashed()) {
             return false;
+        }
+
+        // Un visitante sin sesión (catálogo público v1.1) solo ve lo publicable.
+        if ($user === null) {
+            return $this->isPublicRevision($experience, $revision);
         }
 
         // El propietario verificado puede consultar su historial.
@@ -38,6 +43,14 @@ class ExperienceRevisionPolicy
 
         // Los demás usuarios solo consultan la revisión
         // vigente y efectivamente aprobada.
+        return $this->isPublicRevision($experience, $revision);
+    }
+
+    /**
+     * La revisión vigente y efectivamente aprobada de una experiencia aprobada.
+     */
+    private function isPublicRevision(Experience $experience, ExperienceRevision $revision): bool
+    {
         return $experience->status === Experience::STATUS_APPROVED
             && $this->isLatestRevision($experience, $revision)
             && $revision->moderations()

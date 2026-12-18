@@ -6,6 +6,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -57,7 +58,8 @@ new class extends Component
 
         $this->returnMaterialId = $this->returnFilterId($request->query()['material_id'] ?? null);
         $this->returnWorkTypeId = $this->returnFilterId($request->query()['work_type_id'] ?? null);
-        $this->returnToDashboard = $request->query('from') === 'dashboard';
+        // El panel exige sesión: un visitante siempre vuelve al catálogo público.
+        $this->returnToDashboard = $request->query('from') === 'dashboard' && $request->user() !== null;
     }
 
     private function returnFilterId(mixed $value): ?int
@@ -86,10 +88,58 @@ new class extends Component
             'work_type_id' => $this->returnWorkTypeId,
         ], static fn (mixed $value): bool => $value !== null);
 
+        // v1.1: la página es pública. A un visitante sin sesión no se le muestra la foto de perfil del
+        // autor (la ruta de avatares sigue siendo solo para miembros); el nombre sí, como en la comunidad.
+        if ($revision !== null && auth()->guest() && is_array($revision['author'] ?? null)) {
+            $revision['author']['avatar_url'] = null;
+        }
+
         return $this->view([
             'revision' => $revision,
             'returnUrl' => route($this->returnToDashboard ? 'dashboard' : 'community.experiences.index', $returnQuery),
-        ])->title($revision['title'] ?? 'Detalle de experiencia');
+        ])
+            ->title($revision['title'] ?? 'Detalle de experiencia')
+            ->layoutData(['seo' => $revision === null ? null : $this->seo($revision)]);
+    }
+
+    /**
+     * Metadatos para buscadores y vista previa al compartir: descripción, foto de portada y URL canónica
+     * (sin los parámetros de regreso al listado).
+     *
+     * @param  array<string, mixed>  $revision
+     * @return array<string, mixed>
+     */
+    private function seo(array $revision): array
+    {
+        $cover = $revision['photos'][0] ?? null;
+        $canonical = route('community.experiences.show', $this->experienceId);
+        $summary = collect([
+            $revision['work_type']['name'] ?? null,
+            $revision['material']['name'] ?? null,
+        ])->filter()->implode(' en ');
+        $description = trim(($summary !== '' ? $summary.'. ' : '').$revision['description']);
+        $imageAlt = $cover === null ? null : (filled($cover['alt_text']) ? $cover['alt_text'] : 'Fotografía de '.$revision['title']);
+
+        return [
+            'type' => 'article',
+            'description' => $description,
+            'canonical' => $canonical,
+            'image' => $cover['url'] ?? null,
+            'image_alt' => $imageAlt,
+            'json_ld' => array_filter([
+                '@context' => 'https://schema.org',
+                '@type' => 'Article',
+                'headline' => $revision['title'],
+                'description' => Str::limit($description, 300),
+                'url' => $canonical,
+                'image' => $cover['url'] ?? null,
+                'datePublished' => $revision['published_at'] ?? null,
+                'author' => isset($revision['author']['name'])
+                    ? ['@type' => 'Person', 'name' => $revision['author']['name']]
+                    : null,
+                'inLanguage' => 'es',
+            ], static fn (mixed $value): bool => $value !== null),
+        ];
     }
 };
 ?>
@@ -433,5 +483,34 @@ new class extends Component
                 </section>
             @endforeach
         </div>
+
+        {{-- v1.1: enlace para compartir la página pública de la experiencia. --}}
+        <div
+            x-data="{ copied: false, url: @js(route('community.experiences.show', $experienceId)), title: @js($revision['title']) }"
+            class="flex flex-wrap items-center gap-3"
+        >
+            <button
+                type="button"
+                x-on:click="navigator.share ? navigator.share({ title, url }).catch(() => {}) : navigator.clipboard.writeText(url).then(() => { copied = true; setTimeout(() => copied = false, 2500) })"
+                class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#3156A3] px-4 text-sm font-semibold text-[#3156A3] hover:bg-[#EEF2FB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-[#93c5fd] dark:text-[#93c5fd] dark:hover:bg-zinc-800"
+            >
+                <flux:icon.share class="size-4" aria-hidden="true" />
+                Compartir experiencia
+            </button>
+            <p x-show="copied" x-cloak role="status" class="text-sm text-slate-600 dark:text-zinc-300">Enlace copiado.</p>
+        </div>
+
+        @guest
+            <aside aria-labelledby="community-experience-join" class="rounded-xl border border-[#C4B5FD] bg-[#F5F3FC] p-5 dark:border-[#8050C7]/50 dark:bg-zinc-800">
+                <h2 id="community-experience-join" class="text-lg font-bold text-[#172554] dark:text-zinc-100">¿Tenés tus propios parámetros?</h2>
+                <p class="mt-1 text-slate-700 dark:text-zinc-300">Creá una cuenta para publicar tus experiencias, guardar versiones y consultar al asistente de la comunidad.</p>
+                <div class="mt-3 flex flex-wrap gap-3">
+                    @if (Route::has('register'))
+                        <a href="{{ route('register') }}" class="inline-flex min-h-11 items-center justify-center rounded-md bg-[#3156A3] px-4 py-2 font-semibold text-white hover:bg-[#172554] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">Crear una cuenta</a>
+                    @endif
+                    <a href="{{ route('login') }}" class="inline-flex min-h-11 items-center justify-center rounded-md border border-[#3156A3] px-4 py-2 font-semibold text-[#3156A3] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-[#93c5fd] dark:text-[#93c5fd]">Iniciar sesión</a>
+                </div>
+            </aside>
+        @endguest
     @endif
 </section>

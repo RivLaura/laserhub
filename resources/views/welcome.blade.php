@@ -45,6 +45,7 @@
                             <li><a href="#trabajos" class="inline-flex min-h-11 items-center hover:text-[#3156A3] max-lg:w-full">Trabajos</a></li>
                             <li><a href="#materiales" class="inline-flex min-h-11 items-center hover:text-[#3156A3] max-lg:w-full">Materiales</a></li>
                             <li><a href="#preguntas" class="inline-flex min-h-11 items-center hover:text-[#3156A3] max-lg:w-full">Preguntas frecuentes</a></li>
+                            <li><a href="{{ route('community.experiences.index') }}" class="inline-flex min-h-11 items-center text-[#3156A3] hover:text-[#172554] max-lg:w-full">Explorar experiencias</a></li>
                         </ul>
                     </nav>
 
@@ -140,7 +141,7 @@
                         </p>
                         <div class="mt-5 flex flex-wrap items-center gap-3">
                             <a href="{{ $accountUrl }}" class="{{ $primaryAction }}">{{ $accountLabel }}</a>
-                            <a href="#plataforma" class="inline-flex min-h-11 items-center justify-center rounded-md border border-[#3156A3] px-5 py-2.5 text-center font-semibold text-[#3156A3] hover:bg-white">Conocer la plataforma</a>
+                            <a href="{{ route('community.experiences.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-md border border-[#3156A3] px-5 py-2.5 text-center font-semibold text-[#3156A3] hover:bg-white">Explorar experiencias</a>
                         </div>
                     </div>
 

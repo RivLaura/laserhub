@@ -8,10 +8,10 @@ use App\Models\User;
 class ExperiencePolicy
 {
     /**
-     * Los usuarios autenticados pueden acceder al listado.
+     * Cualquier visitante, con o sin sesión, puede acceder al listado (catálogo público v1.1).
      * La consulta debe filtrar las experiencias publicables.
      */
-    public function viewAny(User $user): bool
+    public function viewAny(?User $user): bool
     {
         return true;
     }
@@ -25,7 +25,7 @@ class ExperiencePolicy
     /**
      * Consultar una experiencia concreta.
      */
-    public function view(User $user, Experience $experience): bool
+    public function view(?User $user, Experience $experience): bool
     {
         if ($experience->trashed()) {
             return false;
@@ -33,6 +33,11 @@ class ExperiencePolicy
 
         if ($experience->status === Experience::STATUS_APPROVED) {
             return true;
+        }
+
+        // Un visitante sin sesión solo ve experiencias aprobadas.
+        if ($user === null) {
+            return false;
         }
 
         if (
