@@ -232,7 +232,7 @@ new class extends Component
     <a
         href="{{ route('administration.experiences.pending') }}"
         wire:navigate
-        class="inline-flex min-h-11 items-center gap-2 rounded-sm font-medium text-[#3156A3] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd]"
+        class="inline-flex min-h-11 items-center gap-2 rounded-sm font-medium text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-brand-300"
     >
         <flux:icon.arrow-left class="size-4" aria-hidden="true" />
         {{ __('administration.experiences.review.back') }}
@@ -251,19 +251,19 @@ new class extends Component
                 $revision['work_type']['name'] ?? null,
                 $revision['laser_technology']['name'] ?? null,
             ], static fn (mixed $value): bool => filled($value)));
-            $optionBase = 'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]';
+            $optionBase = 'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200';
         @endphp
 
         <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="min-w-0 space-y-2">
-                <h1 class="text-3xl font-bold tracking-tight text-[#172554] dark:text-zinc-100">{{ $revision['title'] }}</h1>
+                <h1 class="text-3xl font-bold tracking-tight text-ink dark:text-zinc-100">{{ $revision['title'] }}</h1>
 
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[#475569] dark:text-zinc-400">
-                    <span class="inline-flex items-center gap-2 font-semibold text-[#172554] dark:text-zinc-100">
+                    <span class="inline-flex items-center gap-2 font-semibold text-ink dark:text-zinc-100">
                         @if ($author['avatar_url'] !== null)
                             <img src="{{ $author['avatar_url'] }}" alt="" class="size-7 shrink-0 rounded-full object-cover">
                         @else
-                            <span aria-hidden="true" class="grid size-7 shrink-0 place-items-center rounded-full bg-[#EDE7FA] text-xs font-bold text-[#4C2889] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]">{{ $author['initials'] }}</span>
+                            <span aria-hidden="true" class="grid size-7 shrink-0 place-items-center rounded-full bg-beam-100 text-xs font-bold text-beam-800 dark:bg-beam/25 dark:text-beam-200">{{ $author['initials'] }}</span>
                         @endif
                         <span><span class="sr-only">{{ __('administration.experiences.author') }}: </span>{{ $author['name'] !== '' ? $author['name'] : $detail['experience']['author']['name'] }}</span>
                     </span>
@@ -281,7 +281,7 @@ new class extends Component
                 @if ($tags !== [])
                     <ul role="list" class="flex flex-wrap gap-2" aria-label="{{ __('Resumen de la experiencia') }}">
                         @foreach ($tags as $tag)
-                            <li class="rounded-full bg-[#EDE7FA] px-3 py-1 text-sm font-semibold text-[#4C2889] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]">{{ $tag }}</li>
+                            <li class="rounded-full bg-beam-100 px-3 py-1 text-sm font-semibold text-beam-800 dark:bg-beam/25 dark:text-beam-200">{{ $tag }}</li>
                         @endforeach
                     </ul>
                 @endif
@@ -292,7 +292,7 @@ new class extends Component
                     :href="route('administration.experiences.history', ['experience' => $this->experienceId])"
                     wire:navigate
                     icon="clock"
-                    class="min-h-10 w-full shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] sm:w-auto dark:focus-visible:outline-[#C4B5FD]"
+                    class="min-h-10 w-full shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam sm:w-auto dark:focus-visible:outline-beam-200"
                 >{{ __('Ver trazabilidad') }}</flux:button>
             @endcan
         </header>
@@ -328,11 +328,11 @@ new class extends Component
 
                 <section
                     x-data="{ choice: null }"
-                    class="rounded-xl border border-[#8050C7]/40 bg-white p-4 shadow-sm dark:border-[#C4B5FD]/30 dark:bg-zinc-800"
+                    class="rounded-xl border border-beam/40 bg-white p-4 shadow-sm dark:border-beam-200/30 dark:bg-zinc-800"
                     aria-labelledby="moderation-decision-heading"
                     data-decision-panel
                 >
-                    <h2 id="moderation-decision-heading" class="text-lg font-bold text-[#172554] dark:text-zinc-100">{{ __('Tu decisión') }}</h2>
+                    <h2 id="moderation-decision-heading" class="text-lg font-bold text-ink dark:text-zinc-100">{{ __('Tu decisión') }}</h2>
 
                     <div class="mt-3 flex gap-2" role="group" aria-label="{{ __('Decisión de moderación') }}">
                         <button

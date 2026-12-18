@@ -192,13 +192,22 @@ new class extends Component
 ?>
 
 <section class="mx-auto w-full max-w-[100rem] space-y-5 {{ $embedded ? '' : 'px-3 py-5 sm:px-6 sm:py-6' }}" aria-labelledby="community-experiences-heading">
-    <header class="space-y-2">
-        <h1 id="community-experiences-heading" class="text-3xl font-bold tracking-tight text-[#172554] sm:text-4xl dark:text-zinc-100">
-            Explorador de experiencias
-        </h1>
-        <p class="text-lg text-[#334155] dark:text-zinc-300">
-            Consultá experiencias compartidas por la comunidad.
-        </p>
+    <header class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-rule pb-5 dark:border-zinc-700">
+        <div class="max-w-2xl space-y-1.5">
+            <h1 id="community-experiences-heading" class="font-display text-3xl font-bold text-ink sm:text-[2.5rem] sm:leading-[1.05] dark:text-zinc-100">
+                Explorador de experiencias
+            </h1>
+            <p class="text-base text-slate-600 sm:text-lg dark:text-zinc-300">
+                Consultá experiencias compartidas por la comunidad.
+            </p>
+        </div>
+
+        @if ($experiences !== null && $experiences->total() > 0)
+            <p class="text-sm text-slate-600 tabular-nums dark:text-zinc-400">
+                <span class="font-semibold text-ink dark:text-zinc-100">{{ number_format($experiences->total(), 0, ',', '.') }}</span>
+                {{ $experiences->total() === 1 ? 'experiencia publicada' : 'experiencias publicadas' }}
+            </p>
+        @endif
     </header>
 
     <div
@@ -232,7 +241,7 @@ new class extends Component
                         aria-controls="community-filter-panel"
                         x-bind:aria-expanded="showFilters.toString()"
                         x-on:click="showFilters = !showFilters"
-                        class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[#8050C7] lg:hidden dark:border-zinc-600"
+                        class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-beam lg:hidden dark:border-zinc-600"
                     >
                         <flux:icon.adjustments-horizontal class="size-4" aria-hidden="true" />
                         Filtros
@@ -254,10 +263,10 @@ new class extends Component
                 aria-labelledby="community-filter-heading"
                 x-bind:class="showFilters ? '' : 'max-lg:hidden'"
                 x-cloak
-                class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm max-lg:[&[x-cloak]]:hidden lg:col-start-2 lg:row-span-2 lg:row-start-1 dark:border-zinc-700 dark:bg-zinc-800"
+                class="min-w-0 rounded-[10px] border border-rule bg-white p-4 max-lg:[&[x-cloak]]:hidden lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 dark:border-zinc-700 dark:bg-zinc-800"
             >
-                <h2 id="community-filter-heading" class="flex items-center gap-2 text-lg font-bold text-[#6838AA] dark:text-[#C4B5FD]">
-                    <flux:icon.funnel class="size-5 shrink-0" aria-hidden="true" />
+                <h2 id="community-filter-heading" class="flex items-center gap-2 text-base font-semibold text-ink dark:text-zinc-100">
+                    <flux:icon.funnel class="size-5 shrink-0 text-slate-500 dark:text-zinc-400" aria-hidden="true" />
                     Filtros
                 </h2>
 
@@ -276,12 +285,12 @@ new class extends Component
                     @endphp
 
                     <details open @class(['group mt-3', 'border-t border-slate-200 pt-3 dark:border-zinc-700' => ! $loop->first])>
-                        <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md font-semibold text-[#172554] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-zinc-100 dark:focus-visible:outline-[#C4B5FD] [&::-webkit-details-marker]:hidden">
+                        <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-zinc-100 dark:focus-visible:outline-beam-200 [&::-webkit-details-marker]:hidden">
                             <span class="flex items-center gap-2">
-                                <flux:icon :name="$icon" class="size-5 shrink-0 text-[#6838AA] dark:text-[#C4B5FD]" aria-hidden="true" />
+                                <flux:icon :name="$icon" class="size-4 shrink-0 text-slate-500 dark:text-zinc-400" aria-hidden="true" />
                                 {{ $legend }}
                             </span>
-                            <flux:icon.chevron-down class="size-4 shrink-0 text-[#6838AA] transition group-open:rotate-180 dark:text-[#C4B5FD]" aria-hidden="true" />
+                            <flux:icon.chevron-down class="size-4 shrink-0 text-slate-500 transition group-open:rotate-180 dark:text-zinc-400" aria-hidden="true" />
                         </summary>
 
                         <fieldset class="space-y-0.5" @if ($error !== '') aria-describedby="{{ $errorId }}" @endif>
@@ -290,7 +299,7 @@ new class extends Component
                             @foreach ([$visible, $more] as $group)
                                 @if ($loop->last && $group->isNotEmpty())
                                     <details class="group/more">
-                                        <summary class="mt-1 flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-md px-1 text-sm font-semibold text-[#3156A3] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd] [&::-webkit-details-marker]:hidden">
+                                        <summary class="mt-1 flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-md px-1 text-sm font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-brand-300 [&::-webkit-details-marker]:hidden">
                                             <span class="group-open/more:hidden">Ver todos ({{ $choices->count() }})</span>
                                             <span class="hidden group-open/more:inline">Ver menos</span>
                                         </summary>
@@ -304,7 +313,7 @@ new class extends Component
                                             value="{{ $choice['id'] }}"
                                             wire:model.live="{{ $property }}"
                                             @if ($error !== '') aria-invalid="true" @endif
-                                            class="size-4 shrink-0 accent-[#6838AA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:accent-[#C4B5FD]"
+                                            class="size-4 shrink-0 accent-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:accent-brand-300"
                                         >
                                         <span @class(['font-medium' => (string) $choice['id'] === ''])>{{ $choice['name'] }}</span>
                                     </label>
@@ -328,7 +337,7 @@ new class extends Component
                             type="button"
                             wire:click="clearFilters"
                             wire:loading.attr="disabled"
-                            class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#6838AA] px-4 text-sm font-semibold text-[#6838AA] hover:bg-[#F5F3FC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] disabled:opacity-60 dark:border-[#C4B5FD] dark:text-[#C4B5FD] dark:hover:bg-zinc-700/60"
+                            class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-rule px-4 text-sm font-semibold text-ink hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam disabled:opacity-60 dark:border-zinc-600 dark:text-zinc-100 dark:hover:bg-zinc-700/60"
                         >
                             <flux:icon.arrow-path class="size-4" aria-hidden="true" />
                             {{ __('experiences.community_filter_clear') }}
@@ -372,7 +381,7 @@ new class extends Component
                     <p>Todavía no hay experiencias publicadas por la comunidad.</p>
                 @endif
             @elseif ($experiences !== null)
-                <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4">
+                <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-5">
                     @foreach ($experiences as $experience)
                         @php
                             $revision = $experience->latestRevision;

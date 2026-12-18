@@ -14,6 +14,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 - Catálogo público: cualquier visitante, sin iniciar sesión, puede explorar las experiencias aprobadas con búsqueda y filtros, abrir la página de cada una y compartir su enlace. Cada página tiene descripción, URL canónica, etiquetas Open Graph y Twitter para la vista previa en redes, y datos estructurados (schema.org). Se suma `/sitemap.xml` con las experiencias publicables. Publicar, editar, moderar y usar el asistente siguen requiriendo cuenta, y nunca se muestra contenido sin aprobar ni la foto de perfil del autor a visitantes.
 
+### Cambiado
+
+- Rediseño visual: tipografía Archivo (títulos semicondensados, cifras tabulares), paleta con nombres de marca en el tema (`ink`, `brand`, `beam`, `paper`, `rule`) y botones primarios de Flux en el azul de la marca. La portada suma una matriz de prueba de potencia × velocidad junto a la foto, secciones alineadas a la izquierda y preguntas frecuentes en lista. Las fichas del catálogo muestran material y tipo de trabajo en celdas, el detalle presenta los parámetros técnicos como hoja de valores grandes, y el inicio de sesión pasa a dos columnas.
+
 ### Mantenimiento
 
 - Dependencias npm actualizadas (Tailwind 4.3.5, vite-plus 1.10.0, concurrently 10.1.0, laravel-vite-plugin 3.2.1) y alias `vite` alineado con `vite-plus-core` 8.4.2000. Dependabot ya no propone `vite-plus` ni `vite` porque requieren alinear el alias a mano.

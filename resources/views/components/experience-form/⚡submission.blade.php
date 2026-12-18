@@ -95,7 +95,7 @@ new class extends Component
             role="alert"
             tabindex="-1"
             data-submission-errors
-            class="scroll-mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200"
+            class="scroll-mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200"
         >
             <p class="font-semibold">{{ $isResubmission ? __('No se pudo reenviar a revisión:') : __('No se pudo enviar a revisión:') }}</p>
 
@@ -109,7 +109,7 @@ new class extends Component
                 <a
                     href="{{ route('my-experiences.edit', ['experience' => $experienceId, 'revision' => $revisionId]) }}#fotografias"
                     data-photos-link
-                    class="mt-3 inline-flex min-h-11 items-center font-semibold text-[#3156A3] underline-offset-2 hover:text-[#8050C7] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd] dark:hover:text-[#c4b5fd]"
+                    class="mt-3 inline-flex min-h-11 items-center font-semibold text-brand underline-offset-2 hover:text-beam hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-brand-300 dark:hover:text-beam-200"
                 >
                     {{ __('Ir a Fotografías') }}
                 </a>

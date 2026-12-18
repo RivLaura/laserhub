@@ -169,7 +169,7 @@ new #[Title('Configuración de seguridad')] class extends Component {
         $twoFactorActive = $twoFactorUser->hasEnabledTwoFactorAuthentication();
         $twoFactorPending = ! $twoFactorActive && $twoFactorUser->two_factor_secret !== null;
         $twoFactorRequired = $twoFactorUser->requiresTwoFactor();
-        $primaryButtonClass = 'min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]';
+        $primaryButtonClass = 'min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200';
     @endphp
 
     <x-pages::settings.layout :heading="__('Security')">
@@ -181,7 +181,7 @@ new #[Title('Configuración de seguridad')] class extends Component {
         @endif
 
         <div>
-            <flux:heading id="settings-update-password-heading" level="3" size="lg" class="text-[#172554] dark:text-zinc-100">{{ __('Update password') }}</flux:heading>
+            <flux:heading id="settings-update-password-heading" level="3" size="lg" class="text-ink dark:text-zinc-100">{{ __('Update password') }}</flux:heading>
             <flux:subheading class="text-slate-600 dark:text-zinc-300">{{ __('Ensure your account is using a long, random password to stay secure') }}</flux:subheading>
         </div>
 
@@ -226,7 +226,7 @@ new #[Title('Configuración de seguridad')] class extends Component {
         <section aria-labelledby="settings-two-factor-heading" class="space-y-5" data-test="two-factor-section">
             <div class="flex items-start justify-between gap-3">
                 <div>
-                    <flux:heading id="settings-two-factor-heading" level="3" size="lg" class="text-[#172554] dark:text-zinc-100">{{ __('Two-factor authentication') }}</flux:heading>
+                    <flux:heading id="settings-two-factor-heading" level="3" size="lg" class="text-ink dark:text-zinc-100">{{ __('Two-factor authentication') }}</flux:heading>
                     <flux:subheading class="text-slate-600 dark:text-zinc-300">
                         @if ($twoFactorActive)
                             {{ __('Your account asks for a code from your authenticator app when you sign in.') }}
@@ -252,7 +252,7 @@ new #[Title('Configuración de seguridad')] class extends Component {
 
                 <div class="space-y-3" x-data="recoveryCodesCopy">
                     <div>
-                        <p class="text-sm font-medium text-[#172554] dark:text-zinc-100">{{ __('Recovery codes') }}</p>
+                        <p class="text-sm font-medium text-ink dark:text-zinc-100">{{ __('Recovery codes') }}</p>
                         <p class="text-sm text-slate-600 dark:text-zinc-300">{{ __('Keep them somewhere safe. Each one works once if you lose access to your app.') }}</p>
                     </div>
 
@@ -292,7 +292,7 @@ new #[Title('Configuración de seguridad')] class extends Component {
             @elseif ($twoFactorPending)
                 <div class="grid gap-6 sm:grid-cols-2">
                     <div class="space-y-3">
-                        <p class="text-sm font-medium text-[#172554] dark:text-zinc-100">{{ __('1. Scan the QR code') }}</p>
+                        <p class="text-sm font-medium text-ink dark:text-zinc-100">{{ __('1. Scan the QR code') }}</p>
                         <p class="text-sm text-slate-600 dark:text-zinc-300">{{ __('With Google Authenticator, Microsoft Authenticator, Authy or another app.') }}</p>
 
                         <div class="inline-block rounded-lg border border-slate-200 bg-white p-2" data-test="two-factor-qr">
@@ -300,7 +300,7 @@ new #[Title('Configuración de seguridad')] class extends Component {
                         </div>
 
                         <div x-data="{ open: false }" class="text-sm">
-                            <button type="button" class="font-medium text-[#3156A3] hover:text-[#8050C7] dark:text-sky-300" x-on:click="open = ! open" x-bind:aria-expanded="open">
+                            <button type="button" class="font-medium text-brand hover:text-beam dark:text-sky-300" x-on:click="open = ! open" x-bind:aria-expanded="open">
                                 {{ __('Can\'t scan it? Use the setup key') }}
                             </button>
                             <p x-show="open" x-cloak class="mt-2 break-all rounded-lg bg-slate-100 p-2 font-mono text-slate-900 dark:bg-zinc-800 dark:text-zinc-100" data-test="two-factor-setup-key">{{ Fortify::currentEncrypter()->decrypt($twoFactorUser->two_factor_secret) }}</p>
@@ -308,7 +308,7 @@ new #[Title('Configuración de seguridad')] class extends Component {
                     </div>
 
                     <form wire:submit="confirmTwoFactor" class="space-y-3">
-                        <p class="text-sm font-medium text-[#172554] dark:text-zinc-100">{{ __('2. Enter the code') }}</p>
+                        <p class="text-sm font-medium text-ink dark:text-zinc-100">{{ __('2. Enter the code') }}</p>
                         <p class="text-sm text-slate-600 dark:text-zinc-300">{{ __('The 6 digits shown in the app.') }}</p>
 
                         <flux:input

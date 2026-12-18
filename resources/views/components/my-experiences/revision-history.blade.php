@@ -23,7 +23,7 @@
 @endphp
 
 <section {{ $attributes->class('space-y-3') }} aria-labelledby="my-experience-revision-history">
-    <h2 id="my-experience-revision-history" class="text-xl font-semibold text-[#172554] dark:text-zinc-100">
+    <h2 id="my-experience-revision-history" class="text-xl font-semibold text-ink dark:text-zinc-100">
         {{ __('Historial de versiones') }}
     </h2>
 
@@ -44,13 +44,13 @@
                 <a
                     href="{{ $baseUrl }}?revision={{ $revision['id'] }}"
                     @if ($isCurrent) aria-current="page" @endif
-                    class="grid min-h-11 min-w-0 gap-1 rounded-lg border px-3 py-2 text-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] {{ $isCurrent ? 'border-[#8050C7] bg-[#F0E9FA] text-[#172554] dark:border-[#c4b5fd] dark:bg-[#8050C7]/20 dark:text-zinc-100' : 'border-slate-200 bg-white text-[#334155] hover:border-[#8050C7] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' }}"
+                    class="grid min-h-11 min-w-0 gap-1 rounded-lg border px-3 py-2 text-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam {{ $isCurrent ? 'border-beam bg-[#F0E9FA] text-ink dark:border-beam-200 dark:bg-beam/20 dark:text-zinc-100' : 'border-slate-200 bg-white text-[#334155] hover:border-beam dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' }}"
                 >
                     <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span class="font-semibold">{{ __('Versión') }} {{ $revision['version_number'] }}</span>
 
                         @if ($isLatest)
-                            <span data-latest-badge class="rounded-full bg-[#3156A3] px-2.5 py-0.5 text-xs font-semibold text-white">
+                            <span data-latest-badge class="rounded-full bg-brand px-2.5 py-0.5 text-xs font-semibold text-white">
                                 {{ __('Vigente') }}
                             </span>
                         @endif

@@ -17,7 +17,7 @@
         wire:click="{{ $action ?? 'confirmStatus('.$category['id'].', '.($category['active'] ? 'false' : 'true').')' }}"
         wire:loading.attr="disabled"
         data-status-switch="{{ $category['id'] }}"
-        class="group inline-flex min-h-10 items-center gap-2 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+        class="group inline-flex min-h-10 items-center gap-2 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
     >
         <span @class([
             'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors',

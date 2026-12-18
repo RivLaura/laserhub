@@ -103,20 +103,20 @@
                             type="button"
                             x-on:click="open = true"
                             aria-haspopup="dialog"
-                            class="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/90 px-2.5 py-1 text-xs font-semibold text-[#172554] shadow-sm transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-zinc-600 dark:bg-zinc-800/90 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:outline-[#C4B5FD]"
+                            class="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/90 px-2.5 py-1 text-xs font-semibold text-ink shadow-sm transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:border-zinc-600 dark:bg-zinc-800/90 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:outline-beam-200"
                         >
                             <flux:icon.arrows-pointing-out class="size-3.5" aria-hidden="true" />
                             {{ __('Ver completa') }}
                         </button>
 
                         @if ($photoCount > 1)
-                            <button type="button" x-on:click="prev()" aria-label="{{ __('Fotografía anterior') }}" class="absolute top-1/2 left-3 grid size-8 -translate-y-1/2 place-items-center rounded-full border border-slate-200 bg-white/90 text-[#172554] shadow-sm transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-zinc-600 dark:bg-zinc-800/90 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:outline-[#C4B5FD]">
+                            <button type="button" x-on:click="prev()" aria-label="{{ __('Fotografía anterior') }}" class="absolute top-1/2 left-3 grid size-8 -translate-y-1/2 place-items-center rounded-full border border-slate-200 bg-white/90 text-ink shadow-sm transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:border-zinc-600 dark:bg-zinc-800/90 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:outline-beam-200">
                                 <flux:icon.chevron-left class="size-4" aria-hidden="true" />
                             </button>
-                            <button type="button" x-on:click="next()" aria-label="{{ __('Fotografía siguiente') }}" class="absolute top-1/2 right-3 grid size-8 -translate-y-1/2 place-items-center rounded-full border border-slate-200 bg-white/90 text-[#172554] shadow-sm transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-zinc-600 dark:bg-zinc-800/90 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:outline-[#C4B5FD]">
+                            <button type="button" x-on:click="next()" aria-label="{{ __('Fotografía siguiente') }}" class="absolute top-1/2 right-3 grid size-8 -translate-y-1/2 place-items-center rounded-full border border-slate-200 bg-white/90 text-ink shadow-sm transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:border-zinc-600 dark:bg-zinc-800/90 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:outline-beam-200">
                                 <flux:icon.chevron-right class="size-4" aria-hidden="true" />
                             </button>
-                            <p aria-live="polite" class="absolute right-3 bottom-3 rounded-full border border-slate-200 bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-[#172554] dark:border-zinc-600 dark:bg-zinc-800/90 dark:text-zinc-100">
+                            <p aria-live="polite" class="absolute right-3 bottom-3 rounded-full border border-slate-200 bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-ink dark:border-zinc-600 dark:bg-zinc-800/90 dark:text-zinc-100">
                                 <span class="sr-only">{{ __('Fotografía') }} </span><span x-text="current + 1">1</span> / {{ $photoCount }}
                             </p>
                         @endif
@@ -172,7 +172,7 @@
         @endisset
 
         <section class="min-w-0 self-start rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="my-experience-technical">
-            <h2 id="my-experience-technical" class="text-lg font-semibold text-[#172554] dark:text-zinc-100">{{ __('Información técnica') }}</h2>
+            <h2 id="my-experience-technical" class="text-lg font-semibold text-ink dark:text-zinc-100">{{ __('Información técnica') }}</h2>
 
             @if ($technicalFields === [])
                 <p class="mt-2 text-sm text-slate-600 dark:text-zinc-300">{{ __('Sin especificar') }}</p>
@@ -181,7 +181,7 @@
                     @foreach ($technicalFields as $label => $value)
                         <div class="flex min-w-0 items-baseline justify-between gap-4 py-1.5">
                             <dt class="shrink-0 text-slate-600 dark:text-zinc-400">{{ $label }}</dt>
-                            <dd class="text-right font-semibold text-[#172554] dark:text-zinc-100">{{ $value }}</dd>
+                            <dd class="text-right font-semibold text-ink dark:text-zinc-100">{{ $value }}</dd>
                         </div>
                     @endforeach
                 </dl>
@@ -199,8 +199,8 @@
     @if ($showParameters)
         <div class="grid gap-4 lg:grid-cols-2" data-revision-parameters>
             <section class="{{ $card }} flex flex-col" aria-labelledby="my-experience-parameters" data-section="technical-parameters">
-                <h2 id="my-experience-parameters" class="flex items-center gap-2 text-xl font-semibold text-[#172554] dark:text-zinc-100">
-                    <flux:icon.adjustments-horizontal class="size-5 shrink-0 text-[#6838AA] dark:text-[#C4B5FD]" aria-hidden="true" />
+                <h2 id="my-experience-parameters" class="flex items-center gap-2 text-xl font-semibold text-ink dark:text-zinc-100">
+                    <flux:icon.adjustments-horizontal class="size-5 shrink-0 text-beam-700 dark:text-beam-200" aria-hidden="true" />
                     {{ __('Parámetros técnicos') }}
                 </h2>
 
@@ -209,7 +209,7 @@
                 @else
                     <dl class="mt-4 grid flex-1 content-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
                         @foreach ($revision['technical_parameters'] as $parameter)
-                            <div wire:key="my-technical-parameter-{{ $parameter['id'] }}" data-technical-parameter-id="{{ $parameter['id'] }}" class="min-w-0 rounded-lg bg-slate-100 p-3 text-lg font-semibold text-[#172554] dark:bg-zinc-900 dark:text-zinc-100">
+                            <div wire:key="my-technical-parameter-{{ $parameter['id'] }}" data-technical-parameter-id="{{ $parameter['id'] }}" class="min-w-0 rounded-lg bg-slate-100 p-3 text-lg font-semibold text-ink dark:bg-zinc-900 dark:text-zinc-100">
                                 <dt class="text-sm font-normal text-slate-600 dark:text-zinc-400">{{ $parameter['name'] }}</dt>
                                 <dd data-value>{{ $formatParameter($parameter) }}</dd>
                                 @if (filled($parameter['observation'] ?? null))
@@ -222,8 +222,8 @@
             </section>
 
             <section class="{{ $card }} flex flex-col" aria-labelledby="my-experience-hatch" data-section="hatch-configurations">
-                <h2 id="my-experience-hatch" class="flex items-center gap-2 text-xl font-semibold text-[#172554] dark:text-zinc-100">
-                    <flux:icon.squares-2x2 class="size-5 shrink-0 text-[#6838AA] dark:text-[#C4B5FD]" aria-hidden="true" />
+                <h2 id="my-experience-hatch" class="flex items-center gap-2 text-xl font-semibold text-ink dark:text-zinc-100">
+                    <flux:icon.squares-2x2 class="size-5 shrink-0 text-beam-700 dark:text-beam-200" aria-hidden="true" />
                     {{ __('Configuraciones Hatch') }}
                 </h2>
 
@@ -233,7 +233,7 @@
                     <div class="mt-4 grid gap-3">
                         @foreach ($revision['hatch_configurations'] as $configuration)
                             <section wire:key="my-hatch-configuration-{{ $configuration['id'] }}" data-hatch-configuration-id="{{ $configuration['id'] }}" class="min-w-0 rounded-lg bg-slate-100 p-3 dark:bg-zinc-900">
-                                <h3 class="font-semibold text-[#172554] dark:text-zinc-100">{{ $configuration['name'] }}</h3>
+                                <h3 class="font-semibold text-ink dark:text-zinc-100">{{ $configuration['name'] }}</h3>
                                 @if (filled($configuration['observation'] ?? null))
                                     <p class="whitespace-pre-wrap text-sm text-slate-600 dark:text-zinc-400">{{ $configuration['observation'] }}</p>
                                 @endif
@@ -243,7 +243,7 @@
                                 @else
                                     <dl class="mt-2 grid gap-2 sm:grid-cols-2">
                                         @foreach ($configuration['parameters'] as $parameter)
-                                            <div wire:key="my-hatch-parameter-{{ $parameter['id'] }}" data-hatch-parameter-id="{{ $parameter['id'] }}" class="font-semibold text-[#172554] dark:text-zinc-100">
+                                            <div wire:key="my-hatch-parameter-{{ $parameter['id'] }}" data-hatch-parameter-id="{{ $parameter['id'] }}" class="font-semibold text-ink dark:text-zinc-100">
                                                 <dt class="text-sm font-normal text-slate-600 dark:text-zinc-400">{{ $parameter['name'] }}</dt>
                                                 <dd data-value>{{ $formatParameter($parameter) }}</dd>
                                             </div>
@@ -266,8 +266,8 @@
             ...(filled($revision['design_characteristics'] ?? null) ? ['design_characteristics' => [__('Características del diseño'), 'pencil-square']] : []),
         ] as $field => [$label, $icon])
             <section class="{{ $card }}" aria-labelledby="my-experience-{{ $field }}" data-field="{{ $field }}">
-                <h2 id="my-experience-{{ $field }}" class="flex items-center gap-2 text-lg font-semibold text-[#172554] dark:text-zinc-100">
-                    <flux:icon :name="$icon" class="size-5 shrink-0 text-[#6838AA] dark:text-[#C4B5FD]" aria-hidden="true" />
+                <h2 id="my-experience-{{ $field }}" class="flex items-center gap-2 text-lg font-semibold text-ink dark:text-zinc-100">
+                    <flux:icon :name="$icon" class="size-5 shrink-0 text-beam-700 dark:text-beam-200" aria-hidden="true" />
                     {{ $label }}
                 </h2>
                 <p class="mt-2 whitespace-pre-wrap text-slate-700 dark:text-zinc-300">{{ filled($revision[$field] ?? null) ? $revision[$field] : __('Sin especificar') }}</p>

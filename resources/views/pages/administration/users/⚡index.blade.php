@@ -117,14 +117,14 @@ new class extends Component
 
 <div class="w-full min-w-0 space-y-6">
     <header class="space-y-2">
-        <h1 class="text-3xl font-bold tracking-tight text-[#172554] sm:text-4xl dark:text-zinc-100">{{ __('administration.users') }}</h1>
+        <h1 class="text-3xl font-bold tracking-tight text-ink sm:text-4xl dark:text-zinc-100">{{ __('administration.users') }}</h1>
         <p class="text-base text-[#334155] dark:text-zinc-300">{{ __('administration.users_description') }}</p>
     </header>
 
     @if ($totals !== null)
         <dl aria-label="{{ __('administration.users_totals') }}" class="grid gap-4 sm:grid-cols-3">
             @foreach ([
-                'registered' => ['users_registered', 'users', 'bg-blue-50 text-[#3156A3] dark:bg-blue-950 dark:text-blue-200'],
+                'registered' => ['users_registered', 'users', 'bg-blue-50 text-brand dark:bg-blue-950 dark:text-blue-200'],
                 'verified' => ['verified_filter', 'check', 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'],
                 'unverified' => ['unverified', 'envelope', 'bg-violet-50 text-[#5B3293] dark:bg-violet-950 dark:text-violet-200'],
             ] as $key => [$label, $icon, $colors])
@@ -205,14 +205,14 @@ new class extends Component
                     'icon' => $sortColumn === $column ? ($sortDirection === 'asc' ? 'chevron-up' : 'chevron-down') : 'arrows-up-down',
                 ];
                 $roleClasses = static fn (string $role): string => $role === 'administrador'
-                    ? 'border-[#8050C7]/30 bg-[#EDE7FA] text-[#4C2889] dark:border-[#C4B5FD]/30 dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]'
+                    ? 'border-beam/30 bg-beam-100 text-beam-800 dark:border-beam-200/30 dark:bg-beam/25 dark:text-beam-200'
                     : 'border-slate-200 bg-slate-100 text-[#334155] dark:border-zinc-600 dark:bg-zinc-700 dark:text-zinc-200';
             @endphp
 
             <div class="hidden min-w-0 overflow-x-auto lg:block">
                 <table class="w-full text-left text-sm">
                     <caption class="sr-only">{{ __('administration.users') }}</caption>
-                    <thead class="border-b border-slate-200 text-[#172554] dark:border-zinc-700 dark:text-zinc-100">
+                    <thead class="border-b border-slate-200 text-ink dark:border-zinc-700 dark:text-zinc-100">
                         <tr>
                             <th scope="col" class="px-2 py-2"
                                 @if ($sortColumn === 'name') aria-sort="{{ $sortDirection === 'asc' ? 'ascending' : 'descending' }}" @endif
@@ -222,7 +222,7 @@ new class extends Component
                                     wire:click="sortBy('name')"
                                     wire:loading.attr="disabled"
                                     aria-label="{{ __('administration.sort_column', ['column' => __('administration.user')]) }}"
-                                    class="inline-flex min-h-11 items-center gap-1 rounded-sm text-left hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:hover:text-blue-200 dark:focus-visible:outline-[#C4B5FD]"
+                                    class="inline-flex min-h-11 items-center gap-1 rounded-sm text-left hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:hover:text-blue-200 dark:focus-visible:outline-beam-200"
                                 >
                                     {{ __('administration.user') }}
                                     <flux:icon :name="$sortButton('name')['icon']" class="size-4 shrink-0 text-[#475569] dark:text-zinc-300" aria-hidden="true" />
@@ -238,7 +238,7 @@ new class extends Component
                                     wire:click="sortBy('created_at')"
                                     wire:loading.attr="disabled"
                                     aria-label="{{ __('administration.sort_column', ['column' => __('administration.created_at')]) }}"
-                                    class="inline-flex min-h-11 items-center gap-1 rounded-sm text-left hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:hover:text-blue-200 dark:focus-visible:outline-[#C4B5FD]"
+                                    class="inline-flex min-h-11 items-center gap-1 rounded-sm text-left hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:hover:text-blue-200 dark:focus-visible:outline-beam-200"
                                 >
                                     {{ __('administration.created_at') }}
                                     <flux:icon :name="$sortButton('created_at')['icon']" class="size-4 shrink-0 text-[#475569] dark:text-zinc-300" aria-hidden="true" />
@@ -254,10 +254,10 @@ new class extends Component
                                         @if (($user['avatar_url'] ?? null) !== null)
                                             <img src="{{ $user['avatar_url'] }}" alt="" loading="lazy" class="size-10 shrink-0 rounded-full object-cover">
                                         @else
-                                            <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-full bg-[#EDE7FA] text-sm font-bold text-[#4C2889] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]">{{ $initials($user) }}</span>
+                                            <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-full bg-beam-100 text-sm font-bold text-beam-800 dark:bg-beam/25 dark:text-beam-200">{{ $initials($user) }}</span>
                                         @endif
                                         <div class="min-w-0">
-                                            <p class="font-semibold text-[#172554] dark:text-zinc-100">{{ $user['name'] }} {{ $user['last_name'] }}</p>
+                                            <p class="font-semibold text-ink dark:text-zinc-100">{{ $user['name'] }} {{ $user['last_name'] }}</p>
                                             <p class="text-[#475569] dark:text-zinc-400">{{ $user['email'] }}</p>
                                         </div>
                                     </div>
@@ -311,10 +311,10 @@ new class extends Component
                             @if (($user['avatar_url'] ?? null) !== null)
                                 <img src="{{ $user['avatar_url'] }}" alt="" loading="lazy" class="size-10 shrink-0 rounded-full object-cover">
                             @else
-                                <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-full bg-[#EDE7FA] text-sm font-bold text-[#4C2889] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]">{{ $initials($user) }}</span>
+                                <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-full bg-beam-100 text-sm font-bold text-beam-800 dark:bg-beam/25 dark:text-beam-200">{{ $initials($user) }}</span>
                             @endif
                             <div class="min-w-0">
-                                <p class="font-semibold text-[#172554] dark:text-zinc-100">{{ $user['name'] }} {{ $user['last_name'] }}</p>
+                                <p class="font-semibold text-ink dark:text-zinc-100">{{ $user['name'] }} {{ $user['last_name'] }}</p>
                                 <p class="text-sm text-[#475569] dark:text-zinc-400">{{ $user['email'] }}</p>
                             </div>
                         </div>

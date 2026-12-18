@@ -749,7 +749,7 @@ new class extends Component
         @endif
     @endif
 
-    <p data-photo-requirement class="rounded-lg border border-[#3156A3]/30 bg-[#3156A3]/5 px-4 py-3 text-sm leading-relaxed text-[#172554] dark:border-[#93c5fd]/40 dark:bg-[#93c5fd]/10 dark:text-zinc-100">
+    <p data-photo-requirement class="rounded-lg border border-brand/30 bg-brand/5 px-4 py-3 text-sm leading-relaxed text-ink dark:border-brand-300/40 dark:bg-brand-300/10 dark:text-zinc-100">
         {{ __('Para enviar la experiencia a revisión vas a necesitar al menos una fotografía del resultado.') }}
     </p>
 
@@ -757,7 +757,7 @@ new class extends Component
          El orden es el del backend; la primera es la portada de la experiencia. --}}
     <div class="grid gap-3">
         {{-- tabindex="-1": después de borrar, el foco vuelve acá (el botón que abrió el modal ya no existe). --}}
-        <div x-ref="storedHeading" tabindex="-1" x-data x-on:photo-deleted.window="$nextTick(() => $el.focus())" class="flex flex-wrap items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+        <div x-ref="storedHeading" tabindex="-1" x-data x-on:photo-deleted.window="$nextTick(() => $el.focus())" class="flex flex-wrap items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam">
             <p class="text-sm font-semibold text-[#334155] dark:text-zinc-200">
                 {{ __('Fotografías cargadas') }}
             </p>
@@ -878,7 +878,7 @@ new class extends Component
                     accept="{{ $accept }}"
                     aria-describedby="experience-photos-help"
                     @error('photos') aria-invalid="true" @enderror
-                    class="block min-h-11 w-full text-sm text-[#334155] file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-[#3156A3] file:px-4 file:text-sm file:font-semibold file:text-white hover:file:bg-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-zinc-300"
+                    class="block min-h-11 w-full text-sm text-[#334155] file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-brand file:px-4 file:text-sm file:font-semibold file:text-white hover:file:bg-beam focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-zinc-300"
                 />
 
                 <flux:error name="photos" :deep="false" />
@@ -898,7 +898,7 @@ new class extends Component
                         x-bind:aria-valuenow="progress"
                         class="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-zinc-700"
                     >
-                        <div class="h-full bg-[#3156A3] transition-[width] motion-reduce:transition-none" x-bind:style="`width: ${progress}%`"></div>
+                        <div class="h-full bg-brand transition-[width] motion-reduce:transition-none" x-bind:style="`width: ${progress}%`"></div>
                     </div>
                     <p class="text-xs text-[#64748b] dark:text-zinc-400" x-text="`${progress}%`"></p>
                 </div>

@@ -3,9 +3,9 @@
     y como tarjeta en pantallas chicas (`cell` = div). Recibe `row`, `stateStyles`, `canReview` e `iconButton`.
 --}}
 <{{ $cell }} data-cell="experience" @class(['px-2 py-3 align-middle [overflow-wrap:anywhere]' => $cell === 'td', 'min-w-0' => $cell === 'div'])>
-    <p class="font-semibold text-[#172554] dark:text-zinc-100">{{ $row['title'] }}</p>
+    <p class="font-semibold text-ink dark:text-zinc-100">{{ $row['title'] }}</p>
     <p class="mt-0.5 flex items-center gap-1.5 text-xs text-[#475569] dark:text-zinc-400">
-        <span aria-hidden="true" class="grid size-5 shrink-0 place-items-center rounded-full bg-[#EDE7FA] text-[0.6rem] font-bold text-[#4C2889] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]">{{ $row['initials'] }}</span>
+        <span aria-hidden="true" class="grid size-5 shrink-0 place-items-center rounded-full bg-beam-100 text-[0.6rem] font-bold text-beam-800 dark:bg-beam/25 dark:text-beam-200">{{ $row['initials'] }}</span>
         <span><span class="sr-only">{{ __('administration.experiences.author') }}: </span>{{ $row['author'] }}</span>
         <span aria-hidden="true">·</span>
         <span>#{{ $row['id'] }}</span>
@@ -54,7 +54,7 @@
                 wire:navigate
                 data-action="review"
                 aria-label="{{ __('administration.experiences.review.action') }}: {{ $row['title'] }}"
-                class="{{ $iconButton }} border-transparent bg-[#3156A3] text-white hover:bg-[#274784]"
+                class="{{ $iconButton }} border-transparent bg-brand text-white hover:bg-[#274784]"
             >
                 <flux:icon.clipboard-document-check class="size-5" aria-hidden="true" />
             </a>
@@ -66,7 +66,7 @@
             wire:navigate
             data-action="history"
             aria-label="{{ __('administration.experiences.history.action') }}: {{ $row['title'] }}"
-            class="{{ $iconButton }} border-slate-300 bg-white text-[#172554] hover:border-[#8050C7] hover:bg-[#F7F4FD] dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+            class="{{ $iconButton }} border-slate-300 bg-white text-ink hover:border-beam hover:bg-[#F7F4FD] dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
         >
             <flux:icon.clock class="size-5" aria-hidden="true" />
         </a>

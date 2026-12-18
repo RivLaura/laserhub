@@ -250,7 +250,7 @@ new class extends Component
 ?>
 
 <div class="w-full min-w-0 space-y-6">
-    <a href="{{ route('administration.categories.index') }}" wire:navigate class="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#3156A3] hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-blue-300">
+    <a href="{{ route('administration.categories.index') }}" wire:navigate class="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand hover:text-beam focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-blue-300">
         <flux:icon.arrow-left class="size-4" aria-hidden="true" />
         {{ __('category-management.back') }}
     </a>
@@ -281,9 +281,9 @@ new class extends Component
 
         <header class="space-y-2">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <h1 class="min-w-0 text-3xl font-bold tracking-tight text-[#172554] [overflow-wrap:anywhere] sm:text-4xl dark:text-zinc-100">{{ $category['name'] }}</h1>
+                <h1 class="min-w-0 text-3xl font-bold tracking-tight text-ink [overflow-wrap:anywhere] sm:text-4xl dark:text-zinc-100">{{ $category['name'] }}</h1>
                 @if ($canUpdate)
-                    <flux:button wire:click="openEdit" variant="primary" icon="pencil" class="min-h-11 shrink-0 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]">{{ __('category-management.edit') }}</flux:button>
+                    <flux:button wire:click="openEdit" variant="primary" icon="pencil" class="min-h-11 shrink-0 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">{{ __('category-management.edit') }}</flux:button>
                 @endif
             </div>
             @error('active')
@@ -292,14 +292,14 @@ new class extends Component
         </header>
 
         <section aria-labelledby="category-general-information" class="{{ $card }}">
-            <h2 id="category-general-information" class="flex items-center gap-2 text-lg font-bold text-[#172554] dark:text-zinc-100">
-                <flux:icon.information-circle class="size-5 shrink-0 text-[#6838AA] dark:text-[#C4B5FD]" aria-hidden="true" />
+            <h2 id="category-general-information" class="flex items-center gap-2 text-lg font-bold text-ink dark:text-zinc-100">
+                <flux:icon.information-circle class="size-5 shrink-0 text-beam-700 dark:text-beam-200" aria-hidden="true" />
                 {{ __('category-management.general_information') }}
             </h2>
             <dl class="grid gap-4 text-sm sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
                 <div class="min-w-0">
                     <dt class="text-[#475569] dark:text-zinc-400">{{ __('category-management.name') }}</dt>
-                    <dd class="mt-1 font-semibold text-[#172554] [overflow-wrap:anywhere] dark:text-zinc-100">{{ $category['name'] }}</dd>
+                    <dd class="mt-1 font-semibold text-ink [overflow-wrap:anywhere] dark:text-zinc-100">{{ $category['name'] }}</dd>
                 </div>
                 <div>
                     <dt class="text-[#475569] dark:text-zinc-400">{{ __('category-management.type') }}</dt>
@@ -324,8 +324,8 @@ new class extends Component
 
         <div class="grid items-start gap-5 lg:grid-cols-2">
             <section aria-labelledby="existing-associations" class="{{ $card }}">
-                <h2 id="existing-associations" class="flex flex-wrap items-center gap-2 text-lg font-bold text-[#172554] dark:text-zinc-100">
-                    <flux:icon.link class="size-5 shrink-0 text-[#6838AA] dark:text-[#C4B5FD]" aria-hidden="true" />
+                <h2 id="existing-associations" class="flex flex-wrap items-center gap-2 text-lg font-bold text-ink dark:text-zinc-100">
+                    <flux:icon.link class="size-5 shrink-0 text-beam-700 dark:text-beam-200" aria-hidden="true" />
                     {{ __('category-management.associated_by_type.'.$category['type']) }}
                     <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-[#475569] dark:bg-zinc-700 dark:text-zinc-300" aria-label="{{ count($associations) }}">{{ count($associations) }}</span>
                     <span class="sr-only">{{ __('category-management.existing_associations') }}</span>
@@ -354,8 +354,8 @@ new class extends Component
             </section>
 
             <section aria-labelledby="available-associations" @class([$card, 'opacity-70' => ! $category['active']])>
-                <h2 id="available-associations" class="flex items-center gap-2 text-lg font-bold text-[#172554] dark:text-zinc-100">
-                    <flux:icon.plus-circle class="size-5 shrink-0 text-[#6838AA] dark:text-[#C4B5FD]" aria-hidden="true" />
+                <h2 id="available-associations" class="flex items-center gap-2 text-lg font-bold text-ink dark:text-zinc-100">
+                    <flux:icon.plus-circle class="size-5 shrink-0 text-beam-700 dark:text-beam-200" aria-hidden="true" />
                     {{ __('category-management.add_by_type.'.$category['type']) }}
                     <span class="sr-only">— {{ __('category-management.add_associations') }}</span>
                 </h2>
@@ -383,8 +383,8 @@ new class extends Component
                             </p>
                             <fieldset class="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2" aria-labelledby="available-associations" aria-describedby="candidate-instructions">
                                 @foreach ($candidates as $candidate)
-                                    <label wire:key="candidate-{{ $candidate['id'] }}" class="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3 text-sm transition hover:border-[#8050C7]/60 has-checked:border-[#8050C7] has-checked:bg-[#EDE7FA] has-checked:font-semibold has-checked:text-[#4C2889] dark:border-zinc-700 dark:hover:border-[#C4B5FD]/60 dark:has-checked:border-[#C4B5FD]/70 dark:has-checked:bg-[#8050C7]/25 dark:has-checked:text-[#C4B5FD]">
-                                        <input type="checkbox" value="{{ $candidate['id'] }}" wire:model.live="selectedIds" wire:loading.attr="disabled" wire:target="addAssociations,goToCandidatePage" class="size-4 shrink-0 accent-[#6838AA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]" />
+                                    <label wire:key="candidate-{{ $candidate['id'] }}" class="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3 text-sm transition hover:border-beam/60 has-checked:border-beam has-checked:bg-beam-100 has-checked:font-semibold has-checked:text-beam-800 dark:border-zinc-700 dark:hover:border-beam-200/60 dark:has-checked:border-beam-200/70 dark:has-checked:bg-beam/25 dark:has-checked:text-beam-200">
+                                        <input type="checkbox" value="{{ $candidate['id'] }}" wire:model.live="selectedIds" wire:loading.attr="disabled" wire:target="addAssociations,goToCandidatePage" class="size-4 shrink-0 accent-beam-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam" />
                                         <span class="min-w-0 [overflow-wrap:anywhere]">{{ $candidate['name'] }}</span>
                                     </label>
                                 @endforeach

@@ -10,7 +10,7 @@
 
 <a
     href="{{ $destination }}"
-    {{ $attributes->class("inline-flex items-center rounded-md {$gap} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]") }}
+    {{ $attributes->class("inline-flex items-center rounded-md {$gap} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam") }}
 >
     <img
         src="{{ asset('images/comunidad-laser-simbolo.png') }}"
@@ -20,7 +20,7 @@
         class="{{ $sidebar ? 'h-8 w-8' : 'h-10 w-10' }} shrink-0 object-contain"
     >
 
-    <span class="{{ $sidebar ? 'text-lg' : 'text-lg sm:text-[22px]' }} whitespace-nowrap font-bold leading-none tracking-tight text-[#172554] dark:text-zinc-100">
+    <span class="{{ $sidebar ? 'text-lg' : 'text-lg sm:text-[22px]' }} whitespace-nowrap font-bold leading-none tracking-tight text-ink dark:text-zinc-100">
         Comunidad Láser
     </span>
 </a>

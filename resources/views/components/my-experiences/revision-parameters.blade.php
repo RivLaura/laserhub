@@ -23,8 +23,8 @@
 
 <div {{ $attributes->class('space-y-4 [overflow-wrap:anywhere]') }} data-revision-parameters>
     <details class="rounded-xl border border-slate-200 p-4 dark:border-zinc-700" data-section="technical-parameters">
-        <summary class="flex min-h-11 cursor-pointer items-center rounded-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
-            <h2 class="inline text-xl text-[#172554] dark:text-zinc-100">{{ __('Parámetros técnicos') }}</h2>
+        <summary class="flex min-h-11 cursor-pointer items-center rounded-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam">
+            <h2 class="inline text-xl text-ink dark:text-zinc-100">{{ __('Parámetros técnicos') }}</h2>
         </summary>
 
         @if (count($technicalParameters) === 0)
@@ -45,8 +45,8 @@
     </details>
 
     <details class="rounded-xl border border-slate-200 p-4 dark:border-zinc-700" data-section="hatch-configurations">
-        <summary class="flex min-h-11 cursor-pointer items-center rounded-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
-            <h2 class="inline text-xl text-[#172554] dark:text-zinc-100">{{ __('Configuraciones Hatch') }}</h2>
+        <summary class="flex min-h-11 cursor-pointer items-center rounded-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam">
+            <h2 class="inline text-xl text-ink dark:text-zinc-100">{{ __('Configuraciones Hatch') }}</h2>
         </summary>
 
         @if (count($hatchConfigurations) === 0)

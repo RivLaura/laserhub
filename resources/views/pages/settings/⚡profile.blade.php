@@ -180,32 +180,32 @@ new #[Title('Configuración del perfil')] class extends Component
         @php($avatarUrl = auth()->user()->avatarUrl())
 
         <form wire:submit="updatePhoto" class="mb-8 border-b border-slate-200 pb-8 dark:border-zinc-700" aria-labelledby="titulo-foto-perfil">
-            <h3 id="titulo-foto-perfil" class="text-base font-semibold text-[#172554] dark:text-zinc-100">{{ __('Foto de perfil') }}</h3>
+            <h3 id="titulo-foto-perfil" class="text-base font-semibold text-ink dark:text-zinc-100">{{ __('Foto de perfil') }}</h3>
 
             <div class="mt-4 flex flex-wrap items-center gap-5">
                 @if ($photo && $photo->isPreviewable() && ! $errors->has('photo'))
-                    <img src="{{ $photo->temporaryUrl() }}" alt="{{ __('Vista previa de la nueva foto de perfil') }}" class="size-20 shrink-0 rounded-full object-cover ring-2 ring-[#C4B5FD]">
+                    <img src="{{ $photo->temporaryUrl() }}" alt="{{ __('Vista previa de la nueva foto de perfil') }}" class="size-20 shrink-0 rounded-full object-cover ring-2 ring-beam-200">
                 @elseif ($avatarUrl)
                     <img src="{{ $avatarUrl }}" alt="{{ __('Tu foto de perfil') }}" class="size-20 shrink-0 rounded-full object-cover">
                 @else
-                    <span aria-hidden="true" class="flex size-20 shrink-0 items-center justify-center rounded-full bg-[#3156A3] text-2xl font-bold text-white">
+                    <span aria-hidden="true" class="flex size-20 shrink-0 items-center justify-center rounded-full bg-brand text-2xl font-bold text-white">
                         {{ auth()->user()->initials() }}
                     </span>
                 @endif
 
                 <div class="min-w-0 flex-1 space-y-3">
                     <div>
-                        <label for="foto-perfil" class="block text-sm font-medium text-[#172554] dark:text-zinc-100">{{ __('Elegir imagen') }}</label>
+                        <label for="foto-perfil" class="block text-sm font-medium text-ink dark:text-zinc-100">{{ __('Elegir imagen') }}</label>
                         <input
                             id="foto-perfil"
                             type="file"
                             wire:model="photo"
                             accept="image/jpeg,image/png,image/webp"
                             aria-describedby="foto-perfil-ayuda"
-                            class="mt-1 block w-full max-w-sm text-sm text-[#334155] file:me-3 file:min-h-11 file:cursor-pointer file:rounded-md file:border-0 file:bg-[#EDE7FA] file:px-4 file:py-2 file:font-semibold file:text-[#6838AA] hover:file:bg-[#E0D4F7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-zinc-300 dark:file:bg-zinc-800 dark:file:text-[#C4B5FD]"
+                            class="mt-1 block w-full max-w-sm text-sm text-[#334155] file:me-3 file:min-h-11 file:cursor-pointer file:rounded-md file:border-0 file:bg-beam-100 file:px-4 file:py-2 file:font-semibold file:text-beam-700 hover:file:bg-[#E0D4F7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-zinc-300 dark:file:bg-zinc-800 dark:file:text-beam-200"
                         >
                         <p id="foto-perfil-ayuda" class="mt-1 text-xs text-[#64748b] dark:text-zinc-400">{{ __('JPG, PNG o WebP de hasta 2 MB. Se muestra recortada en círculo.') }}</p>
-                        <div wire:loading wire:target="photo" class="mt-1 text-xs text-[#6838AA] dark:text-[#C4B5FD]">{{ __('Cargando imagen…') }}</div>
+                        <div wire:loading wire:target="photo" class="mt-1 text-xs text-beam-700 dark:text-beam-200">{{ __('Cargando imagen…') }}</div>
                         @error('photo')
                             <p class="mt-1 text-sm text-red-700 dark:text-red-400">{{ $message }}</p>
                         @enderror
@@ -213,7 +213,7 @@ new #[Title('Configuración del perfil')] class extends Component
 
                     <div class="flex flex-wrap gap-2">
                         <flux:button type="submit" variant="primary" data-test="update-photo-button" wire:loading.attr="disabled" wire:target="photo,updatePhoto"
-                            class="min-h-11 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+                            class="min-h-11 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
                         >
                             {{ __('Guardar foto') }}
                         </flux:button>
@@ -235,14 +235,14 @@ new #[Title('Configuración del perfil')] class extends Component
                 <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
 
                 @if ($this->hasUnverifiedEmail)
-                    <div class="mt-3 space-y-2 rounded-lg bg-[#E5EDFB] p-3 text-[#172554] dark:bg-zinc-800 dark:text-zinc-100">
+                    <div class="mt-3 space-y-2 rounded-lg bg-[#E5EDFB] p-3 text-ink dark:bg-zinc-800 dark:text-zinc-100">
                         <flux:text class="text-inherit!">
                             {{ __('Your email address is unverified.') }}
                         </flux:text>
 
                         <flux:link
                             as="button"
-                            class="cursor-pointer rounded-sm text-start text-sm text-[#3156A3]! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#C4B5FD]! dark:focus-visible:outline-[#C4B5FD]"
+                            class="cursor-pointer rounded-sm text-start text-sm text-brand! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-beam-200! dark:focus-visible:outline-beam-200"
                             wire:click.prevent="resendVerificationNotification"
                         >
                             {{ __('Click here to re-send the verification email.') }}
@@ -258,7 +258,7 @@ new #[Title('Configuración del perfil')] class extends Component
             </div>
 
             <flux:button variant="primary" type="submit" data-test="update-profile-button"
-                class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+                class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
             >
                 {{ __('Save') }}
             </flux:button>

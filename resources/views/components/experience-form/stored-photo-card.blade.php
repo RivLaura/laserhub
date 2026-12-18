@@ -34,7 +34,7 @@
     </span>
 
     @if ($isCover)
-        <span data-cover class="absolute left-2 top-2 rounded-full bg-[#3156A3] px-2.5 py-0.5 text-xs font-semibold text-white">
+        <span data-cover class="absolute left-2 top-2 rounded-full bg-brand px-2.5 py-0.5 text-xs font-semibold text-white">
             {{ __('Portada') }}
         </span>
     @endif
@@ -99,7 +99,7 @@
             wire:model="{{ $altKey }}"
             aria-describedby="{{ $altId }}-help @error($altKey) {{ $altId }}-error @enderror"
             @error($altKey) aria-invalid="true" @enderror
-            class="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-[#172554] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] aria-[invalid=true]:border-red-500 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100"
+            class="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam aria-[invalid=true]:border-red-500 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100"
         />
 
         @error($altKey)
@@ -151,7 +151,7 @@
             accept="{{ $accept }}"
             aria-describedby="experience-photos-help @error($replaceKey) {{ $replaceId }}-error @enderror"
             @error($replaceKey) aria-invalid="true" @enderror
-            class="block min-h-11 w-full text-sm text-[#334155] file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-slate-200 file:px-4 file:text-sm file:font-semibold file:text-[#172554] hover:file:bg-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-zinc-300"
+            class="block min-h-11 w-full text-sm text-[#334155] file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-slate-200 file:px-4 file:text-sm file:font-semibold file:text-ink hover:file:bg-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-zinc-300"
         />
 
         @if ($versioning && $preparedReplacement instanceof \Livewire\Features\SupportFileUploads\TemporaryUploadedFile)

@@ -3,13 +3,13 @@
         type="button"
         aria-label="{{ __('Menú de usuario') }}"
         data-test="sidebar-menu-button"
-        class="flex items-center gap-2 rounded-lg p-1.5 text-start transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:hover:bg-zinc-800"
+        class="flex items-center gap-2 rounded-lg p-1.5 text-start transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:hover:bg-zinc-800"
     >
-        <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#3156A3] text-white">
+        <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-white">
             <flux:icon.user variant="solid" class="size-5" aria-hidden="true" />
         </span>
 
-        <span class="hidden max-w-32 truncate text-[15px] font-semibold text-[#172554] md:block dark:text-zinc-100">
+        <span class="hidden max-w-32 truncate text-[15px] font-semibold text-ink md:block dark:text-zinc-100">
             {{ auth()->user()->name }}
         </span>
 
@@ -18,7 +18,7 @@
 
     <flux:menu class="w-56">
         <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
-            <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#3156A3] text-white">
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-white">
                 <flux:icon.user variant="solid" class="size-5" aria-hidden="true" />
             </span>
 

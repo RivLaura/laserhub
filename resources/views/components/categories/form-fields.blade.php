@@ -20,14 +20,14 @@
         <div class="grid gap-2 sm:grid-cols-2">
             @foreach (['material' => 'cube', 'work_type' => 'wrench'] as $value => $icon)
                 <label @class([
-                    'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm transition has-checked:border-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[#8050C7] dark:border-zinc-600',
-                    'border-slate-300 has-checked:border-[#8050C7] has-checked:bg-[#EDE7FA] dark:has-checked:border-[#C4B5FD] dark:has-checked:bg-[#8050C7]/25' => $value === 'material',
-                    'border-slate-300 has-checked:border-[#3156A3] has-checked:bg-[#E8F2FC] dark:has-checked:border-blue-300 dark:has-checked:bg-blue-950' => $value === 'work_type',
+                    'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm transition has-checked:border-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-beam dark:border-zinc-600',
+                    'border-slate-300 has-checked:border-beam has-checked:bg-beam-100 dark:has-checked:border-beam-200 dark:has-checked:bg-beam/25' => $value === 'material',
+                    'border-slate-300 has-checked:border-brand has-checked:bg-[#E8F2FC] dark:has-checked:border-blue-300 dark:has-checked:bg-blue-950' => $value === 'work_type',
                 ])>
                     <input type="radio" wire:model="type" value="{{ $value }}" class="sr-only" data-category-type-option="{{ $value }}">
-                    <flux:icon :name="$icon" :class="$value === 'material' ? 'size-5 shrink-0 text-[#6838AA] dark:text-[#C4B5FD]' : 'size-5 shrink-0 text-[#3156A3] dark:text-blue-300'" aria-hidden="true" />
+                    <flux:icon :name="$icon" :class="$value === 'material' ? 'size-5 shrink-0 text-beam-700 dark:text-beam-200' : 'size-5 shrink-0 text-brand dark:text-blue-300'" aria-hidden="true" />
                     <span class="min-w-0">
-                        <span class="block font-semibold text-[#172554] dark:text-zinc-100">{{ __('category-management.types.'.$value) }}</span>
+                        <span class="block font-semibold text-ink dark:text-zinc-100">{{ __('category-management.types.'.$value) }}</span>
                         <span class="block text-xs text-[#475569] dark:text-zinc-400">{{ __('category-management.type_hints.'.$value) }}</span>
                     </span>
                 </label>

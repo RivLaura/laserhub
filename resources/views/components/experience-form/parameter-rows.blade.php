@@ -40,7 +40,7 @@
             @if ($move) id="version-collection-row-{{ $row['uid'] }}" @endif
             class="min-w-0 rounded-lg border border-slate-200 p-4 dark:border-zinc-700"
         >
-            <legend class="px-1 text-sm font-semibold text-[#172554] dark:text-zinc-100">
+            <legend class="px-1 text-sm font-semibold text-ink dark:text-zinc-100">
                 {{ $itemLabel }} {{ $loop->iteration }}
             </legend>
 
