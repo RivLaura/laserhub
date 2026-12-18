@@ -67,6 +67,26 @@ SCRUM-18: preparar estructura inicial del proyecto
 SCRUM-45: implementar registro de usuarios
 ```
 
+## Versionado y releases
+
+El proyecto usa [Versionado Semántico](https://semver.org/lang/es/) (`MAJOR.MINOR.PATCH`) y registra los cambios en [CHANGELOG.md](CHANGELOG.md).
+
+Para publicar una versión nueva:
+
+1. Mientras se trabaja, cada PR hacia `develop` agrega una línea en la sección `[Sin publicar]` del changelog.
+2. Al cerrar la versión, renombrar `[Sin publicar]` a `[X.Y.Z] - AAAA-MM-DD` (y abrir una sección `[Sin publicar]` vacía).
+3. Abrir un Pull Request desde `develop` hacia `main` y fusionarlo con **merge commit** (no squash), para conservar el historial.
+4. Etiquetar el commit de `main` y subir la etiqueta:
+
+```bash
+git checkout main
+git pull origin main
+git tag -a vX.Y.Z -m "vX.Y.Z"
+git push origin vX.Y.Z
+```
+
+El workflow `release.yml` crea automáticamente la release de GitHub con las notas de esa versión tomadas del changelog.
+
 ---
 
 # Entorno de desarrollo con Docker
