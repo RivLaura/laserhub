@@ -5,6 +5,8 @@ use App\Actions\Experiences\ListCommunityFilterOptions;
 use App\Models\Experience;
 use App\Models\Photo;
 use App\Models\User;
+use App\Support\LaserParameters\ParameterKind;
+use App\Support\LaserParameters\ParameterRange;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -28,6 +30,19 @@ new class extends Component
 
     public mixed $workTypeId = '';
 
+    /**
+     * v1.2: rangos por parámetro reconocido, por ejemplo ['speed' => ['min' => '100', 'max' => '300']].
+     * Se aceptan desde la URL como speed_min / speed_max (power_unit elige % o W).
+     *
+     * @var array<string, array{min: mixed, max: mixed}>
+     */
+    public mixed $ranges = [];
+
+    public mixed $powerUnit = '%';
+
+    /** IDs elegidos para comparar (como máximo 3). */
+    public mixed $compare = [];
+
     public function boot(): void
     {
         Gate::authorize('viewAny', Experience::class);
@@ -41,11 +56,133 @@ new class extends Component
         $this->search = $query['search'] ?? '';
         $this->materialId = $query['material_id'] ?? '';
         $this->workTypeId = $query['work_type_id'] ?? '';
+        $this->ranges = self::emptyRanges();
+        foreach (ParameterKind::cases() as $kind) {
+            foreach (['min', 'max'] as $bound) {
+                $value = $query[$kind->value.'_'.$bound] ?? '';
+                $this->ranges[$kind->value][$bound] = is_string($value) ? $value : '';
+            }
+        }
+        $this->powerUnit = ($query['power_unit'] ?? '%') === 'W' ? 'W' : '%';
+    }
+
+    /**
+     * @return array<string, array{min: string, max: string}>
+     */
+    private static function emptyRanges(): array
+    {
+        return collect(ParameterKind::cases())
+            ->mapWithKeys(fn (ParameterKind $kind): array => [$kind->value => ['min' => '', 'max' => '']])
+            ->all();
+    }
+
+    public function toggleCompare(mixed $experienceId): void
+    {
+        $id = is_int($experienceId) || is_string($experienceId)
+            ? filter_var($experienceId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+            : false;
+        if ($id === false) {
+            return;
+        }
+
+        $selected = $this->compareIds();
+        if (in_array($id, $selected, true)) {
+            $selected = array_values(array_diff($selected, [$id]));
+        } elseif (count($selected) < 3) {
+            $selected[] = $id;
+        }
+
+        $this->compare = $selected;
+    }
+
+    public function clearCompare(): void
+    {
+        $this->compare = [];
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function compareIds(): array
+    {
+        if (! is_array($this->compare)) {
+            return [];
+        }
+
+        $ids = array_filter(array_map(
+            static fn (mixed $id): int|false => is_int($id) || is_string($id)
+                ? filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+                : false,
+            $this->compare,
+        ));
+
+        return array_slice(array_values(array_unique($ids)), 0, 3);
+    }
+
+    /**
+     * Valida los rangos: números no negativos y mínimo menor o igual que máximo.
+     *
+     * Devuelve los rangos válidos, los errores por tipo y los valores para la URL.
+     *
+     * @return array{list<ParameterRange>, array<string, string>, array<string, string>}
+     */
+    private function parameterRanges(): array
+    {
+        $ranges = [];
+        $errors = [];
+        $query = [];
+        $input = is_array($this->ranges) ? $this->ranges : [];
+        $powerUnit = $this->powerUnit === 'W' ? 'W' : '%';
+
+        foreach (ParameterKind::cases() as $kind) {
+            $bounds = [];
+            foreach (['min', 'max'] as $bound) {
+                $raw = $input[$kind->value][$bound] ?? '';
+                $raw = is_string($raw) || is_int($raw) || is_float($raw) ? trim((string) $raw) : null;
+                if ($raw === '') {
+                    $bounds[$bound] = null;
+
+                    continue;
+                }
+
+                $number = $raw === null ? false : filter_var(str_replace(',', '.', $raw), FILTER_VALIDATE_FLOAT);
+                if ($number === false || $number < 0 || $number > 1_000_000) {
+                    $errors[$kind->value] = __('experiences.community_range_invalid');
+
+                    continue 2;
+                }
+
+                $bounds[$bound] = (float) $number;
+            }
+
+            if ($bounds['min'] === null && $bounds['max'] === null) {
+                continue;
+            }
+
+            if ($bounds['min'] !== null && $bounds['max'] !== null && $bounds['min'] > $bounds['max']) {
+                $errors[$kind->value] = __('experiences.community_range_order');
+
+                continue;
+            }
+
+            $unit = $kind === ParameterKind::Power ? $powerUnit : $kind->canonicalUnits()[0];
+            $ranges[] = new ParameterRange($kind, $unit, $bounds['min'], $bounds['max']);
+            foreach ($bounds as $bound => $value) {
+                if ($value !== null) {
+                    $query[$kind->value.'_'.$bound] = (string) $value;
+                }
+            }
+            if ($kind === ParameterKind::Power) {
+                $query['power_unit'] = $unit;
+            }
+        }
+
+        return [$ranges, $errors, $query];
     }
 
     public function updated(string $property): void
     {
-        if (in_array(explode('.', $property)[0], ['search', 'materialId', 'workTypeId'], true)) {
+        if (in_array(explode('.', $property)[0], ['search', 'materialId', 'workTypeId', 'ranges', 'powerUnit'], true)) {
             $this->page = 1;
         }
     }
@@ -62,7 +199,8 @@ new class extends Component
 
     public function clearFilters(): void
     {
-        $this->reset('materialId', 'workTypeId', 'page');
+        $this->reset('materialId', 'workTypeId', 'page', 'powerUnit');
+        $this->ranges = self::emptyRanges();
     }
 
     /**
@@ -126,12 +264,16 @@ new class extends Component
             ? [null, '']
             : $this->validateFilter($this->workTypeId, $options['work_types']);
 
-        if ($options !== null && ! $invalidPage && $searchError === '' && $materialError === '' && $workTypeError === '') {
+        [$parameterRanges, $rangeErrors, $rangeQuery] = $this->parameterRanges();
+
+        if ($options !== null && ! $invalidPage && $searchError === '' && $materialError === '' && $workTypeError === '' && $rangeErrors === []) {
             try {
                 $experiences = app(ListApprovedExperiences::class)->execute(
                     title: $title,
                     materialId: $materialId,
                     workTypeId: $workTypeId,
+                    parameterRanges: $parameterRanges,
+                    withParameterSummary: true,
                 )
                     ->orderByDesc('experiences.created_at')
                     ->orderByDesc('experiences.id')
@@ -171,9 +313,14 @@ new class extends Component
             'options' => $options,
             'materialError' => $materialError,
             'workTypeError' => $workTypeError,
-            'hasFilters' => $materialId !== null || $workTypeId !== null,
+            'hasFilters' => $materialId !== null || $workTypeId !== null || $parameterRanges !== [],
             'canClearFilters' => ! in_array($this->materialId, ['', null], true)
-                || ! in_array($this->workTypeId, ['', null], true),
+                || ! in_array($this->workTypeId, ['', null], true)
+                || $rangeQuery !== [] || $rangeErrors !== [],
+            'rangeErrors' => $rangeErrors,
+            'selectedPowerUnit' => $this->powerUnit === 'W' ? 'W' : '%',
+            'activeRanges' => count($parameterRanges),
+            'compareIds' => $this->compareIds(),
             'detailQuery' => array_filter([
                 'search' => $title,
                 'material_id' => $materialId,
@@ -202,7 +349,7 @@ new class extends Component
     </header>
 
     <div
-        x-data="{ showFilters: @js($materialError !== '' || $workTypeError !== '') }"
+        x-data="{ showFilters: @js($materialError !== '' || $workTypeError !== '' || $rangeErrors !== []) }"
         class="grid min-w-0 items-start gap-x-5 gap-y-4 lg:grid-cols-[minmax(0,1fr)_15rem] lg:grid-rows-[auto_1fr]"
     >
         <div class="min-w-0">
@@ -322,6 +469,69 @@ new class extends Component
                     </details>
                 @endforeach
 
+                {{-- v1.2: filtros por rango sobre los parámetros reconocidos. --}}
+                <details open class="group mt-3 border-t border-slate-200 pt-3 dark:border-zinc-700">
+                    <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md font-semibold text-[#172554] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-zinc-100 dark:focus-visible:outline-[#C4B5FD] [&::-webkit-details-marker]:hidden">
+                        <span class="flex items-center gap-2">
+                            <flux:icon.adjustments-vertical class="size-5 shrink-0 text-[#6838AA] dark:text-[#C4B5FD]" aria-hidden="true" />
+                            {{ __('experiences.community_filter_parameters') }}
+                        </span>
+                        <flux:icon.chevron-down class="size-4 shrink-0 text-[#6838AA] transition group-open:rotate-180 dark:text-[#C4B5FD]" aria-hidden="true" />
+                    </summary>
+
+                    <div class="space-y-4">
+                        @foreach (\App\Support\LaserParameters\ParameterKind::cases() as $kind)
+                            @php
+                                $rangeError = $rangeErrors[$kind->value] ?? '';
+                                $unitLabel = $kind === \App\Support\LaserParameters\ParameterKind::Power
+                                    ? $selectedPowerUnit
+                                    : $kind->canonicalUnits()[0];
+                            @endphp
+                            <fieldset
+                                class="space-y-1.5"
+                                aria-describedby="community-range-{{ $kind->value }}-hint{{ $rangeError !== '' ? ' community-range-'.$kind->value.'-error' : '' }}"
+                            >
+                                <legend class="text-sm font-semibold text-[#334155] dark:text-zinc-200">
+                                    {{ $kind->label() }}@if ($unitLabel !== '') <span class="font-normal">({{ $unitLabel }})</span>@endif
+                                </legend>
+
+                                @if ($kind === \App\Support\LaserParameters\ParameterKind::Power)
+                                    <div class="flex gap-3 text-sm text-[#334155] dark:text-zinc-300">
+                                        @foreach (['%', 'W'] as $choice)
+                                            <label class="flex min-h-9 cursor-pointer items-center gap-1.5">
+                                                <input type="radio" name="powerUnit" value="{{ $choice }}" wire:model.live="powerUnit" class="size-4 accent-[#6838AA] dark:accent-[#C4B5FD]">
+                                                {{ $choice }}
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                @endif
+
+                                <div class="grid grid-cols-2 gap-2">
+                                    @foreach (['min' => 'Mín.', 'max' => 'Máx.'] as $bound => $boundLabel)
+                                        <label class="text-xs text-[#475569] dark:text-zinc-400">
+                                            {{ $boundLabel }}
+                                            <input
+                                                type="text"
+                                                inputmode="decimal"
+                                                autocomplete="off"
+                                                wire:model.live.debounce.500ms="ranges.{{ $kind->value }}.{{ $bound }}"
+                                                @if ($rangeError !== '') aria-invalid="true" @endif
+                                                class="mt-0.5 block min-h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-[#172554] focus-visible:outline-2 focus-visible:outline-[#8050C7] dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100"
+                                            >
+                                        </label>
+                                    @endforeach
+                                </div>
+
+                                <p id="community-range-{{ $kind->value }}-hint" class="text-xs text-[#64748b] dark:text-zinc-400">{{ $kind->hint() }}</p>
+
+                                @if ($rangeError !== '')
+                                    <p id="community-range-{{ $kind->value }}-error" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ $rangeError }}</p>
+                                @endif
+                            </fieldset>
+                        @endforeach
+                    </div>
+                </details>
+
                 @if ($canClearFilters)
                     <div class="mt-4 border-t border-slate-200 pt-4 dark:border-zinc-700">
                         <button
@@ -387,7 +597,21 @@ new class extends Component
                             :work-type="$revision->workType?->name"
                             :image="$cover ? route('experience-photos.show', $cover) : null"
                             :image-alt="$cover ? (filled($cover->alt_text) ? $cover->alt_text : 'Fotografía de '.$revision->title) : ''"
-                        />
+                            :parameters="\App\Support\LaserParameters\ParameterSummary::forCard($revision->technicalParameters)"
+                        >
+                            @php $selectedForCompare = in_array($experience->id, $compareIds, true); @endphp
+                            <button
+                                type="button"
+                                wire:click="toggleCompare({{ $experience->id }})"
+                                aria-pressed="{{ $selectedForCompare ? 'true' : 'false' }}"
+                                @disabled(! $selectedForCompare && count($compareIds) >= 3)
+                                class="inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] disabled:cursor-not-allowed disabled:opacity-50 {{ $selectedForCompare ? 'border-[#6838AA] bg-[#F5F3FC] text-[#6838AA] dark:border-[#C4B5FD] dark:bg-zinc-700 dark:text-[#C4B5FD]' : 'border-slate-300 text-[#334155] hover:bg-slate-100 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-700' }}"
+                            >
+                                <flux:icon :name="$selectedForCompare ? 'check' : 'scale'" class="size-4" aria-hidden="true" />
+                                {{ $selectedForCompare ? 'En comparación' : 'Comparar' }}
+                                <span class="sr-only">{{ $revision->title }}</span>
+                            </button>
+                        </x-experience-card>
                     @endforeach
                 </div>
 
@@ -407,4 +631,29 @@ new class extends Component
             @endif
         </div>
     </div>
+
+    @if ($compareIds !== [])
+        <div role="region" aria-label="Comparación" class="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#6838AA] bg-white p-3 shadow-lg dark:border-[#C4B5FD] dark:bg-zinc-800">
+            <p class="text-sm text-[#334155] dark:text-zinc-200">
+                {{ count($compareIds) }} de 3 experiencias elegidas para comparar.
+                @if (count($compareIds) < 2)
+                    Elegí al menos una más.
+                @endif
+            </p>
+            <div class="flex gap-2">
+                <flux:button wire:click="clearCompare" variant="ghost" class="min-h-11">Quitar todas</flux:button>
+                @if (count($compareIds) >= 2)
+                    <flux:button
+                        variant="primary"
+                        icon="scale"
+                        class="min-h-11"
+                        :href="route('community.experiences.compare', ['ids' => implode(',', $compareIds)])"
+                        wire:navigate
+                    >
+                        Comparar
+                    </flux:button>
+                @endif
+            </div>
+        </div>
+    @endif
 </section>

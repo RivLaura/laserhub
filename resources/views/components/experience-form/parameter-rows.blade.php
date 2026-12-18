@@ -8,6 +8,8 @@
        - withObservation: muestra la observación por parámetro (los parámetros Hatch no la admiten).
        - add / remove: métodos Livewire para agregar y quitar filas.
        - context: índice opcional que se pasa primero a add/remove (por ejemplo, la configuración Hatch).
+       - addPreset: método Livewire opcional que recibe el tipo reconocido (v1.2: potencia, velocidad…)
+                    y agrega una fila con nombre y unidad sugeridos. Con null no se ofrecen atajos.
        - max: tope opcional de filas (por ejemplo, 100 parámetros por configuración Hatch). Al llegar,
               "Agregar" se deshabilita. Es solo ayuda visual: el tope lo validan la página y el backend.
               Con null (por defecto) no hay tope, como en los parámetros técnicos.
@@ -24,6 +26,7 @@
     'max' => null,
     'move' => null,
     'preserveStringType' => false,
+    'addPreset' => null,
 ])
 
 @php
@@ -106,6 +109,29 @@
                 @endif
             </div>
 
+            {{-- v1.2: indica si la plataforma reconoce el parámetro para filtrar y comparar. --}}
+            @php
+                $recognized = \App\Support\LaserParameters\ParameterClassifier::classify(
+                    $row['name'] ?? null,
+                    str_replace(',', '.', (string) ($row['value'] ?? '')),
+                    $row['unit'] ?? null,
+                    $row['value_type'] ?? null,
+                );
+                $guessedKind = $recognized === null && filled($row['value'] ?? '')
+                    ? \App\Support\LaserParameters\ParameterClassifier::kindFromName((string) ($row['name'] ?? ''))
+                    : null;
+            @endphp
+            @if ($recognized)
+                <p class="mt-2 flex items-center gap-1.5 text-xs text-[#166534] dark:text-green-300">
+                    <flux:icon.check-circle class="size-4 shrink-0" aria-hidden="true" />
+                    Se reconoce como {{ mb_strtolower($recognized->kind->label()) }}: {{ $recognized->formatted() }}. Se usa en los filtros y en la comparación.
+                </p>
+            @elseif ($guessedKind)
+                <p class="mt-2 text-xs text-[#92400e] dark:text-amber-300">
+                    Parece {{ mb_strtolower($guessedKind->label()) }}, pero no se reconoce el valor o la unidad. {{ $guessedKind->hint() }} Se guarda igual, como texto.
+                </p>
+            @endif
+
             <div class="mt-3 flex flex-wrap justify-end gap-2">
                 @if ($move)
                     <x-experience-form.collection-order-buttons
@@ -146,4 +172,25 @@
             {{ __('Agregar') }} {{ mb_strtolower($itemLabel) }}
         </flux:button>
     </div>
+
+    @if ($addPreset)
+        <div class="space-y-2">
+            <p class="text-sm text-[#475569] dark:text-zinc-300">Atajos para los parámetros que se pueden filtrar y comparar:</p>
+            <div class="flex flex-wrap gap-2">
+                @foreach (\App\Support\LaserParameters\ParameterKind::cases() as $kind)
+                    <flux:button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        icon="plus"
+                        wire:click="{{ $addPreset }}('{{ $kind->value }}')"
+                        :disabled="$atMax"
+                        class="min-h-9"
+                    >
+                        {{ $kind->label() }}
+                    </flux:button>
+                @endforeach
+            </div>
+        </div>
+    @endif
 </div>

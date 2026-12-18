@@ -29,6 +29,7 @@
                 model="parameters"
                 :rows="$parameters"
                 add="addParameter"
+                add-preset="addPresetParameter"
                 remove="removeParameter"
                 move="moveParameter"
                 preserve-string-type
