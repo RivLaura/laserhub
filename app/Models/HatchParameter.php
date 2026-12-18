@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\ClassifiesLaserParameter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class HatchParameter extends Model
 {
+    use ClassifiesLaserParameter;
+
     protected $fillable = [
         'hatch_configuration_id',
         'name',
@@ -20,6 +23,7 @@ class HatchParameter extends Model
     {
         return [
             'display_order' => 'integer',
+            'normalized_value' => 'float',
         ];
     }
 

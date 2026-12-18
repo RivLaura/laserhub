@@ -10,6 +10,7 @@ use App\Services\Ai\Exceptions\AiProviderException;
 use App\Services\Ai\Providers\OllamaProvider;
 use App\Services\Ai\Retrieval\HybridRetriever;
 use App\Services\Ai\TopicGuard;
+use App\Support\LaserParameters\ReclassifyLaserParameters;
 use Database\Seeders\DemoContentSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
@@ -597,3 +598,11 @@ Schedule::command('queue:work', ['--stop-when-empty', '--max-time=55', '--tries=
     ->withoutOverlapping(10)
     ->environments(['production', 'staging'])
     ->description('Procesar la cola de trabajos pendientes (correos, embeddings)');
+
+Artisan::command('parameters:reclassify', function (ReclassifyLaserParameters $reclassify): int {
+    foreach ($reclassify->execute() as $table => ['total' => $total, 'recognized' => $recognized]) {
+        $this->line("{$table}: {$recognized} de {$total} parámetros reconocidos.");
+    }
+
+    return 0;
+})->purpose('Recalcula el tipo y el valor normalizado de los parámetros láser');

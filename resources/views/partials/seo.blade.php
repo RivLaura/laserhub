@@ -1,7 +1,7 @@
 {{--
     Metadatos para buscadores y vista previa al compartir (v1.1).
     $seo es opcional: ['description' => ?string, 'image' => ?string, 'image_alt' => ?string,
-    'canonical' => ?string, 'type' => ?string]. Sin datos, se usa la descripción general del sitio.
+    'canonical' => ?string, 'type' => ?string, 'robots' => ?string]. Sin datos, se usa la descripción general del sitio.
 --}}
 @php
     $seo = is_array($seo ?? null) ? $seo : [];
@@ -16,6 +16,9 @@
     $seoCanonical = $seo['canonical'] ?? null;
 @endphp
 <meta name="description" content="{{ $seoDescription }}" />
+@if (filled($seo['robots'] ?? null))
+<meta name="robots" content="{{ $seo['robots'] }}" />
+@endif
 @if ($seoCanonical)
 <link rel="canonical" href="{{ $seoCanonical }}" />
 @endif

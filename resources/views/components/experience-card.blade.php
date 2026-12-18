@@ -5,6 +5,7 @@
     'workType' => null,
     'image' => null,
     'imageAlt' => '',
+    'parameters' => [],
 ])
 
 <article {{ $attributes->class('min-w-0 overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-zinc-700 dark:bg-zinc-800') }}>
@@ -58,6 +59,22 @@
                     </li>
                 @endif
             </ul>
+        @endif
+
+        {{-- v1.2: parámetros reconocidos (potencia, velocidad…), en su unidad canónica. --}}
+        @if ($parameters !== [])
+            <dl class="flex flex-wrap gap-1.5 text-xs">
+                @foreach ($parameters as $parameter)
+                    <div class="rounded-md bg-[#F5F3FC] px-2 py-1 text-[#4c2a85] dark:bg-zinc-700 dark:text-zinc-100">
+                        <dt class="inline">{{ $parameter['label'] }}:</dt>
+                        <dd class="inline font-semibold">{{ $parameter['value'] }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+        @endif
+
+        @if (! $slot->isEmpty())
+            <div class="pt-1">{{ $slot }}</div>
         @endif
     </div>
 </article>

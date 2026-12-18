@@ -401,6 +401,7 @@ new #[Title('Editar experiencia')] class extends Component
                         model="parameters"
                         :rows="$parameters"
                         add="addParameter"
+                        add-preset="addPresetParameter"
                         remove="removeParameter"
                     />
 
