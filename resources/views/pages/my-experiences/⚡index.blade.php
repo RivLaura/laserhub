@@ -90,7 +90,7 @@ new #[Title('Mis experiencias')] class extends Component
 
     <header class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div class="min-w-0 space-y-2">
-            <h1 class="text-[1.75rem] font-bold leading-tight tracking-tight text-ink sm:text-[2rem] dark:text-zinc-100">
+            <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-[2.75rem] dark:text-zinc-100">
                 {{ __('Mis experiencias') }}
             </h1>
             <p class="text-base leading-relaxed text-[#334155] dark:text-zinc-300">
@@ -104,7 +104,7 @@ new #[Title('Mis experiencias')] class extends Component
                 wire:navigate
                 icon="plus"
                 variant="primary"
-                class="min-h-11 w-full shrink-0 sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
+                class="min-h-11 w-full shrink-0 sm:w-auto [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
             >
                 {{ __('Publicar experiencia') }}
             </flux:button>
@@ -181,7 +181,7 @@ new #[Title('Mis experiencias')] class extends Component
     @if ($experiences !== null)
         @if ($experiences->total() === 0)
             @if ($hasFilters)
-                <div data-empty-filtered class="rounded-xl border border-slate-200 bg-white px-5 py-7 text-center dark:border-zinc-700 dark:bg-zinc-800">
+                <div data-empty-filtered class="rounded-2xl border border-night/[0.07] bg-white px-5 py-7 text-center dark:border-zinc-700 dark:bg-zinc-800">
                     <p class="text-[#334155] dark:text-zinc-300">{{ __('No hay experiencias que coincidan con los filtros.') }}</p>
 
                     <flux:button wire:click="clearFilters" wire:loading.attr="disabled" class="mt-4 min-h-11 w-full sm:w-auto">
@@ -189,7 +189,7 @@ new #[Title('Mis experiencias')] class extends Component
                     </flux:button>
                 </div>
             @else
-                <div data-empty class="rounded-xl border border-slate-200 bg-white px-5 py-7 text-center dark:border-zinc-700 dark:bg-zinc-800">
+                <div data-empty class="rounded-2xl border border-night/[0.07] bg-white px-5 py-7 text-center dark:border-zinc-700 dark:bg-zinc-800">
                     <p class="text-[#334155] dark:text-zinc-300">{{ __('Todavía no tenés experiencias.') }}</p>
 
                     @can('create', \App\Models\Experience::class)
@@ -222,7 +222,7 @@ new #[Title('Mis experiencias')] class extends Component
                     @endphp
 
                     <li wire:key="my-experience-{{ $experience['id'] }}" data-experience-id="{{ $experience['id'] }}">
-                        <article class="grid min-w-0 gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-[5rem_minmax(0,1fr)] sm:p-5 lg:grid-cols-[5rem_minmax(0,1fr)_auto] lg:items-start dark:border-zinc-700 dark:bg-zinc-800">
+                        <article class="grid min-w-0 gap-4 rounded-2xl border border-night/[0.07] bg-white p-4 sm:grid-cols-[5rem_minmax(0,1fr)] sm:p-5 lg:grid-cols-[5rem_minmax(0,1fr)_auto] lg:items-start dark:border-zinc-700 dark:bg-zinc-800">
                             <div class="hidden size-20 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 sm:grid sm:place-items-center dark:border-zinc-700 dark:bg-zinc-900" data-cover>
                                 @if (($revision['cover_url'] ?? null) !== null)
                                     <img src="{{ $revision['cover_url'] }}" alt="" loading="lazy" class="h-full w-full object-cover">
@@ -329,7 +329,7 @@ new #[Title('Mis experiencias')] class extends Component
                                             square
                                             data-action="edit"
                                             :aria-label="__('Editar').': '.$title"
-                                            class="size-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
+                                            class="size-10 [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
                                         />
                                     </flux:tooltip>
                                 @endif
@@ -343,7 +343,7 @@ new #[Title('Mis experiencias')] class extends Component
                                             square
                                             data-action="correct"
                                             :aria-label="__('Corregir').': '.$title"
-                                            class="size-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
+                                            class="size-10 [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
                                         />
                                     </flux:tooltip>
                                 @endif
@@ -358,7 +358,7 @@ new #[Title('Mis experiencias')] class extends Component
                                             square
                                             data-action="version"
                                             :aria-label="__('Nueva versión').': '.$title"
-                                            class="size-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
+                                            class="size-10 [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
                                         />
                                     </flux:tooltip>
                                 @endif

@@ -117,7 +117,7 @@ new class extends Component
 
 <div class="w-full min-w-0 space-y-6">
     <header class="space-y-2">
-        <h1 class="text-3xl font-bold tracking-tight text-ink sm:text-4xl dark:text-zinc-100">{{ __('administration.users') }}</h1>
+        <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-5xl dark:text-zinc-100">{{ __('administration.users') }}</h1>
         <p class="text-base text-[#334155] dark:text-zinc-300">{{ __('administration.users_description') }}</p>
     </header>
 
@@ -128,7 +128,7 @@ new class extends Component
                 'verified' => ['verified_filter', 'check', 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'],
                 'unverified' => ['unverified', 'envelope', 'bg-violet-50 text-[#5B3293] dark:bg-violet-950 dark:text-violet-200'],
             ] as $key => [$label, $icon, $colors])
-                <div class="flex min-w-0 items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800">
+                <div class="flex min-w-0 items-center gap-4 rounded-2xl border border-night/[0.07] bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800">
                     <span class="grid size-12 shrink-0 place-items-center rounded-lg {{ $colors }}">
                         <flux:icon :name="$icon" class="size-6" aria-hidden="true" />
                     </span>

@@ -340,8 +340,8 @@ new class extends Component
 
 <section class="mx-auto w-full max-w-[100rem] space-y-5 {{ $embedded ? '' : 'px-3 py-5 sm:px-6 sm:py-6' }}" aria-labelledby="community-experiences-heading">
     {{-- El título queda como hijo directo del encabezado: los tests ubican la sección por esa ruta. --}}
-    <header class="grid items-end gap-x-6 gap-y-1.5 border-b border-rule pb-5 sm:grid-cols-[minmax(0,1fr)_auto] dark:border-zinc-700">
-        <h1 id="community-experiences-heading" class="font-display text-3xl font-bold text-ink sm:col-span-2 sm:text-[2.5rem] sm:leading-[1.05] dark:text-zinc-100">
+    <header class="grid items-end gap-x-6 gap-y-3 pt-2 pb-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:pt-6 sm:pb-6">
+        <h1 id="community-experiences-heading" class="font-display text-[clamp(2.25rem,5vw,4rem)] leading-[0.95] font-extrabold tracking-[-0.03em] text-night sm:col-span-2 [font-stretch:75%]! dark:text-zinc-100">
             Explorador de experiencias
         </h1>
         <p class="text-base text-slate-600 sm:text-lg dark:text-zinc-300">
@@ -358,7 +358,7 @@ new class extends Component
 
     <div
         x-data="{ showFilters: @js($materialError !== '' || $workTypeError !== '' || $rangeErrors !== []) }"
-        class="grid min-w-0 items-start gap-x-5 gap-y-4 lg:grid-cols-[minmax(0,1fr)_15rem] lg:grid-rows-[auto_1fr]"
+        class="grid min-w-0 items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_17rem] lg:grid-rows-[auto_1fr]"
     >
         <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
@@ -409,7 +409,7 @@ new class extends Component
                 aria-labelledby="community-filter-heading"
                 x-bind:class="showFilters ? '' : 'max-lg:hidden'"
                 x-cloak
-                class="min-w-0 rounded-[10px] border border-rule bg-white p-4 max-lg:[&[x-cloak]]:hidden lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 dark:border-zinc-700 dark:bg-zinc-800"
+                class="min-w-0 rounded-2xl bg-paper p-5 max-lg:[&[x-cloak]]:hidden lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1 dark:bg-zinc-800"
             >
                 <h2 id="community-filter-heading" class="flex items-center gap-2 text-base font-semibold text-ink dark:text-zinc-100">
                     <flux:icon.funnel class="size-5 shrink-0 text-slate-500 dark:text-zinc-400" aria-hidden="true" />
@@ -590,7 +590,7 @@ new class extends Component
                     <p>Todavía no hay experiencias publicadas por la comunidad.</p>
                 @endif
             @elseif ($experiences !== null)
-                <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-5">
+                <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-x-6 gap-y-10">
                     @foreach ($experiences as $experience)
                         @php
                             $revision = $experience->latestRevision;
@@ -613,7 +613,7 @@ new class extends Component
                                 wire:click="toggleCompare({{ $experience->id }})"
                                 aria-pressed="{{ $selectedForCompare ? 'true' : 'false' }}"
                                 @disabled(! $selectedForCompare && count($compareIds) >= 3)
-                                class="inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam disabled:cursor-not-allowed disabled:opacity-50 {{ $selectedForCompare ? 'border-beam bg-beam-50 text-beam-800 dark:border-beam-200 dark:bg-zinc-700 dark:text-beam-200' : 'border-rule text-ink hover:bg-paper dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-700' }}"
+                                class="inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam disabled:cursor-not-allowed disabled:opacity-50 {{ $selectedForCompare ? 'border-beam bg-beam-50 text-beam-800 dark:border-beam-200 dark:bg-zinc-700 dark:text-beam-200' : 'border-night/15 text-night hover:border-night/40 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-700' }}"
                             >
                                 <flux:icon :name="$selectedForCompare ? 'check' : 'scale'" class="size-4" aria-hidden="true" />
                                 {{ $selectedForCompare ? 'En comparación' : 'Comparar' }}
@@ -641,7 +641,7 @@ new class extends Component
     </div>
 
     @if ($compareIds !== [])
-        <div role="region" aria-label="Comparación" class="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-ink bg-white p-3 shadow-lg dark:border-beam-200 dark:bg-zinc-800">
+        <div role="region" aria-label="Comparación" class="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-night/10 bg-white/90 p-3 ps-5 shadow-[0_20px_60px_-20px_rgb(12_20_48/0.45)] backdrop-blur dark:border-beam-200 dark:bg-zinc-800">
             <p class="text-sm text-[#334155] dark:text-zinc-200">
                 {{ count($compareIds) }} de 3 experiencias elegidas para comparar.
                 @if (count($compareIds) < 2)

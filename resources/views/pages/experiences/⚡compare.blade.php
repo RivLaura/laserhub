@@ -82,7 +82,7 @@ new class extends Component
             <flux:icon.arrow-left class="size-4" aria-hidden="true" />
             Volver al explorador
         </a>
-        <h1 id="compare-heading" class="text-3xl font-bold tracking-tight text-ink sm:text-4xl dark:text-zinc-100">
+        <h1 id="compare-heading" class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-5xl dark:text-zinc-100">
             Comparar experiencias
         </h1>
         <p class="text-lg text-[#334155] dark:text-zinc-300">

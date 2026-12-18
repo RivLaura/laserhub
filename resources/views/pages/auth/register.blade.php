@@ -1,8 +1,8 @@
 <x-layouts::auth.comunidad :title="__('Registro')">
     <div class="flex flex-col gap-6">
 
-        <div class="flex w-full flex-col text-center">
-            <h1 class="text-3xl font-bold text-ink">
+        <div class="flex w-full flex-col">
+            <h1 class="font-display text-[2.75rem] leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]!">
                 {{ __('Crear una cuenta') }}
             </h1>
             <p class="mt-2 text-slate-600">
@@ -77,7 +77,7 @@
                 <button
                     type="submit"
                     data-test="register-user-button"
-                    class="w-full rounded-md bg-ink! hover:bg-brand! px-7 py-3 font-semibold text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam">
+                    class="w-full rounded-full bg-night! hover:bg-brand! px-7 py-3 font-semibold text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam">
                     {{ __('Crear cuenta') }}
                 </button>
             </div>

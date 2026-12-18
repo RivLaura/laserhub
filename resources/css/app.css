@@ -24,12 +24,15 @@
     --color-brand-50: #EEF2FB;
     --color-brand-300: #93C5FD;  /* enlaces en modo oscuro */
     --color-beam: #8050C7;       /* haz: foco del teclado y el único acento */
-    --color-beam-50: #F5F3FC;
+    --color-beam-50: #F7F5FD;
     --color-beam-100: #EDE7FA;
     --color-beam-200: #C4B5FD;
     --color-beam-700: #6838AA;
     --color-beam-800: #4C2889;
-    --color-paper: #F3F4F7;      /* fondo de página: gris frío, sin tinte lavanda */
+    --color-paper: #F5F6F9;      /* fondo de página: gris frío, sin tinte lavanda */
+    --color-night: #0C1430;      /* noche: fondo de la portada y del encabezado público, el azul de la tinta llevado a oscuro */
+    --color-night-800: #141D3F;  /* superficies sobre la noche */
+    --color-beam-300: #B69CFF;   /* haz encendido: brillo del láser sobre fondo oscuro */
     --color-rule: #DCE0E8;       /* filetes y bordes */
 
     /* Tonos de quemado sobre madera: solo para la matriz de prueba de la portada. */
@@ -52,7 +55,7 @@
     --color-zinc-950: #0a0a0a;
 
     /* Flux usa el acento para botones primarios, casillas y anillos de foco. */
-    --color-accent: var(--color-brand);
+    --color-accent: var(--color-night);
     --color-accent-content: var(--color-brand);
     --color-accent-foreground: var(--color-white);
 }
@@ -85,6 +88,8 @@
     font-family: var(--font-sans);
     font-stretch: 87.5%;
     letter-spacing: -0.015em;
+    /* Con el interletrado negativo de los títulos grandes, el espacio entre palabras se achica de más. */
+    word-spacing: 0.08em;
 }
 
 @layer base {
@@ -320,3 +325,253 @@ select:focus[data-flux-control] {
 }
 
 /* ====================== Fin SCRUM-162 · Asistente ====================== */
+
+/* ======================== Rediseño v3 · Movimiento ========================
+ * Un solo momento orquestado al cargar la portada: el título se graba con un haz láser línea por
+ * línea y, cuando termina, la matriz de prueba se quema celda por celda. El resto del movimiento
+ * responde al scroll (aparición de bloques y filetes que se dibujan) o a la persona (abrir una
+ * pregunta, pasar sobre una imagen). Con movimiento reducido todo queda quieto y visible.
+ */
+
+:root {
+    interpolate-size: allow-keywords;
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Título grabado: cada línea se descubre de izquierda a derecha detrás de un punto de luz. */
+.engrave-line {
+    position: relative;
+    display: block;
+    width: fit-content;
+}
+
+.engrave-text {
+    display: block;
+    clip-path: inset(-0.2em 100% -0.2em 0);
+    animation:
+        engrave 0.85s cubic-bezier(0.55, 0, 0.45, 1) forwards,
+        engrave-cool 1.6s ease-out forwards;
+    animation-delay: calc(var(--i, 0) * 0.7s + 0.25s);
+}
+
+.engrave-line::after {
+    content: '';
+    position: absolute;
+    top: 12%;
+    bottom: 8%;
+    left: 0;
+    width: 3px;
+    border-radius: 2px;
+    background: #fff;
+    box-shadow: 0 0 10px 3px var(--color-beam-300), 0 0 42px 12px rgb(128 80 199 / 0.65);
+    opacity: 0;
+    pointer-events: none;
+    animation: beam-sweep 0.85s cubic-bezier(0.55, 0, 0.45, 1) forwards;
+    animation-delay: calc(var(--i, 0) * 0.7s + 0.25s);
+}
+
+@keyframes engrave {
+    to { clip-path: inset(-0.2em 0 -0.2em 0); }
+}
+
+@keyframes engrave-cool {
+    from { color: var(--color-beam-300); text-shadow: 0 0 24px rgb(182 156 255 / 0.8); }
+    to { color: inherit; text-shadow: 0 0 0 transparent; }
+}
+
+@keyframes beam-sweep {
+    0% { left: 0; opacity: 1; }
+    92% { opacity: 1; }
+    100% { left: 100%; opacity: 0; }
+}
+
+/* Entradas de la portada que siguen al grabado. */
+.hero-rise {
+    animation: hero-rise 0.9s var(--ease-out-expo) both;
+    animation-delay: var(--delay, 1.9s);
+}
+
+@keyframes hero-rise {
+    from { opacity: 0; transform: translateY(14px); }
+}
+
+/* Matriz de prueba: cada celda pasa de material sin tocar a su tono de quemado. */
+.burn-cell {
+    animation: burn 0.5s ease-out both;
+    animation-delay: calc(var(--d, 0) * 70ms + 2.3s);
+}
+
+@keyframes burn {
+    0% { background-color: rgb(255 255 255 / 0.08); box-shadow: none; }
+    45% { box-shadow: 0 0 0 1px #fff, 0 0 16px 4px var(--color-beam-300); }
+    100% { box-shadow: none; }
+}
+
+/* Haz que recorre un filete: se usa en el cierre de la portada. */
+.beam-rule {
+    position: relative;
+    height: 1px;
+    overflow: hidden;
+    background: rgb(255 255 255 / 0.12);
+}
+
+.beam-rule::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 28%;
+    background: linear-gradient(90deg, transparent, var(--color-beam-300), #fff, transparent);
+    animation: beam-travel 5s ease-in-out infinite;
+}
+
+@keyframes beam-travel {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(360%); }
+}
+
+/* Cinta de materiales: se desplaza sola, se detiene al pasar el cursor o con el botón. */
+.marquee {
+    display: flex;
+    width: max-content;
+    animation: marquee 70s linear infinite;
+}
+
+.marquee-host:hover .marquee,
+.marquee-host[data-paused] .marquee {
+    animation-play-state: paused;
+}
+
+@keyframes marquee {
+    to { transform: translateX(-50%); }
+}
+
+/* Preguntas frecuentes: la respuesta se despliega en lugar de aparecer de golpe. */
+.faq::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size 0.35s var(--ease-out-expo), content-visibility 0.35s allow-discrete;
+}
+
+.faq[open]::details-content {
+    block-size: auto;
+}
+
+/* Aparición al hacer scroll, solo donde el navegador sabe atarla al scroll (sin JavaScript). */
+@supports (animation-timeline: view()) {
+    .reveal {
+        animation: reveal linear both;
+        animation-timeline: view();
+        animation-range: entry 5% cover 28%;
+    }
+
+    .draw-rule {
+        transform-origin: left;
+        animation: draw-rule linear both;
+        animation-timeline: view();
+        animation-range: entry 10% cover 40%;
+    }
+}
+
+@keyframes reveal {
+    from { opacity: 0; transform: translateY(28px); }
+}
+
+@keyframes draw-rule {
+    from { transform: scaleX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .engrave-text,
+    .engrave-line::after,
+    .hero-rise,
+    .burn-cell,
+    .beam-rule::after,
+    .reveal,
+    .draw-rule,
+    .marquee {
+        animation: none !important;
+    }
+
+    .engrave-text { clip-path: none; }
+    .engrave-line::after,
+    .beam-rule::after { display: none; }
+    .marquee-copy { display: none; }
+    .marquee { width: auto; flex-wrap: wrap; }
+    .marquee-control { display: none; }
+    .faq::details-content { transition: none; }
+}
+
+/* ======================== Rediseño v3 · Controles ========================
+ * Botones en forma de píldora y campos con esquinas amplias en toda la app (incluidos los de Flux).
+ * Van fuera de las capas de Tailwind para imponerse a los redondeos que trae cada componente.
+ */
+[data-flux-button]:not([data-flux-group] [data-flux-button]) {
+    border-radius: 9999px;
+}
+
+input[data-flux-control]:not([type='checkbox'], [type='radio']),
+select[data-flux-control],
+textarea[data-flux-control],
+ui-select > button[data-flux-control] {
+    border-radius: 0.75rem;
+}
+
+[data-flux-card] {
+    border-radius: 1.25rem;
+}
+
+/* ======================== Rediseño v3 · Barra lateral ========================
+ * La barra lateral de escritorio va sobre la noche de la marca. La navegación es la misma que en el
+ * menú desplegable del móvil (fondo claro), así que el cambio de tono se hace acá y no en sus clases.
+ */
+.nav-on-night nav a {
+    color: rgb(255 255 255 / 0.68);
+    border-color: transparent;
+    border-radius: 0.75rem;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.nav-on-night nav a:hover {
+    background-color: rgb(255 255 255 / 0.06);
+    color: #fff;
+}
+
+.nav-on-night nav a[aria-current] {
+    background-color: rgb(255 255 255 / 0.1);
+    color: #fff;
+    border-color: var(--color-beam-300);
+}
+
+.nav-on-night nav a[aria-current] svg {
+    color: var(--color-beam-300);
+}
+
+.nav-on-night nav p {
+    color: rgb(255 255 255 / 0.45);
+}
+
+.nav-on-night nav .border-t {
+    border-color: rgb(255 255 255 / 0.1);
+}
+
+.nav-on-night [data-test='sidebar-menu-button'] {
+    border-color: rgb(255 255 255 / 0.1);
+    border-radius: 0.875rem;
+}
+
+.nav-on-night [data-test='sidebar-menu-button']:hover {
+    background-color: rgb(255 255 255 / 0.06);
+}
+
+.nav-on-night [data-test='sidebar-menu-button'] > span:nth-of-type(2) > span:first-child {
+    color: #fff;
+}
+
+.nav-on-night [data-test='sidebar-menu-button'] > span:nth-of-type(2) > span + span,
+.nav-on-night [data-test='sidebar-menu-button'] > svg {
+    color: rgb(255 255 255 / 0.55);
+}
+
+.nav-on-night [data-test='sidebar-menu-button'] > span:first-child:not(img) {
+    background: linear-gradient(135deg, var(--color-brand), var(--color-beam));
+}

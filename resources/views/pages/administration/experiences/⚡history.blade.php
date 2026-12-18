@@ -52,7 +52,7 @@ new class extends Component
     </a>
 
     <header class="space-y-2">
-        <h1 class="text-3xl font-bold tracking-tight text-ink dark:text-zinc-100">{{ __('administration.experiences.history.title') }}</h1>
+        <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-5xl dark:text-zinc-100">{{ __('administration.experiences.history.title') }}</h1>
         <p class="text-sm text-[#334155] dark:text-zinc-300">{{ __('administration.experiences.history.experience') }} #{{ $experienceId }}</p>
     </header>
 

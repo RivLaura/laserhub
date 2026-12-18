@@ -3,7 +3,7 @@
     <head>
         @include('partials.head')
     </head>
-    <body class="min-h-screen bg-paper font-sans text-ink antialiased [--app-header-height:64px] xl:[--app-header-height:0px] dark:bg-zinc-900 dark:text-zinc-100">
+    <body class="min-h-screen bg-white font-sans text-ink antialiased [--app-header-height:64px] xl:[--app-header-height:0px] dark:bg-zinc-900 dark:text-zinc-100">
         @php
             $user = auth()->user();
             $verified = $user->hasVerifiedEmail();
@@ -20,16 +20,17 @@
         @endphp
 
         {{-- Solo en pantallas chicas: botón de menú y logo. En escritorio no hay barra superior. --}}
-        <header class="border-b border-slate-200 bg-white xl:hidden dark:border-zinc-700 dark:bg-zinc-950">
+        <header class="bg-night xl:hidden">
             <div class="flex min-h-[calc(var(--app-header-height)_-_1px)] items-center gap-2 px-3 py-2 sm:gap-4 sm:px-6">
                 <flux:modal.trigger name="authenticated-navigation">
-                    <button type="button" aria-label="{{ __('Abrir menú') }}" class="grid size-11 place-items-center rounded-md text-[#334155] hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-beam dark:text-zinc-300 dark:hover:bg-zinc-800 dark:focus-visible:outline-beam-200">
+                    <button type="button" aria-label="{{ __('Abrir menú') }}" class="grid size-11 place-items-center rounded-full text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-beam-300">
                         <flux:icon.bars-3 class="size-6" aria-hidden="true" />
                     </button>
                 </flux:modal.trigger>
 
                 <x-app-logo
                     :sidebar="true"
+                    :inverse="true"
                     :href="route('dashboard')"
                     wire:navigate
                     class="min-h-11 [&>span]:text-sm! sm:[&>span]:text-xl!"
@@ -39,10 +40,11 @@
 
         <div class="min-h-[calc(100dvh_-_var(--app-header-height))] xl:grid xl:grid-cols-[248px_minmax(0,1fr)] xl:grid-rows-[auto]">
             {{-- Barra lateral de escritorio: logo arriba, navegación al medio y usuario al pie. --}}
-            <aside class="hidden border-e border-rule bg-white xl:sticky xl:top-0 xl:flex xl:h-dvh xl:flex-col xl:self-start dark:border-zinc-700 dark:bg-zinc-950">
-                <div class="border-b border-rule px-4 py-4 dark:border-zinc-700">
+            <aside class="nav-on-night hidden bg-night text-white xl:sticky xl:top-0 xl:flex xl:h-dvh xl:flex-col xl:self-start dark:border-zinc-700 dark:bg-zinc-950">
+                <div class="px-5 pt-6 pb-2">
                     <x-app-logo
                         :sidebar="true"
+                        :inverse="true"
                         :href="route('dashboard')"
                         wire:navigate
                         class="min-h-11"
@@ -53,7 +55,7 @@
                     @include('layouts.app.navigation')
                 </div>
 
-                <div class="border-t border-rule p-3 dark:border-zinc-700">
+                <div class="border-t border-white/10 p-3">
                     <x-sidebar-user-menu :user="$user" :roles="$roles" />
                 </div>
             </aside>

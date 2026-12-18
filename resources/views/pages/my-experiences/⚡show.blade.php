@@ -162,7 +162,7 @@ new class extends Component
                 {{ __('Volver a mis experiencias') }}
             </a>
 
-            <h1 class="[overflow-wrap:anywhere] text-[1.75rem] font-bold leading-tight tracking-tight text-ink sm:text-[2rem] dark:text-zinc-100">
+            <h1 class="[overflow-wrap:anywhere] font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-[2.75rem] dark:text-zinc-100">
                 {{ $shown['title'] }}
             </h1>
 
@@ -241,7 +241,7 @@ new class extends Component
                             data-action="version"
                             variant="primary"
                             icon="document-duplicate"
-                            class="min-h-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
+                            class="min-h-10 [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
                         >
                             {{ __('Nueva versión') }}
                         </flux:button>
@@ -303,7 +303,7 @@ new class extends Component
         @if ($detail['can_create_correction'] && $shown['id'] === $correctionSourceRevisionId)
             <div id="corregir" class="scroll-mt-6 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)]">
                 <flux:modal.trigger name="confirm-experience-correction">
-                    <flux:button type="button" variant="primary" data-action="correct" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
+                    <flux:button type="button" variant="primary" data-action="correct" class="min-h-11 w-full sm:w-auto [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
                         {{ __('Corregir') }}
                     </flux:button>
                 </flux:modal.trigger>
@@ -317,7 +317,7 @@ new class extends Component
                             <flux:modal.close>
                                 <flux:button type="button" variant="ghost" class="min-h-11 w-full sm:w-auto">{{ __('Cancelar') }}</flux:button>
                             </flux:modal.close>
-                            <flux:button type="button" variant="primary" wire:click="createCorrection" wire:loading.attr="disabled" wire:target="createCorrection" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
+                            <flux:button type="button" variant="primary" wire:click="createCorrection" wire:loading.attr="disabled" wire:target="createCorrection" class="min-h-11 w-full sm:w-auto [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
                                 {{ __('Confirmar corrección') }}
                             </flux:button>
                         </div>
@@ -340,7 +340,7 @@ new class extends Component
                 </flux:button>
 
                 @if (in_array($detail['experience']['status'], [Experience::STATUS_PENDING, Experience::STATUS_REJECTED], true))
-                    <div class="[--color-accent:#3156A3] [--color-accent-foreground:white]">
+                    <div class="[--color-accent:var(--color-night)] [--color-accent-foreground:white]">
                         <livewire:experience-form.submission
                             :experience-id="$experience"
                             :revision-id="$shown['id']"
@@ -445,7 +445,7 @@ new class extends Component
         <x-my-experiences.own-revision :revision="$shown" />
 
         <div class="grid items-start gap-4 lg:grid-cols-2">
-            <div class="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-800">
+            <div class="min-w-0 rounded-2xl border border-night/[0.07] bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-800">
                 <x-my-experiences.revision-history
                     :revisions="$detail['revision_history']"
                     :current-revision-id="$shown['id']"

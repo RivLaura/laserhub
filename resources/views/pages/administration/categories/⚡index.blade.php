@@ -287,11 +287,11 @@ new class extends Component
 <div class="w-full min-w-0 space-y-6">
     <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-            <h1 class="text-3xl font-bold tracking-tight text-ink sm:text-4xl dark:text-zinc-100">{{ __('category-management.title') }}</h1>
+            <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-5xl dark:text-zinc-100">{{ __('category-management.title') }}</h1>
             <p class="mt-2 text-base text-[#334155] dark:text-zinc-300">{{ __('category-management.intro') }}</p>
         </div>
         @can('create', \App\Models\Category::class)
-            <flux:button variant="primary" icon="plus" wire:click="openCreate" class="min-h-11 w-full shrink-0 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam sm:w-auto dark:focus-visible:outline-beam-200">
+            <flux:button variant="primary" icon="plus" wire:click="openCreate" class="min-h-11 w-full shrink-0 [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam sm:w-auto dark:focus-visible:outline-beam-200">
                 {{ __('category-management.new') }}
             </flux:button>
         @endcan
@@ -317,7 +317,7 @@ new class extends Component
                 'active' => ['active_filter', 'check', 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'],
                 'inactive' => ['inactive_filter', 'minus-circle', 'bg-violet-50 text-[#5B3293] dark:bg-violet-950 dark:text-violet-200'],
             ] as $key => [$label, $icon, $colors])
-                <div class="flex min-w-0 items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800">
+                <div class="flex min-w-0 items-center gap-4 rounded-2xl border border-night/[0.07] bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800">
                     <span class="grid size-12 shrink-0 place-items-center rounded-lg {{ $colors }}">
                         <flux:icon :name="$icon" class="size-6" aria-hidden="true" />
                     </span>
@@ -345,7 +345,7 @@ new class extends Component
         @endforeach
     </div>
 
-    <section class="min-w-0 space-y-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800">
+    <section class="min-w-0 space-y-5 rounded-2xl border border-night/[0.07] bg-white p-4 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800">
         <div class="grid items-end gap-3 [&>*]:min-w-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
             <flux:input wire:model.live.debounce.350ms="search" :label="__('category-management.search')" :placeholder="__('category-management.search_placeholder')" icon="magnifying-glass" maxlength="100" type="search" />
             <flux:select wire:model.live="active" :label="__('category-management.state')">
@@ -441,7 +441,7 @@ new class extends Component
                 <flux:modal.close>
                     <flux:button type="button">{{ __('category-management.cancel') }}</flux:button>
                 </flux:modal.close>
-                <flux:button type="submit" variant="primary" icon="plus" wire:loading.attr="disabled" wire:target="createCategory" class="[--color-accent:#3156A3] [--color-accent-foreground:white]">{{ __('category-management.create') }}</flux:button>
+                <flux:button type="submit" variant="primary" icon="plus" wire:loading.attr="disabled" wire:target="createCategory" class="[--color-accent:var(--color-night)] [--color-accent-foreground:white]">{{ __('category-management.create') }}</flux:button>
             </div>
         </form>
     </flux:modal>
@@ -458,7 +458,7 @@ new class extends Component
                     <flux:modal.close>
                         <flux:button type="button">{{ __('category-management.cancel') }}</flux:button>
                     </flux:modal.close>
-                    <flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="editCategory" class="[--color-accent:#3156A3] [--color-accent-foreground:white]">{{ __('category-management.save') }}</flux:button>
+                    <flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="editCategory" class="[--color-accent:var(--color-night)] [--color-accent-foreground:white]">{{ __('category-management.save') }}</flux:button>
                 </div>
             </form>
         @endif

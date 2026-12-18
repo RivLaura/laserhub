@@ -3,26 +3,33 @@
     <head>
         @include('partials.head')
     </head>
-    <body class="min-h-svh bg-paper font-sans text-ink antialiased">
-        {{-- Dos columnas en escritorio: a la izquierda la marca sobre tinta, a la derecha el formulario. --}}
+    <body class="min-h-svh bg-white font-sans text-ink antialiased">
+        {{-- Dos columnas en escritorio: a la izquierda la máquina sobre la noche de la marca, a la derecha el formulario. --}}
         <div class="grid min-h-svh lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-            <aside class="relative hidden overflow-hidden bg-ink p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
-                <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.06)_1px,transparent_1px)] bg-[size:2rem_2rem]"></div>
-                <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-[38%] h-px bg-beam-200/70 shadow-[0_0_24px_2px_rgb(196_181_253/0.45)]"></div>
+            <aside class="relative isolate hidden overflow-hidden bg-night p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
+                <img src="{{ asset('images/maquina-laser-comunidad.png') }}" alt="" width="1536" height="1024" class="absolute inset-0 -z-10 size-full object-cover opacity-55">
+                <div aria-hidden="true" class="absolute inset-0 -z-10 bg-gradient-to-t from-night via-night/70 to-night/30"></div>
 
-                <a href="{{ route('home') }}" class="relative inline-flex w-fit items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-beam-200" wire:navigate>
-                    <img src="{{ asset('images/comunidad-laser-simbolo.png') }}" alt="" width="40" height="40" class="size-10 object-contain">
-                    <span class="font-display text-xl font-bold">Comunidad Láser</span>
+                <a href="{{ route('home') }}" class="relative inline-flex w-fit items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-beam-300" wire:navigate>
+                    <img src="{{ asset('images/comunidad-laser-simbolo.png') }}" alt="" width="40" height="40" class="size-9 object-contain">
+                    <span class="text-lg font-semibold">Comunidad Láser</span>
                 </a>
 
                 <div class="relative max-w-md">
-                    <p class="font-display text-[2.5rem] leading-[1.02] font-bold [font-stretch:75%]">Parámetros probados por personas que trabajan con láser.</p>
-                    <p class="mt-4 text-slate-300">Consultá experiencias revisadas, documentá las tuyas y guardá cada versión de tus ajustes.</p>
+                    <p class="font-display text-[3.25rem] leading-[0.95] font-extrabold tracking-[-0.03em] [font-stretch:75%]">
+                        <span class="sr-only">Parámetros probados por personas que trabajan con láser.</span>
+                        <span aria-hidden="true">
+                            @foreach (['Parámetros probados', 'por personas que', 'trabajan con láser.'] as $line)
+                                <span class="engrave-line whitespace-nowrap" style="--i: {{ $loop->index }}"><span class="engrave-text">{{ $line }}</span></span>
+                            @endforeach
+                        </span>
+                    </p>
+                    <p class="hero-rise mt-5 text-white/70">Consultá experiencias revisadas, documentá las tuyas y guardá cada versión de tus ajustes.</p>
                 </div>
             </aside>
 
             <div class="flex flex-col items-center justify-center gap-6 p-6 md:p-10">
-                <div class="flex w-full max-w-md flex-col gap-6">
+                <div class="flex w-full max-w-sm flex-col gap-6">
                     <a href="{{ route('home') }}" class="flex items-center justify-center gap-3 lg:hidden" wire:navigate>
                         <img
                             src="{{ asset('images/comunidad-laser-simbolo.png') }}"
@@ -34,8 +41,8 @@
                     </a>
 
                     <!-- Superficie del formulario -->
-                    <div class="w-full rounded-[10px] border border-rule bg-white [--color-accent:#3156A3] [--color-accent-foreground:#FFFFFF]">
-                        <div class="flex flex-col gap-6 px-6 py-8 sm:px-8">
+                    <div class="w-full bg-white [--color-accent:#0C1430] [--color-accent-foreground:#FFFFFF]">
+                        <div class="flex flex-col gap-6 py-8 sm:px-4">
                             {{ $slot }}
                         </div>
                     </div>

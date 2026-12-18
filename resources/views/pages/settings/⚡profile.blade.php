@@ -213,7 +213,7 @@ new #[Title('Configuración del perfil')] class extends Component
 
                     <div class="flex flex-wrap gap-2">
                         <flux:button type="submit" variant="primary" data-test="update-photo-button" wire:loading.attr="disabled" wire:target="photo,updatePhoto"
-                            class="min-h-11 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
+                            class="min-h-11 [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
                         >
                             {{ __('Guardar foto') }}
                         </flux:button>
@@ -258,7 +258,7 @@ new #[Title('Configuración del perfil')] class extends Component
             </div>
 
             <flux:button variant="primary" type="submit" data-test="update-profile-button"
-                class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
+                class="min-h-11 w-full sm:w-auto [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
             >
                 {{ __('Save') }}
             </flux:button>
