@@ -19,6 +19,9 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <env name="APP_LOCALE" value="es" force="true"/>
+        <env name="APP_FALLBACK_LOCALE" value="es" force="true"/>
+        <env name="APP_DISPLAY_TIMEZONE" value="UTC" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
@@ -29,8 +32,50 @@
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
+        <env name="SECURITY_ADMIN_2FA_REQUIRED" value="false" force="true"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!--
+            Asistente de IA (SCRUM-172): fija el proveedor y vacía la clave de Gemini
+            para que ningún test use la clave real que un integrante tenga en su .env local.
+            Las pruebas de IA usan Http::fake() y nunca llaman a Ollama ni a Gemini reales.
+            También fija la orientación adicional (SCRUM-198) en sus valores por defecto,
+            AI_ORIENTATION_ENABLED=false y AI_ORIENTATION_PROVIDERS=gemini, para que activarla
+            en el .env local no cambie el resultado de los tests; los que la usan la habilitan
+            con config(). AI_VALUE_VALIDATION=true (SCRUM-199) deja la validación de valores
+            técnicos siempre activa en los tests, aunque se apague en el .env local.
+            AI_EMBEDDINGS_AUTO_GENERATE=false (SCRUM-193) evita que los tests que aprueban con
+            las Actions reales intenten vectorizar; EmbeddingSyncTest la activa con config().
+            AI_VECTOR_RETRIEVAL=false (SCRUM-203) deja la recuperación solo estructurada;
+            HybridRetrieverTest la activa con config().
+            force="true" y las entradas <server> también pisan las variables del entorno del
+            sistema (CI o servidor), porque Laravel lee primero $_SERVER.
+        -->
+        <env name="AI_PROVIDER" value="ollama" force="true"/>
+        <env name="AI_FALLBACK_PROVIDER" value="" force="true"/>
+        <env name="GEMINI_API_KEY" value="" force="true"/>
+        <env name="AI_ORIENTATION_ENABLED" value="false" force="true"/>
+        <env name="AI_ORIENTATION_PROVIDERS" value="gemini" force="true"/>
+        <env name="AI_VALUE_VALIDATION" value="true" force="true"/>
+        <env name="AI_EMBEDDINGS_AUTO_GENERATE" value="false" force="true"/>
+        <env name="AI_VECTOR_RETRIEVAL" value="false" force="true"/>
+        <!--
+            Asistente conversacional (laboratorio): la suite existente prueba el comportamiento de una
+            consulta por vez con la respuesta en atribuciones JSON. ConversationalAssistantTest y
+            SuggestionValidatorTest activan la conversación y el modo suggestion con config().
+        -->
+        <env name="AI_CONVERSATION_ENABLED" value="false" force="true"/>
+        <env name="AI_ANSWER_MODE" value="claims" force="true"/>
+        <server name="AI_PROVIDER" value="ollama" force="true"/>
+        <server name="AI_FALLBACK_PROVIDER" value="" force="true"/>
+        <server name="GEMINI_API_KEY" value="" force="true"/>
+        <server name="AI_ORIENTATION_ENABLED" value="false" force="true"/>
+        <server name="AI_ORIENTATION_PROVIDERS" value="gemini" force="true"/>
+        <server name="AI_VALUE_VALIDATION" value="true" force="true"/>
+        <server name="AI_EMBEDDINGS_AUTO_GENERATE" value="false" force="true"/>
+        <server name="AI_VECTOR_RETRIEVAL" value="false" force="true"/>
+        <server name="AI_CONVERSATION_ENABLED" value="false" force="true"/>
+        <server name="AI_ANSWER_MODE" value="claims" force="true"/>
     </php>
 </phpunit>

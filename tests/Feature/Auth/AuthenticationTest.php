@@ -5,7 +5,13 @@ use App\Models\User;
 test('login screen can be rendered', function () {
     $response = $this->get(route('login'));
 
-    $response->assertOk();
+    expect(app()->getLocale())->toBe('es')
+        ->and(config('app.fallback_locale'))->toBe('es');
+
+    $response->assertOk()
+        ->assertSee('lang="es"', escape: false)
+        ->assertSee('aria-label="Mostrar u ocultar la contraseña"', escape: false)
+        ->assertSee('x-data="fluxInputViewable"', escape: false);
 });
 
 test('users can authenticate using the login screen', function () {
@@ -31,7 +37,18 @@ test('users can not authenticate with invalid password', function () {
         'password' => 'wrong-password',
     ]);
 
-    $response->assertSessionHasErrorsIn('email');
+    $response->assertSessionHasErrors(['email' => 'Las credenciales ingresadas no son correctas.']);
+
+    $this->assertGuest();
+});
+
+test('unregistered users cannot authenticate', function () {
+    $response = $this->post(route('login.store'), [
+        'email' => 'not-registered@example.com',
+        'password' => 'password',
+    ]);
+
+    $response->assertSessionHasErrors(['email' => 'Las credenciales ingresadas no son correctas.']);
 
     $this->assertGuest();
 });
@@ -44,4 +61,7 @@ test('users can logout', function () {
     $response->assertRedirect(route('home'));
 
     $this->assertGuest();
+
+    $this->get(route('dashboard'))
+        ->assertRedirect(route('login'));
 });

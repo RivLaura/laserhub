@@ -114,4 +114,6 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    'admin_provisioning_enabled' => env('ADMIN_PROVISIONING_ENABLED', false),
+
 ];

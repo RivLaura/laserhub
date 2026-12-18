@@ -1,0 +1,302 @@
+<?php
+
+use App\Actions\Experiences\CreateExperience;
+use App\Actions\Experiences\ListExperienceFormCatalogs;
+use App\Models\Experience;
+use App\Models\LaserTechnology;
+use App\Models\Machine;
+use App\Models\Material;
+use App\Models\Software;
+use App\Models\User;
+use App\Models\WorkType;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Title;
+use Livewire\Component;
+
+/*
+ * SCRUM-78 — Publicar experiencia (borrador).
+ * La pantalla junta los datos y llama a las Actions del backend:
+ * permisos, validaciones y persistencia quedan en CreateExperience.
+ */
+new #[Title('Publicar experiencia')] class extends Component
+{
+    // Mismos nombres que las claves que valida el backend,
+    // para que cada error se muestre bajo su campo.
+    public string $title = '';
+
+    public string $description = '';
+
+    public string $result = '';
+
+    public int|string|null $material_id = null;
+
+    public int|string|null $work_type_id = null;
+
+    public int|string|null $machine_id = null;
+
+    public int|string|null $laser_technology_id = null;
+
+    public string $material_color = '';
+
+    public string $material_variant = '';
+
+    // Texto tal como lo escribe el usuario: el formato numérico lo valida el backend.
+    public string $material_thickness = '';
+
+    public string $material_thickness_unit = '';
+
+    public int|string|null $software_id = null;
+
+    public string $observations = '';
+
+    public string $design_characteristics = '';
+
+    public ?int $savedExperienceId = null;
+
+    public ?string $savedStatusLabel = null;
+
+    public function mount(): void
+    {
+        // Decide la política del backend (correo verificado + permiso experiences.create).
+        Gate::forUser($this->user())->authorize('create', Experience::class);
+    }
+
+    /**
+     * Catálogos activos para los selectores.
+     *
+     * @return array{
+     *     materials: Collection<int, Material>,
+     *     work_types: Collection<int, WorkType>,
+     *     laser_technologies: Collection<int, LaserTechnology>,
+     *     machines: Collection<int, Machine>,
+     *     software: Collection<int, Software>
+     * }
+     */
+    #[Computed]
+    public function catalogs(): array
+    {
+        return app(ListExperienceFormCatalogs::class)->execute($this->user());
+    }
+
+    /**
+     * Guarda la experiencia como borrador. No la envía a moderación.
+     */
+    public function save(CreateExperience $createExperience): void
+    {
+        try {
+            $experience = $createExperience->execute($this->user(), [
+                'title' => $this->title,
+                'description' => $this->description,
+                'result' => $this->result,
+                'material_id' => $this->blankToNull($this->material_id),
+                'work_type_id' => $this->blankToNull($this->work_type_id),
+                'machine_id' => $this->blankToNull($this->machine_id),
+                // Con máquina, la tecnología la aporta la máquina: no se envía.
+                'laser_technology_id' => filled($this->machine_id)
+                    ? null
+                    : $this->blankToNull($this->laser_technology_id),
+                'material_color' => $this->blankToNull($this->material_color),
+                'material_variant' => $this->blankToNull($this->material_variant),
+                'material_thickness' => $this->blankToNull($this->normalizeDecimal($this->material_thickness)),
+                'material_thickness_unit' => $this->blankToNull($this->material_thickness_unit),
+                'software_id' => $this->blankToNull($this->software_id),
+                'observations' => $this->blankToNull($this->observations),
+                'design_characteristics' => $this->blankToNull($this->design_characteristics),
+            ]);
+        } catch (ValidationException $exception) {
+            // Señal para la vista: llevar la vista y el foco al aviso de errores.
+            $this->dispatch('experience-form-invalid');
+
+            throw $exception;
+        }
+
+        $revision = $experience->revisions->first();
+
+        $this->savedExperienceId = $experience->id;
+        $this->savedStatusLabel = $experience->status === Experience::STATUS_PENDING
+            && $revision?->submitted_at === null
+                ? __('Borrador')
+                : __('Pendiente de moderación');
+
+        $this->resetErrorBag();
+    }
+
+    public function startAnother(): void
+    {
+        $this->reset();
+    }
+
+    /**
+     * Los campos y selectores vacíos envían '': se normaliza a null (no es una regla de negocio).
+     */
+    private function blankToNull(int|string|null $value): int|string|null
+    {
+        return $value === '' ? null : $value;
+    }
+
+    /**
+     * Coma decimal (acuerdo con Laura del 27/11): "3,5" → "3.5" solo si hay una única coma y ningún punto.
+     * Cualquier otro caso ("1.234,5", "1,2,3", texto sin coma) se envía tal cual y lo valida el backend.
+     * No es una regla de negocio: solo adapta el separador decimal local.
+     * Antes quita los espacios de los bordes: Livewire no aplica TrimStrings y la regla decimal los rechaza.
+     */
+    private function normalizeDecimal(string $value): string
+    {
+        $value = trim($value);
+
+        if (substr_count($value, ',') === 1 && ! str_contains($value, '.')) {
+            return str_replace(',', '.', $value);
+        }
+
+        return $value;
+    }
+
+    private function user(): User
+    {
+        $user = Auth::user();
+
+        abort_unless($user instanceof User, 403);
+
+        return $user;
+    }
+}; ?>
+
+<div class="w-full min-w-0">
+    <header class="mb-6 space-y-2">
+        <h1 class="text-[1.75rem] font-bold leading-tight tracking-tight text-[#172554] sm:text-[2rem] dark:text-zinc-100">
+            {{ __('Publicar experiencia') }}
+        </h1>
+
+        <p class="max-w-2xl text-base leading-relaxed text-[#334155] dark:text-zinc-300">
+            {{ __('Guardá el borrador, completá los datos desde la edición y enviá la experiencia a revisión.') }}
+        </p>
+    </header>
+
+    @if ($savedExperienceId)
+        <div role="status" data-saved-notice class="max-w-4xl rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-5 text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100">
+            <p class="text-lg font-semibold">
+                {{ __('Experiencia guardada como borrador') }}
+            </p>
+
+            <p class="mt-1 text-sm">
+                {{ __('Estado:') }} <strong>{{ $savedStatusLabel }}</strong>
+            </p>
+
+            <p class="mt-2 text-sm leading-relaxed">
+                {{ __('Se guardó como borrador. Las fotografías se cargan y el envío a revisión se hace desde la edición de la experiencia, donde también podés agregar los parámetros técnicos y las configuraciones Hatch.') }}
+            </p>
+
+            <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <flux:button
+                    :href="route('my-experiences.edit', $savedExperienceId)"
+                    wire:navigate
+                    data-saved-edit-link
+                    variant="primary"
+                    class="min-h-11 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+                >
+                    {{ __('Completar la experiencia') }}
+                </flux:button>
+
+                <flux:button wire:click="startAnother" class="min-h-11">
+                    {{ __('Publicar otra experiencia') }}
+                </flux:button>
+
+                <flux:button :href="route('dashboard')" wire:navigate class="min-h-11">
+                    {{ __('Volver al inicio') }}
+                </flux:button>
+            </div>
+        </div>
+    @else
+        <form
+            wire:submit="save"
+            novalidate
+            class="grid w-full min-w-0 max-w-4xl gap-5 xl:max-w-6xl xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start xl:gap-6"
+            x-data
+            x-on:experience-form-invalid.window="
+                const alert = $el.querySelector('#experience-form-errors');
+                if (alert) {
+                    alert.focus({ preventScroll: true });
+                    alert.scrollIntoView({ block: 'start' });
+                }
+            "
+        >
+            {{-- Columna principal: los datos que se completan al crear el borrador. --}}
+            <div class="grid min-w-0 gap-5">
+                <p class="text-sm text-[#64748b] dark:text-zinc-400">
+                    {{ __('Los campos marcados como «Obligatorio» se tienen que completar para guardar el borrador.') }}
+                </p>
+
+                @if ($errors->any())
+                    <div
+                        id="experience-form-errors"
+                        tabindex="-1"
+                        role="alert"
+                        class="scroll-mt-6 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)] rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 focus:outline-2 focus:outline-offset-2 focus:outline-[#8050C7] dark:border-red-700/60 dark:bg-red-950/40 dark:text-red-200"
+                    >
+                        {{ __('No pudimos guardar el borrador. Revisá los campos marcados.') }}
+                    </div>
+                @endif
+
+                <x-experience-form.content-fields :catalogs="$this->catalogs" :machine-id="$machine_id" />
+            </div>
+
+            {{-- Panel lateral (fijo en escritorio, debajo del formulario en pantallas angostas): pasos,
+                 lo que se habilita después de guardar y la acción principal. --}}
+            <aside aria-labelledby="create-next-steps-heading" class="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:sticky xl:top-6 dark:border-zinc-700 dark:bg-zinc-800">
+                <h2 id="create-next-steps-heading" class="text-lg font-bold leading-snug text-[#172554] dark:text-zinc-100">
+                    {{ __('Cómo se publica') }}
+                </h2>
+
+                <ol role="list" class="mt-4 grid gap-3 text-sm">
+                    @foreach ([__('Guardar borrador'), __('Parámetros y fotografías'), __('Enviar a revisión')] as $step)
+                        <li @class([
+                            'flex items-center gap-3',
+                            'font-semibold text-[#4C2889] dark:text-[#C4B5FD]' => $loop->first,
+                            'text-[#334155] dark:text-zinc-300' => ! $loop->first,
+                        ]) @if ($loop->first) aria-current="step" @endif>
+                            <span aria-hidden="true" @class([
+                                'grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold',
+                                'bg-[#EDE7FA] text-[#6838AA] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]' => $loop->first,
+                                'border border-slate-300 text-[#64748b] dark:border-zinc-600 dark:text-zinc-400' => ! $loop->first,
+                            ])>{{ $loop->iteration }}</span>
+                            <span>{{ $step }}</span>
+                        </li>
+                    @endforeach
+                </ol>
+
+                <div class="mt-5 grid gap-4 border-t border-slate-200 pt-4 dark:border-zinc-700">
+                    <section aria-labelledby="create-parameters-heading">
+                        <h3 id="create-parameters-heading" class="flex items-center gap-2 text-sm font-semibold text-[#172554] dark:text-zinc-100">
+                            <flux:icon.lock-closed class="size-4 shrink-0 text-[#7140BD] dark:text-[#C4B5FD]" aria-hidden="true" />
+                            {{ __('Parámetros técnicos') }}
+                        </h3>
+                        <p class="mt-1 text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
+                            {{ __('Los parámetros de grabado (potencia, velocidad, etc.) y las configuraciones Hatch se cargan después de guardar el borrador.') }}
+                        </p>
+                    </section>
+
+                    <section aria-labelledby="create-photos-heading">
+                        <h3 id="create-photos-heading" class="flex items-center gap-2 text-sm font-semibold text-[#172554] dark:text-zinc-100">
+                            <flux:icon.lock-closed class="size-4 shrink-0 text-[#7140BD] dark:text-[#C4B5FD]" aria-hidden="true" />
+                            {{ __('Fotografías') }}
+                        </h3>
+                        <p class="mt-1 text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
+                            {{ __('Las fotografías se cargan después de guardar el borrador. Para enviar la experiencia a revisión vas a necesitar al menos una fotografía del resultado.') }}
+                        </p>
+                    </section>
+                </div>
+
+                {{-- SCRUM-216: el envío a revisión se hace desde la edición (las fotos se cargan después de guardar). --}}
+                <div class="mt-5 border-t border-slate-200 pt-4 dark:border-zinc-700" data-create-actions>
+                    <flux:button type="submit" variant="primary" class="min-h-11 w-full [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]">
+                        {{ __('Guardar borrador') }}
+                    </flux:button>
+                </div>
+            </aside>
+        </form>
+    @endif
+</div>

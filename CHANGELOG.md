@@ -1,0 +1,73 @@
+# Changelog
+
+Todos los cambios relevantes de LaserHub (Comunidad Láser) se documentan en este archivo.
+
+El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/):
+
+- **MAJOR** (`X.0.0`): cambios que rompen compatibilidad (datos, rutas o flujos que dejan de funcionar como antes).
+- **MINOR** (`1.X.0`): nuevas funcionalidades compatibles.
+- **PATCH** (`1.0.X`): correcciones de errores y ajustes menores.
+
+## [Sin publicar]
+
+## [1.0.0] - 2026-12-18
+
+Primera versión estable. Corresponde al MVP presentado como proyecto final de la carrera, desarrollado en equipo a lo largo de tres sprints (tareas SCRUM-50 a SCRUM-253, pull requests #1 a #184 del repositorio original).
+
+### Cuentas y seguridad
+
+- Registro, inicio y cierre de sesión, con verificación de correo electrónico (envío real mediante Brevo SMTP y plantillas propias de verificación y recuperación).
+- Restricción de funciones a usuarios no verificados y protección de rutas autenticadas.
+- Roles y permisos con Spatie Permission: rol inicial para usuarios registrados y área administrativa protegida.
+- Autenticación en dos pasos (2FA) obligatoria para administradores, con códigos de recuperación copiables.
+- Provisión segura de cuentas administradoras iniciales y endurecimiento de la configuración para producción.
+
+### Experiencias láser
+
+- Carga de experiencias con información descriptiva y técnica: material, tipo de trabajo (corte, grabado, marcado), parámetros dinámicos según la máquina y configuración de *hatch*.
+- Validaciones técnicas centralizadas en el backend, con acumulación unificada de errores.
+- Carga, validación, almacenamiento, reordenamiento y reemplazo de fotografías.
+- Edición descriptiva y técnica, eliminación lógica y detección de modificaciones técnicas.
+- Versionado de revisiones: los cambios en parámetros, *hatch* o fotografías generan una nueva revisión que vuelve a moderación.
+- Sección "Mis experiencias" con listado, detalle, envío, corrección y reenvío de experiencias rechazadas, mostrando el motivo de rechazo.
+
+### Consulta pública
+
+- Listado de experiencias aprobadas con vista de detalle técnico.
+- Búsqueda parcial por nombre y filtros por material, tipo de trabajo y combinados.
+- Las experiencias no aprobadas no son visibles para el público.
+
+### Moderación y administración
+
+- Bandeja de experiencias pendientes, detalle de revisión, aprobación y rechazo con motivo y observaciones.
+- Registro de moderación con estado, decisión, fecha y administrador; trazabilidad e historial de revisiones.
+- Panel administrativo con listado de usuarios, listado de experiencias por estado de moderación y acciones administrativas básicas.
+- Gestión de categorías (materiales y tipos de trabajo): alta, modificación, activación y desactivación, preservando las relaciones existentes.
+- Carga inicial reproducible e idempotente de catálogos y datos de demostración.
+
+### Asistente de IA
+
+- Asistente conversacional con estrategia RAG sobre experiencias aprobadas de la comunidad.
+- Capa desacoplada de proveedores: Ollama en local y Gemini como alternativa, con contingencia ante indisponibilidad.
+- Índice de embeddings de experiencias aprobadas, actualizado automáticamente al moderar.
+- Criterio de relevancia calibrado, detección de información insuficiente, respuesta a consultas fuera de tema y validación de valores técnicos en las respuestas.
+- Interpretación de intenciones, contexto conversacional y aclaraciones dinámicas.
+- Interfaz con bienvenida, preguntas sugeridas, advertencia permanente, diferenciación visual del tipo de respuesta y experiencias de respaldo citadas.
+- Protección de credenciales, exclusión de datos personales en los envíos al servicio externo y límite de consultas por usuario.
+
+### Interfaz
+
+- Landing pública en español con información general, trabajos, materiales y sección "Quiénes somos".
+- Identidad visual unificada y rediseño de las interfaces pública y autenticada (Livewire 4, Flux UI, Tailwind CSS 4).
+- Navegación base y vistas responsive; localización completa al español y visualización de fechas en la zona horaria local.
+
+### Infraestructura
+
+- Entorno de desarrollo con Docker y Laravel Sail (PHP 8.4, MySQL 8.4), con perfil opcional de GPU para Ollama.
+- Cola de trabajos y tareas programadas mediante el scheduler (compatible con cron en hosting compartido).
+- Integración continua en GitHub Actions: auditoría de dependencias, análisis estático, estilo de código y suite de pruebas con Pest.
+- Versionado semántico con `CHANGELOG.md` y workflow `release.yml` que publica la release de GitHub al subir una etiqueta `vX.Y.Z`; Dependabot apunta a `develop`.
+- Documentación de contratos HTTP, módulo de IA, seguridad en producción y datos de demostración en `docs/`.
+
+[Sin publicar]: https://github.com/RivLaura/laserhub/compare/v1.0.0...develop
+[1.0.0]: https://github.com/RivLaura/laserhub/releases/tag/v1.0.0

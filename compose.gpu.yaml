@@ -1,0 +1,18 @@
+# Reserva de GPU NVIDIA para el servicio "ollama" (SCRUM-155).
+#
+# Uso: en el .env local agregar
+#   COMPOSE_PROFILES=ollama
+#   COMPOSE_FILE=compose.yaml:compose.gpu.yaml
+#
+# Requiere Docker Desktop con WSL2 y el driver NVIDIA instalado en Windows,
+# o nvidia-container-toolkit en Linux. Sin GPU NVIDIA, no usar este archivo.
+services:
+    ollama:
+        deploy:
+            resources:
+                reservations:
+                    devices:
+                        - driver: nvidia
+                          count: all
+                          capabilities:
+                              - gpu
