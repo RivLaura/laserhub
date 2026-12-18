@@ -13,6 +13,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ### Agregado
 
 - Catálogo público: cualquier visitante, sin iniciar sesión, puede explorar las experiencias aprobadas con búsqueda y filtros, abrir la página de cada una y compartir su enlace. Cada página tiene descripción, URL canónica, etiquetas Open Graph y Twitter para la vista previa en redes, y datos estructurados (schema.org). Se suma `/sitemap.xml` con las experiencias publicables. Publicar, editar, moderar y usar el asistente siguen requiriendo cuenta, y nunca se muestra contenido sin aprobar ni la foto de perfil del autor a visitantes.
+- Parámetros láser estructurados: potencia (% o W), velocidad (mm/s), frecuencia (kHz), pasadas e intervalo de línea (mm) se reconocen al guardar, en los parámetros técnicos y en los de Hatch, y se guardan también en una unidad común (mm/min, Hz, µm y DPI se convierten). El catálogo suma filtros por rango para esos parámetros, las tarjetas muestran un resumen y se pueden comparar 2 o 3 experiencias lado a lado en `/experiencias/comparar`. El formulario ofrece atajos para agregarlos y avisa si un valor no se reconoce. Una migración clasifica los datos existentes sin modificar lo escrito: lo que no se puede interpretar (rangos, texto, potencia o velocidad sin unidad) queda como texto libre. `php artisan parameters:reclassify` recalcula la clasificación.
 
 ### Cambiado
 

@@ -2,6 +2,7 @@
 
 namespace App\Concerns;
 
+use App\Support\LaserParameters\ParameterKind;
 use Illuminate\Support\Str;
 
 trait EditsExperienceCollectionDrafts
@@ -55,6 +56,18 @@ trait EditsExperienceCollectionDrafts
     public function addParameter(): void
     {
         $this->parameters[] = $this->emptyRow();
+        $this->parametersSaved = false;
+    }
+
+    /**
+     * v1.2: agrega un parámetro reconocido (potencia, velocidad…) con nombre y unidad sugeridos.
+     */
+    public function addPresetParameter(string $kind): void
+    {
+        $preset = ParameterKind::tryFrom($kind)?->preset();
+        abort_if($preset === null, 404);
+
+        $this->parameters[] = [...$this->emptyRow(), ...$preset];
         $this->parametersSaved = false;
     }
 

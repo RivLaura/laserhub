@@ -35,6 +35,9 @@ Route::view('/creditos', 'creditos')->name('creditos');
 // asistente siguen pidiendo sesión. El layout cambia según haya sesión o no (layouts/app.blade.php).
 Route::livewire('/experiencias', 'pages::experiences.index')->name('community.experiences.index');
 
+// v1.2: comparación lado a lado de 2 o 3 experiencias publicadas (?ids=1,2,3).
+Route::livewire('/experiencias/comparar', 'pages::experiences.compare')->name('community.experiences.compare');
+
 Route::livewire('/experiencias/{experience}', 'pages::experiences.show')
     ->where('experience', '[1-9][0-9]*')
     ->name('community.experiences.show');
