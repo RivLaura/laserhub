@@ -47,7 +47,7 @@ class CompareApprovedExperiences
         }
 
         return [
-            'experiences' => array_values(array_map(
+            'experiences' => array_map(
                 static fn (int $id, array $revision): array => [
                     'id' => $id,
                     'title' => $revision['title'],
@@ -56,7 +56,7 @@ class CompareApprovedExperiences
                 ],
                 array_keys($revisions),
                 $revisions,
-            )),
+            ),
             'missing' => $missing,
             'sections' => $revisions === [] ? [] : [
                 ['title' => 'Material y equipo', 'rows' => $this->generalRows(array_values($revisions))],
@@ -76,7 +76,11 @@ class CompareApprovedExperiences
      */
     private function generalRows(array $revisions): array
     {
-        $value = static fn (array $revision, string $path): array => array_values(array_filter([data_get($revision, $path)], 'filled'));
+        $value = static function (array $revision, string $path): array {
+            $found = data_get($revision, $path);
+
+            return is_scalar($found) && filled($found) ? [(string) $found] : [];
+        };
 
         return [
             $this->row('Material', array_map(fn (array $r): array => $value($r, 'material.name'), $revisions)),

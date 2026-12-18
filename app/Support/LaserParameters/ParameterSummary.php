@@ -24,9 +24,9 @@ class ParameterSummary
 
         /** @var Collection<string, TechnicalParameter> $byKind */
         $byKind = collect($parameters)
-            ->filter(fn (TechnicalParameter $parameter): bool => $parameter->kindEnum() !== null && $parameter->normalized_value !== null)
-            ->unique(fn (TechnicalParameter $parameter): string => (string) $parameter->kind)
-            ->keyBy(fn (TechnicalParameter $parameter): string => (string) $parameter->kind);
+            ->filter(fn (TechnicalParameter $parameter): bool => $parameter->kindEnum() !== null && is_numeric($parameter->getAttribute('normalized_value')))
+            ->unique(fn (TechnicalParameter $parameter): string => (string) $parameter->kindEnum()?->value)
+            ->keyBy(fn (TechnicalParameter $parameter): string => (string) $parameter->kindEnum()?->value);
 
         $summary = [];
         foreach (ParameterKind::cases() as $kind) {
@@ -37,7 +37,7 @@ class ParameterSummary
 
             $summary[] = [
                 'label' => $kind->label(),
-                'value' => ParameterClassifier::format((float) $parameter->normalized_value, (string) $parameter->normalized_unit),
+                'value' => ParameterClassifier::format((float) $parameter->getAttribute('normalized_value'), (string) $parameter->getAttribute('normalized_unit')),
             ];
         }
 

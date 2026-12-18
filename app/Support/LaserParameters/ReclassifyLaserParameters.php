@@ -21,18 +21,19 @@ class ReclassifyLaserParameters
         $summary = [];
 
         foreach (self::TABLES as $table) {
-            $summary[$table] = ['total' => 0, 'recognized' => 0];
+            $total = 0;
+            $recognized = 0;
 
             DB::table($table)
                 ->select(['id', 'name', 'value', 'unit', 'value_type', 'kind', 'normalized_value', 'normalized_unit'])
                 ->orderBy('id')
-                ->chunkById(500, function ($rows) use ($table, &$summary): void {
+                ->chunkById(500, function ($rows) use ($table, &$total, &$recognized): void {
                     foreach ($rows as $row) {
                         $columns = ParameterClassifier::columns($row->name, $row->value, $row->unit, $row->value_type);
-                        $summary[$table]['total']++;
+                        $total++;
 
                         if ($columns['kind'] !== null) {
-                            $summary[$table]['recognized']++;
+                            $recognized++;
                         }
 
                         $current = [
@@ -50,6 +51,8 @@ class ReclassifyLaserParameters
                         }
                     }
                 });
+
+            $summary[$table] = ['total' => $total, 'recognized' => $recognized];
         }
 
         return $summary;

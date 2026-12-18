@@ -4,7 +4,6 @@ namespace App\Models\Concerns;
 
 use App\Support\LaserParameters\ParameterClassifier;
 use App\Support\LaserParameters\ParameterKind;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -39,22 +38,5 @@ trait ClassifiesLaserParameter
         $kind = $this->getAttribute('kind');
 
         return is_string($kind) ? ParameterKind::tryFrom($kind) : null;
-    }
-
-    /**
-     * @param  Builder<static>  $query
-     */
-    public function scopeWithinRange(Builder $query, ParameterKind $kind, string $unit, ?float $min, ?float $max): void
-    {
-        $query->where($this->qualifyColumn('kind'), $kind->value)
-            ->where($this->qualifyColumn('normalized_unit'), $unit);
-
-        if ($min !== null) {
-            $query->where($this->qualifyColumn('normalized_value'), '>=', $min);
-        }
-
-        if ($max !== null) {
-            $query->where($this->qualifyColumn('normalized_value'), '<=', $max);
-        }
     }
 }

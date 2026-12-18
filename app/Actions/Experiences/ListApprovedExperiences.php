@@ -54,7 +54,7 @@ class ListApprovedExperiences
             }
 
             foreach ($parameterRanges as $range) {
-                $inRange = static fn (Builder $parameter) => $parameter->withinRange($range->kind, $range->unit, $range->min, $range->max);
+                $inRange = static fn (Builder $parameter) => $range->apply($parameter);
                 $revision->where(static fn (Builder $any) => $any
                     ->whereHas('technicalParameters', $inRange)
                     ->orWhereHas('hatchConfigurations.hatchParameters', $inRange));
