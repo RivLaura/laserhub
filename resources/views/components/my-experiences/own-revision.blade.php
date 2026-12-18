@@ -49,7 +49,7 @@
 
     $photos = $revision['photos'] ?? [];
     $photoCount = count($photos);
-    $card = 'min-w-0 rounded-2xl border border-night/[0.07] bg-white p-5 shadow-sm [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-800';
+    $card = 'min-w-0 rounded-[10px] border border-night/[0.07] bg-white p-5 shadow-sm [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-800';
 @endphp
 
 <div {{ $attributes->class('space-y-4') }} data-revision-detail="{{ $revision['id'] }}">
@@ -171,7 +171,7 @@
             </section>
         @endisset
 
-        <section class="min-w-0 self-start rounded-2xl border border-night/[0.07] bg-white px-4 py-3 shadow-sm [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="my-experience-technical">
+        <section class="min-w-0 self-start rounded-[10px] border border-night/[0.07] bg-white px-4 py-3 shadow-sm [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="my-experience-technical">
             <h2 id="my-experience-technical" class="text-lg font-semibold text-ink dark:text-zinc-100">{{ __('Información técnica') }}</h2>
 
             @if ($technicalFields === [])

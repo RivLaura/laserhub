@@ -7,27 +7,30 @@
     <head>
         @include('partials.head')
     </head>
-    <body class="flex min-h-screen flex-col bg-white font-sans text-ink antialiased dark:bg-zinc-900 dark:text-zinc-100">
+    <body class="flex min-h-screen flex-col bg-chapa font-sans text-grafito antialiased dark:bg-zinc-900 dark:text-zinc-100">
         <a href="#contenido" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-[60] focus:bg-white focus:px-4 focus:py-3 focus:text-ink">
             Saltar al contenido principal
         </a>
 
-        <header class="sticky top-0 z-40 border-b border-white/10 bg-night text-white/75">
-            <div class="mx-auto flex max-w-[100rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2 sm:px-6">
-                <x-app-logo :sidebar="true" :inverse="true" :href="route('home')" class="min-h-11" />
+        <header class="border-b border-grafito/10 bg-chapa dark:border-zinc-700 dark:bg-zinc-900">
+            <div class="mx-auto flex max-w-[88rem] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3 sm:px-8">
+                <a href="{{ route('home') }}" class="inline-flex min-h-11 min-w-0 items-center gap-3 text-[1.0625rem] font-semibold tracking-[-0.01em] focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ventana">
+                    <img src="{{ asset('images/comunidad-laser-simbolo.png') }}" alt="" width="36" height="36" class="size-9 shrink-0 object-contain">
+                    <span>Comunidad Láser</span>
+                </a>
 
-                <nav aria-label="Navegación principal" class="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
+                <nav aria-label="Navegación principal" class="flex flex-wrap items-center gap-x-6 gap-y-1 text-[0.9375rem]">
                     <a href="{{ route('community.experiences.index') }}" wire:navigate @class([
-                        'inline-flex min-h-11 items-center rounded-sm border-b-2 border-transparent transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam-300',
-                        'border-b-beam-300! text-white' => request()->routeIs('community.experiences.*'),
+                        'inline-flex min-h-11 items-center font-medium underline-offset-[6px] hover:underline hover:decoration-ventana hover:decoration-2 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ventana',
+                        'underline decoration-ventana! decoration-2' => request()->routeIs('community.experiences.*'),
                     ]) @if (request()->routeIs('community.experiences.index')) aria-current="page" @endif>
                         Experiencias
                     </a>
-                    <a href="{{ route('login') }}" class="inline-flex min-h-11 items-center rounded-sm font-semibold text-white transition-colors hover:text-beam-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam-300">
+                    <a href="{{ route('login') }}" class="inline-flex min-h-11 items-center font-semibold underline-offset-[6px] hover:underline hover:decoration-ventana hover:decoration-2 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ventana">
                         Iniciar sesión
                     </a>
                     @if (Route::has('register'))
-                        <a href="{{ route('register') }}" class="inline-flex min-h-10 items-center justify-center rounded-full bg-white px-5 py-2 font-semibold text-night transition-colors hover:bg-beam-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam-300">
+                        <a href="{{ route('register') }}" class="key key-dark min-h-11! py-2! focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ventana">
                             Crear una cuenta
                         </a>
                     @endif
@@ -39,15 +42,18 @@
             {{ $slot }}
         </main>
 
-        <footer class="mt-20 bg-night px-3 py-12 text-sm text-white/60 sm:px-6">
-            <div class="mx-auto flex max-w-[100rem] flex-wrap items-start justify-between gap-x-10 gap-y-4">
-                <div class="max-w-md space-y-2">
-                    <x-app-logo :sidebar="true" :inverse="true" :href="route('home')" />
-                    <p>Parámetros y resultados de trabajos láser compartidos por la comunidad y revisados antes de publicarse.</p>
+        <footer class="honeycomb-dark mt-24 text-sm text-white/60">
+            <div class="mx-auto flex max-w-[88rem] flex-wrap items-center justify-between gap-x-10 gap-y-4 px-5 py-10 sm:px-8">
+                <div class="space-y-1">
+                    <a href="{{ route('home') }}" class="inline-flex min-h-11 items-center gap-3 font-semibold text-white focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ventana">
+                        <img src="{{ asset('images/comunidad-laser-simbolo.png') }}" alt="" width="36" height="36" class="size-8 shrink-0 object-contain">
+                        <span>Comunidad Láser</span>
+                    </a>
+                    <p class="max-w-md">Parámetros y resultados de trabajos láser compartidos por la comunidad y revisados antes de publicarse.</p>
                 </div>
-                <nav aria-label="Pie de página" class="flex flex-wrap gap-x-6 gap-y-1 font-semibold">
-                    <a href="{{ route('community.experiences.index') }}" class="inline-flex min-h-11 items-center text-white transition-colors hover:text-beam-300">Experiencias</a>
-                    <a href="{{ route('home') }}" class="inline-flex min-h-11 items-center text-white/70 transition-colors hover:text-white">Conocer la plataforma</a>
+                <nav aria-label="Pie de página" class="flex flex-wrap gap-x-6 gap-y-1">
+                    <a href="{{ route('community.experiences.index') }}" class="inline-flex min-h-11 items-center text-white hover:underline hover:decoration-ventana">Experiencias</a>
+                    <a href="{{ route('home') }}" class="inline-flex min-h-11 items-center hover:text-white">Conocer la plataforma</a>
                 </nav>
             </div>
         </footer>

@@ -250,7 +250,7 @@ new #[Title('Editar experiencia')] class extends Component
             {{ __('Volver a la experiencia') }}
         </a>
 
-        <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-[2.75rem] dark:text-zinc-100">
+        <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night sm:text-[2.75rem] dark:text-zinc-100">
             {{ $isCorrection ? __('Corregir experiencia') : __('Editar experiencia') }}
         </h1>
 
@@ -315,7 +315,7 @@ new #[Title('Editar experiencia')] class extends Component
             @endif
 
             @if ($canSubmit)
-                <section class="rounded-2xl border border-night/[0.07] bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="submission-panel-heading" data-submission-panel>
+                <section class="rounded-[10px] border border-night/[0.07] bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="submission-panel-heading" data-submission-panel>
                     <h2 id="submission-panel-heading" class="font-bold text-ink dark:text-zinc-100">
                         {{ $isCorrection ? __('Para reenviar') : __('Para enviar') }}
                     </h2>

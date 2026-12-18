@@ -46,7 +46,7 @@
 
             <div class="flex items-center justify-end">
                 <flux:button type="submit" variant="primary" data-test="reset-password-button"
-                    class="h-auto! min-h-11 w-full whitespace-normal! rounded-full bg-night! hover:bg-brand! px-7 py-3 text-base! font-semibold! text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam">
+                    class="h-auto! min-h-11 w-full whitespace-normal! rounded-[6px] bg-grafito! hover:bg-[#2C333A]! shadow-[0_3px_0_#000] px-7 py-3 text-base! font-semibold! text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam">
                     {{ __('Reset password') }}
                 </flux:button>
             </div>

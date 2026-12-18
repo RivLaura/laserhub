@@ -3,7 +3,7 @@
     <head>
         @include('partials.head')
     </head>
-    <body class="min-h-screen bg-white font-sans text-ink antialiased [--app-header-height:64px] xl:[--app-header-height:0px] dark:bg-zinc-900 dark:text-zinc-100">
+    <body class="min-h-screen bg-chapa font-sans text-ink antialiased [--app-header-height:64px] xl:[--app-header-height:0px] dark:bg-zinc-900 dark:text-zinc-100">
         @php
             $user = auth()->user();
             $verified = $user->hasVerifiedEmail();
@@ -23,7 +23,7 @@
         <header class="bg-night xl:hidden">
             <div class="flex min-h-[calc(var(--app-header-height)_-_1px)] items-center gap-2 px-3 py-2 sm:gap-4 sm:px-6">
                 <flux:modal.trigger name="authenticated-navigation">
-                    <button type="button" aria-label="{{ __('Abrir menú') }}" class="grid size-11 place-items-center rounded-full text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-beam-300">
+                    <button type="button" aria-label="{{ __('Abrir menú') }}" class="grid size-11 place-items-center rounded-full text-white hover:bg-white/10 focus-visible:outline-3 focus-visible:outline-ventana">
                         <flux:icon.bars-3 class="size-6" aria-hidden="true" />
                     </button>
                 </flux:modal.trigger>
@@ -40,7 +40,7 @@
 
         <div class="min-h-[calc(100dvh_-_var(--app-header-height))] xl:grid xl:grid-cols-[248px_minmax(0,1fr)] xl:grid-rows-[auto]">
             {{-- Barra lateral de escritorio: logo arriba, navegación al medio y usuario al pie. --}}
-            <aside class="nav-on-night hidden bg-night text-white xl:sticky xl:top-0 xl:flex xl:h-dvh xl:flex-col xl:self-start dark:border-zinc-700 dark:bg-zinc-950">
+            <aside class="nav-on-night honeycomb-dark hidden text-white xl:sticky xl:top-0 xl:flex xl:h-dvh xl:flex-col xl:self-start dark:border-zinc-700 dark:bg-zinc-950">
                 <div class="px-5 pt-6 pb-2">
                     <x-app-logo
                         :sidebar="true"

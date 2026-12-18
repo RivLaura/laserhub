@@ -232,3 +232,17 @@ test('the landing page links to the public catalog', function () {
         ->assertOk()
         ->assertSee(route('community.experiences.index'), false);
 });
+
+test('the landing links material samples and work types to the filtered catalog and lists the latest experiences', function () {
+    $revision = publicRevision(publicExperience(), 'Corte publicado en MDF');
+    $pending = publicRevision(publicExperience(Experience::STATUS_PENDING), 'Corte sin aprobar', approved: false);
+
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertSeeHtml('href="'.e(route('community.experiences.index', ['material_id' => $revision->material_id])).'"')
+        ->assertSeeHtml('href="'.e(route('community.experiences.index', ['work_type_id' => $revision->work_type_id])).'"')
+        ->assertSeeHtml('href="'.route('community.experiences.show', $revision->experience_id).'"')
+        ->assertSee('Corte publicado en MDF')
+        ->assertSee('1 experiencia')
+        ->assertDontSee($pending->title);
+});

@@ -276,12 +276,12 @@ new class extends Component
     @if ($category)
         @php
             $canUpdate = \Illuminate\Support\Facades\Gate::allows('updateAny', \App\Models\Category::class);
-            $card = 'min-w-0 space-y-4 rounded-2xl border border-night/[0.07] bg-white p-4 shadow-sm sm:p-5 dark:border-zinc-700 dark:bg-zinc-800';
+            $card = 'min-w-0 space-y-4 rounded-[10px] border border-night/[0.07] bg-white p-4 shadow-sm sm:p-5 dark:border-zinc-700 dark:bg-zinc-800';
         @endphp
 
         <header class="space-y-2">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <h1 class="min-w-0 font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! [overflow-wrap:anywhere] sm:text-5xl dark:text-zinc-100">{{ $category['name'] }}</h1>
+                <h1 class="min-w-0 font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [overflow-wrap:anywhere] sm:text-5xl dark:text-zinc-100">{{ $category['name'] }}</h1>
                 @if ($canUpdate)
                     <flux:button wire:click="openEdit" variant="primary" icon="pencil" class="min-h-11 shrink-0 [--color-accent:var(--color-night)] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">{{ __('category-management.edit') }}</flux:button>
                 @endif

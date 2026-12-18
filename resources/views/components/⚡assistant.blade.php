@@ -441,7 +441,7 @@ new class extends Component
         role="dialog"
         aria-label="Asistente IA"
         id="assistant-panel"
-        class="assistant-panel flex h-[calc(100dvh-7rem)] w-[calc(100vw-2rem)] origin-bottom-right flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white text-ink sm:h-[640px] sm:max-h-[calc(100dvh-8rem)] sm:w-[420px] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
+        class="assistant-panel flex h-[calc(100dvh-7rem)] w-[calc(100vw-2rem)] origin-bottom-right flex-col overflow-hidden rounded-[10px] border border-zinc-200 bg-white text-ink sm:h-[640px] sm:max-h-[calc(100dvh-8rem)] sm:w-[420px] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
 
         {{-- Cabecera --}}
         <div class="flex shrink-0 items-center gap-3 border-b border-zinc-100 bg-zinc-50 px-4 py-3 dark:border-zinc-700 dark:bg-zinc-800">
@@ -475,13 +475,13 @@ new class extends Component
             x-on:chat-updated.window="setTimeout(() => $el.scrollTop = $el.lastElementChild.offsetTop - 12, 50)">
             {{-- SCRUM-195: bienvenida como primer mensaje del asistente. --}}
             <div class="chat-enter flex justify-start" data-assistant-message="welcome">
-                <div class="max-w-[90%] rounded-2xl rounded-bl-md bg-zinc-100 px-4 py-3 text-ink dark:bg-zinc-800 dark:text-zinc-100">{{ $this->welcome() }}</div>
+                <div class="max-w-[90%] rounded-[10px] rounded-bl-md bg-zinc-100 px-4 py-3 text-ink dark:bg-zinc-800 dark:text-zinc-100">{{ $this->welcome() }}</div>
             </div>
 
             @foreach ($messages as $index => $message)
                 @if ($message['role'] === 'user')
                     <div class="chat-enter flex justify-end" wire:key="assistant-message-{{ $index }}" data-assistant-message="user">
-                        <div class="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand px-4 py-3 text-white">{{ $message['content'] }}</div>
+                        <div class="max-w-[85%] whitespace-pre-wrap break-words rounded-[10px] rounded-br-[3px] bg-brand px-4 py-3 text-white">{{ $message['content'] }}</div>
                     </div>
                 @else
                     {{--
@@ -519,7 +519,7 @@ new class extends Component
                         };
                     @endphp
                     <div class="chat-enter flex justify-start" wire:key="assistant-message-{{ $index }}" data-assistant-message="assistant">
-                        <article class="w-full overflow-hidden rounded-2xl rounded-bl-md bg-zinc-100 text-ink dark:bg-zinc-800 dark:text-zinc-100"
+                        <article class="w-full overflow-hidden rounded-[10px] rounded-bl-md bg-zinc-100 text-ink dark:bg-zinc-800 dark:text-zinc-100"
                             data-status="{{ $result['status'] }}" data-origin="{{ $result['origin'] }}" @if ($result['degraded']) data-degraded @endif
                             aria-label="Respuesta del asistente">
                             {{-- Banda de estado: título por status + notice del backend, siempre visible y siempre primero. --}}
@@ -707,7 +707,7 @@ new class extends Component
             @if ($pendingQuestion !== null)
                 <div class="chat-enter flex items-center justify-start gap-2" role="status" data-assistant-pending>
                     @include('partials.assistant-avatar', ['class' => 'size-8 shrink-0', 'id' => 'loading'])
-                    <div class="animate-pulse rounded-2xl rounded-bl-md bg-zinc-100 px-4 py-3 text-sm text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">Buscando en las experiencias de la comunidad…</div>
+                    <div class="animate-pulse rounded-[10px] rounded-bl-md bg-zinc-100 px-4 py-3 text-sm text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">Buscando en las experiencias de la comunidad…</div>
                 </div>
             @endif
         </div>
@@ -758,7 +758,7 @@ new class extends Component
             x-transition:leave="transition ease-in duration-150"
             x-transition:leave-end="opacity-0"
             id="assistant-greeting"
-            class="assistant-greeting max-w-[15rem] rounded-2xl rounded-br-sm border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-ink dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
+            class="assistant-greeting max-w-[15rem] rounded-[10px] rounded-br-sm border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-ink dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
             ¡Hola! ¿Te ayudo con tus parámetros?
         </p>
 
