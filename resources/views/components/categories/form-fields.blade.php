@@ -16,19 +16,19 @@
             {{ __('category-management.type_required') }}
             <span class="rounded-md bg-zinc-800/5 px-1.5 py-0.5 text-xs font-medium text-zinc-500 dark:bg-white/10 dark:text-zinc-300">{{ __('category-management.required_badge') }}</span>
         </legend>
-        <p id="category-type-hint" class="text-sm text-[#475569] dark:text-zinc-400">{{ __('category-management.type_locked_hint') }}</p>
+        <p id="category-type-hint" class="text-sm text-ink-soft dark:text-zinc-400">{{ __('category-management.type_locked_hint') }}</p>
         <div class="grid gap-2 sm:grid-cols-2">
             @foreach (['material' => 'cube', 'work_type' => 'wrench'] as $value => $icon)
                 <label @class([
                     'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm transition has-checked:border-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-beam dark:border-zinc-600',
                     'border-slate-300 has-checked:border-beam has-checked:bg-beam-100 dark:has-checked:border-beam-200 dark:has-checked:bg-beam/25' => $value === 'material',
-                    'border-slate-300 has-checked:border-brand has-checked:bg-[#E8F2FC] dark:has-checked:border-blue-300 dark:has-checked:bg-blue-950' => $value === 'work_type',
+                    'border-slate-300 has-checked:border-brand has-checked:bg-paper dark:has-checked:border-blue-300 dark:has-checked:bg-blue-950' => $value === 'work_type',
                 ])>
                     <input type="radio" wire:model="type" value="{{ $value }}" class="sr-only" data-category-type-option="{{ $value }}">
                     <flux:icon :name="$icon" :class="$value === 'material' ? 'size-5 shrink-0 text-beam-700 dark:text-beam-200' : 'size-5 shrink-0 text-brand dark:text-blue-300'" aria-hidden="true" />
                     <span class="min-w-0">
                         <span class="block font-semibold text-ink dark:text-zinc-100">{{ __('category-management.types.'.$value) }}</span>
-                        <span class="block text-xs text-[#475569] dark:text-zinc-400">{{ __('category-management.type_hints.'.$value) }}</span>
+                        <span class="block text-xs text-ink-soft dark:text-zinc-400">{{ __('category-management.type_hints.'.$value) }}</span>
                     </span>
                 </label>
             @endforeach
@@ -40,7 +40,7 @@
         <p class="font-medium text-zinc-800 dark:text-white">{{ __('category-management.type') }}</p>
         <div class="flex flex-wrap items-center gap-2">
             <x-categories.type-badge :type="$type" />
-            <span class="inline-flex items-center gap-1 text-xs text-[#475569] dark:text-zinc-400">
+            <span class="inline-flex items-center gap-1 text-xs text-ink-soft dark:text-zinc-400">
                 <flux:icon.lock-closed class="size-3.5" aria-hidden="true" />
                 {{ __('category-management.type_read_only') }}
             </span>
@@ -51,7 +51,7 @@
 <flux:field x-data="{ count: ($wire.description ?? '').length }">
     <flux:label>
         {{ __('category-management.description_optional') }}
-        <span class="ms-1 font-normal text-[#475569] dark:text-zinc-400">· {{ __('category-management.optional') }}</span>
+        <span class="ms-1 font-normal text-ink-soft dark:text-zinc-400">· {{ __('category-management.optional') }}</span>
     </flux:label>
     <flux:textarea
         wire:model="description"
@@ -61,7 +61,7 @@
         x-on:input="count = $event.target.value.length"
         aria-describedby="category-description-limit"
     />
-    <p id="category-description-limit" class="flex justify-between gap-2 text-xs text-[#475569] dark:text-zinc-400">
+    <p id="category-description-limit" class="flex justify-between gap-2 text-xs text-ink-soft dark:text-zinc-400">
         <span class="sr-only">{{ __('category-management.description_limit') }}</span>
         <span aria-hidden="true">{{ __('category-management.description_limit') }}</span>
         <span aria-live="polite"><span x-text="count">0</span> / 2000</span>

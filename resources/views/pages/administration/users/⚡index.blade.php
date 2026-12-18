@@ -117,8 +117,8 @@ new class extends Component
 
 <div class="w-full min-w-0 space-y-6">
     <header class="space-y-2">
-        <h1 class="text-3xl font-bold tracking-tight text-ink sm:text-4xl dark:text-zinc-100">{{ __('administration.users') }}</h1>
-        <p class="text-base text-[#334155] dark:text-zinc-300">{{ __('administration.users_description') }}</p>
+        <h1 class="font-display text-[2.5rem] text-ink sm:text-[3.25rem] dark:text-zinc-100">{{ __('administration.users') }}</h1>
+        <p class="text-base text-ink-soft dark:text-zinc-300">{{ __('administration.users_description') }}</p>
     </header>
 
     @if ($totals !== null)
@@ -126,7 +126,7 @@ new class extends Component
             @foreach ([
                 'registered' => ['users_registered', 'users', 'bg-blue-50 text-brand dark:bg-blue-950 dark:text-blue-200'],
                 'verified' => ['verified_filter', 'check', 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'],
-                'unverified' => ['unverified', 'envelope', 'bg-violet-50 text-[#5B3293] dark:bg-violet-950 dark:text-violet-200'],
+                'unverified' => ['unverified', 'envelope', 'bg-violet-50 text-ink dark:bg-violet-950 dark:text-violet-200'],
             ] as $key => [$label, $icon, $colors])
                 <div class="flex min-w-0 items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800">
                     <span class="grid size-12 shrink-0 place-items-center rounded-lg {{ $colors }}">
@@ -188,7 +188,7 @@ new class extends Component
                 @endif
             </div>
         @elseif ($users->isEmpty())
-            <p role="status" class="text-sm text-[#334155] dark:text-zinc-300">{{ __('administration.'.$emptyMessage) }}</p>
+            <p role="status" class="text-sm text-ink-soft dark:text-zinc-300">{{ __('administration.'.$emptyMessage) }}</p>
             @if ($users->currentPage() > 1)
                 <flux:button wire:click="goToPage(1)" wire:loading.attr="disabled" class="min-h-11">{{ __('administration.first') }}</flux:button>
             @endif
@@ -206,7 +206,7 @@ new class extends Component
                 ];
                 $roleClasses = static fn (string $role): string => $role === 'administrador'
                     ? 'border-beam/30 bg-beam-100 text-beam-800 dark:border-beam-200/30 dark:bg-beam/25 dark:text-beam-200'
-                    : 'border-slate-200 bg-slate-100 text-[#334155] dark:border-zinc-600 dark:bg-zinc-700 dark:text-zinc-200';
+                    : 'border-slate-200 bg-slate-100 text-ink-soft dark:border-zinc-600 dark:bg-zinc-700 dark:text-zinc-200';
             @endphp
 
             <div class="hidden min-w-0 overflow-x-auto lg:block">
@@ -225,7 +225,7 @@ new class extends Component
                                     class="inline-flex min-h-11 items-center gap-1 rounded-sm text-left hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:hover:text-blue-200 dark:focus-visible:outline-beam-200"
                                 >
                                     {{ __('administration.user') }}
-                                    <flux:icon :name="$sortButton('name')['icon']" class="size-4 shrink-0 text-[#475569] dark:text-zinc-300" aria-hidden="true" />
+                                    <flux:icon :name="$sortButton('name')['icon']" class="size-4 shrink-0 text-ink-soft dark:text-zinc-300" aria-hidden="true" />
                                 </button>
                             </th>
                             <th scope="col" class="px-2 py-2">{{ __('administration.roles') }}</th>
@@ -241,7 +241,7 @@ new class extends Component
                                     class="inline-flex min-h-11 items-center gap-1 rounded-sm text-left hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:hover:text-blue-200 dark:focus-visible:outline-beam-200"
                                 >
                                     {{ __('administration.created_at') }}
-                                    <flux:icon :name="$sortButton('created_at')['icon']" class="size-4 shrink-0 text-[#475569] dark:text-zinc-300" aria-hidden="true" />
+                                    <flux:icon :name="$sortButton('created_at')['icon']" class="size-4 shrink-0 text-ink-soft dark:text-zinc-300" aria-hidden="true" />
                                 </button>
                             </th>
                         </tr>
@@ -258,7 +258,7 @@ new class extends Component
                                         @endif
                                         <div class="min-w-0">
                                             <p class="font-semibold text-ink dark:text-zinc-100">{{ $user['name'] }} {{ $user['last_name'] }}</p>
-                                            <p class="text-[#475569] dark:text-zinc-400">{{ $user['email'] }}</p>
+                                            <p class="text-ink-soft dark:text-zinc-400">{{ $user['email'] }}</p>
                                         </div>
                                     </div>
                                 </td>
@@ -295,7 +295,7 @@ new class extends Component
                                         {{ __('administration.date_unavailable') }}
                                     @else
                                         <time datetime="{{ $registeredAt($user)->toDateString() }}" class="block">{{ $registeredAt($user)->format('d/m/Y') }}</time>
-                                        <span class="text-xs text-[#475569] dark:text-zinc-400">{{ $registeredAt($user)->diffForHumans() }}</span>
+                                        <span class="text-xs text-ink-soft dark:text-zinc-400">{{ $registeredAt($user)->diffForHumans() }}</span>
                                     @endif
                                 </td>
                             </tr>
@@ -315,7 +315,7 @@ new class extends Component
                             @endif
                             <div class="min-w-0">
                                 <p class="font-semibold text-ink dark:text-zinc-100">{{ $user['name'] }} {{ $user['last_name'] }}</p>
-                                <p class="text-sm text-[#475569] dark:text-zinc-400">{{ $user['email'] }}</p>
+                                <p class="text-sm text-ink-soft dark:text-zinc-400">{{ $user['email'] }}</p>
                             </div>
                         </div>
                         <dl class="grid grid-cols-2 gap-2 text-sm [overflow-wrap:anywhere]">
@@ -329,7 +329,7 @@ new class extends Component
                                     {{ __('administration.date_unavailable') }}
                                 @else
                                     {{ $registeredAt($user)->format('d/m/Y') }}
-                                    <span class="block text-xs text-[#475569] dark:text-zinc-400">{{ $registeredAt($user)->diffForHumans() }}</span>
+                                    <span class="block text-xs text-ink-soft dark:text-zinc-400">{{ $registeredAt($user)->diffForHumans() }}</span>
                                 @endif
                             </dd>
                         </dl>

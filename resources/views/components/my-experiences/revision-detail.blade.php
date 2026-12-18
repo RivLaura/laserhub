@@ -73,7 +73,7 @@
             @foreach ($generalFields as $field => $label)
                 <div data-field="{{ $field }}">
                     <dt class="font-semibold text-ink dark:text-zinc-100">{{ $label }}</dt>
-                    <dd class="whitespace-pre-wrap text-[#334155] dark:text-zinc-300">{{ filled($revision[$field] ?? null) ? $revision[$field] : __('Sin especificar') }}</dd>
+                    <dd class="whitespace-pre-wrap text-ink-soft dark:text-zinc-300">{{ filled($revision[$field] ?? null) ? $revision[$field] : __('Sin especificar') }}</dd>
                 </div>
             @endforeach
         </dl>
@@ -93,7 +93,7 @@
             </h2>
 
             @if (count($revision['photos'] ?? []) === 0)
-                <p data-photos-empty class="text-[#334155] dark:text-zinc-300">{{ __('Esta versión no tiene fotografías.') }}</p>
+                <p data-photos-empty class="text-ink-soft dark:text-zinc-300">{{ __('Esta versión no tiene fotografías.') }}</p>
             @else
                 <ul @class([
                     'grid gap-4',
@@ -113,7 +113,7 @@
                                     x-init="$nextTick(() => { if ($el.complete && ! $el.naturalWidth) unavailable = true })"
                                     class="h-full w-full object-contain"
                                 />
-                                <span x-show="unavailable" style="display: none" class="px-3 text-center text-sm text-[#334155] dark:text-zinc-300">
+                                <span x-show="unavailable" style="display: none" class="px-3 text-center text-sm text-ink-soft dark:text-zinc-300">
                                     {{ __('Fotografía no disponible') }}
                                 </span>
                             </figure>
@@ -163,7 +163,7 @@
             </h2>
 
             @if (count($revision['moderations'] ?? []) === 0)
-                <p data-moderations-empty class="text-[#334155] dark:text-zinc-300">{{ __('Esta versión todavía no tiene decisiones de moderación.') }}</p>
+                <p data-moderations-empty class="text-ink-soft dark:text-zinc-300">{{ __('Esta versión todavía no tiene decisiones de moderación.') }}</p>
             @else
                 <ol class="grid gap-2">
                     @foreach ($revision['moderations'] as $moderation)
@@ -178,7 +178,7 @@
                             </span>
 
                             @if ($moderation['reviewed_at'] !== null)
-                                <time datetime="{{ $isoDate($moderation['reviewed_at']) }}" class="text-[#475569] dark:text-zinc-400">
+                                <time datetime="{{ $isoDate($moderation['reviewed_at']) }}" class="text-ink-soft dark:text-zinc-400">
                                     {{ $formatDate($moderation['reviewed_at']) }}
                                 </time>
                             @endif
@@ -188,14 +188,14 @@
                                     @if (filled($moderation['reason'] ?? null))
                                         <div data-rejection-reason>
                                             <dt class="font-semibold text-ink dark:text-zinc-100">{{ __('Motivo del rechazo') }}</dt>
-                                            <dd class="whitespace-pre-wrap text-[#334155] dark:text-zinc-300">{{ $moderation['reason'] }}</dd>
+                                            <dd class="whitespace-pre-wrap text-ink-soft dark:text-zinc-300">{{ $moderation['reason'] }}</dd>
                                         </div>
                                     @endif
 
                                     @if (filled($moderation['observation'] ?? null))
                                         <div data-rejection-observation>
                                             <dt class="font-semibold text-ink dark:text-zinc-100">{{ __('Observaciones de moderación') }}</dt>
-                                            <dd class="whitespace-pre-wrap text-[#334155] dark:text-zinc-300">{{ $moderation['observation'] }}</dd>
+                                            <dd class="whitespace-pre-wrap text-ink-soft dark:text-zinc-300">{{ $moderation['observation'] }}</dd>
                                         </div>
                                     @endif
                                 </dl>

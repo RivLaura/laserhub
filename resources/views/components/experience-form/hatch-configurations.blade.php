@@ -49,7 +49,7 @@
                 />
 
                 <div class="grid gap-2">
-                    <p class="text-sm font-semibold text-[#334155] dark:text-zinc-200">
+                    <p class="text-sm font-semibold text-ink-soft dark:text-zinc-200">
                         {{ __('Parámetros de esta configuración') }}
                     </p>
 
@@ -93,7 +93,7 @@
             </div>
         </fieldset>
     @empty
-        <p class="text-sm text-[#64748b] dark:text-zinc-400">
+        <p class="text-sm text-ink-soft/80 dark:text-zinc-400">
             {{ __('Todavía no agregaste configuraciones Hatch.') }}
         </p>
     @endforelse

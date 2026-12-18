@@ -129,7 +129,7 @@ new class extends Component
         <div class="grid gap-4">
             <flux:heading size="lg">{{ $isResubmission ? __('¿Reenviar a revisión?') : __('¿Enviar a revisión?') }}</flux:heading>
 
-            <p class="text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
+            <p class="text-sm leading-relaxed text-ink-soft dark:text-zinc-300">
                 @if ($isResubmission)
                     {{ __('Se reenviarán los datos guardados. Guardá antes tus cambios pendientes. La revisión quedará bloqueada para edición al reenviarla.') }}
                 @else

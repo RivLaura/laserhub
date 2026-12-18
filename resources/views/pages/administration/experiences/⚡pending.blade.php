@@ -130,9 +130,9 @@ new class extends Component
                 <flux:button wire:click="$refresh" wire:loading.attr="disabled" class="min-h-11">{{ __('administration.retry') }}</flux:button>
             </div>
         @elseif ($rows->isEmpty())
-            <p role="status" class="text-sm text-[#334155] dark:text-zinc-300">{{ __('administration.experiences.review_queue.empty') }}</p>
+            <p role="status" class="text-sm text-ink-soft dark:text-zinc-300">{{ __('administration.experiences.review_queue.empty') }}</p>
         @else
-            <p class="text-sm text-[#475569] dark:text-zinc-400">{{ __('administration.experiences.review_queue.oldest_first') }}</p>
+            <p class="text-sm text-ink-soft dark:text-zinc-400">{{ __('administration.experiences.review_queue.oldest_first') }}</p>
 
             <ul class="@container divide-y divide-slate-200 dark:divide-zinc-700">
                 @foreach ($rows as $row)
@@ -156,7 +156,7 @@ new class extends Component
 
                         <div class="min-w-0 space-y-1.5 [overflow-wrap:anywhere]">
                             <h2 class="text-lg font-semibold text-ink dark:text-zinc-100">{{ $row['title'] }}</h2>
-                            <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#475569] dark:text-zinc-400">
+                            <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft dark:text-zinc-400">
                                 <span class="inline-flex items-center gap-1.5 font-medium text-ink dark:text-zinc-100">
                                     @if ($row['author_avatar'] !== null)
                                         <img src="{{ $row['author_avatar'] }}" alt="" loading="lazy" class="size-6 shrink-0 rounded-full object-cover">
@@ -195,7 +195,7 @@ new class extends Component
                                 :href="route('administration.experiences.review', ['experience' => $row['experience_id'], 'revision' => $row['revision_id']])"
                                 wire:navigate
                                 variant="primary"
-                                class="min-h-11 w-full [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam @min-[52rem]:w-auto dark:focus-visible:outline-beam-200"
+                                class="min-h-11 w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam @min-[52rem]:w-auto dark:focus-visible:outline-beam-200"
                             >
                                 {{ __('administration.experiences.review.action') }}
                             </flux:button>

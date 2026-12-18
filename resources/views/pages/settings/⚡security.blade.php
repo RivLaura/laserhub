@@ -169,7 +169,7 @@ new #[Title('Configuración de seguridad')] class extends Component {
         $twoFactorActive = $twoFactorUser->hasEnabledTwoFactorAuthentication();
         $twoFactorPending = ! $twoFactorActive && $twoFactorUser->two_factor_secret !== null;
         $twoFactorRequired = $twoFactorUser->requiresTwoFactor();
-        $primaryButtonClass = 'min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200';
+        $primaryButtonClass = 'min-h-11 w-full sm:w-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200';
     @endphp
 
     <x-pages::settings.layout :heading="__('Security')">

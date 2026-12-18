@@ -29,20 +29,20 @@
         x-init="$nextTick(() => { if ($el.complete && ! $el.naturalWidth) unavailable = true })"
         class="h-full w-full object-cover"
     />
-    <span x-show="unavailable" style="display: none" class="px-3 text-center text-sm text-[#334155] dark:text-zinc-300">
+    <span x-show="unavailable" style="display: none" class="px-3 text-center text-sm text-ink-soft dark:text-zinc-300">
         {{ __('Fotografía no disponible') }}
     </span>
 
     @if ($isCover)
-        <span data-cover class="absolute left-2 top-2 rounded-full bg-brand px-2.5 py-0.5 text-xs font-semibold text-white">
+        <span data-cover class="absolute left-2 top-2 rounded-sm bg-ink px-2 py-0.5 text-xs font-bold text-white">
             {{ __('Portada') }}
         </span>
     @endif
 </div>
 
-<p class="break-all text-sm text-[#334155] dark:text-zinc-300">
+<p class="break-all text-sm text-ink-soft dark:text-zinc-300">
     {{ $photo['file_name'] }}
-    <span class="text-[#64748b] dark:text-zinc-400">({{ $sizeLabel }})</span>
+    <span class="text-ink-soft/80 dark:text-zinc-400">({{ $sizeLabel }})</span>
 </p>
 
 {{-- SCRUM-93 — Texto alternativo: enlazado por id de foto, guardado explícito por foto. --}}
@@ -85,11 +85,11 @@
     @endphp
 
     <form wire:key="alt-form-{{ $photo['id'] }}" wire:submit="saveAltText({{ $photo['id'] }})" novalidate class="grid gap-2">
-        <label for="{{ $altId }}" class="text-sm font-semibold text-[#334155] dark:text-zinc-200">
+        <label for="{{ $altId }}" class="text-sm font-semibold text-ink-soft dark:text-zinc-200">
             {{ __('Texto alternativo') }}
         </label>
 
-        <p id="{{ $altId }}-help" class="text-xs text-[#64748b] dark:text-zinc-400">
+        <p id="{{ $altId }}-help" class="text-xs text-ink-soft/80 dark:text-zinc-400">
             {{ __('Describí en pocas palabras lo que se ve en la foto, para quien usa lector de pantalla.') }}
         </p>
 
@@ -136,7 +136,7 @@
 
     {{-- SCRUM-93 — Reemplazo: un archivo por foto, enlazado por id. La ayuda de formatos es la de la carga. --}}
     <form wire:key="replace-form-{{ $photo['id'] }}" wire:submit="replacePhoto({{ $photo['id'] }})" novalidate class="grid gap-2">
-        <label for="{{ $replaceId }}" class="text-sm font-semibold text-[#334155] dark:text-zinc-200">
+        <label for="{{ $replaceId }}" class="text-sm font-semibold text-ink-soft dark:text-zinc-200">
             {{ __('Reemplazar por otra fotografía') }}
             <span class="sr-only" data-replace-label-file>{{ $photo['file_name'] }}</span>
         </label>
@@ -151,7 +151,7 @@
             accept="{{ $accept }}"
             aria-describedby="experience-photos-help @error($replaceKey) {{ $replaceId }}-error @enderror"
             @error($replaceKey) aria-invalid="true" @enderror
-            class="block min-h-11 w-full text-sm text-[#334155] file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-slate-200 file:px-4 file:text-sm file:font-semibold file:text-ink hover:file:bg-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-zinc-300"
+            class="block min-h-11 w-full text-sm text-ink-soft file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-slate-200 file:px-4 file:text-sm file:font-semibold file:text-ink hover:file:bg-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-zinc-300"
         />
 
         @if ($versioning && $preparedReplacement instanceof \Livewire\Features\SupportFileUploads\TemporaryUploadedFile)

@@ -758,12 +758,12 @@ new class extends Component
     <div class="grid gap-3">
         {{-- tabindex="-1": después de borrar, el foco vuelve acá (el botón que abrió el modal ya no existe). --}}
         <div x-ref="storedHeading" tabindex="-1" x-data x-on:photo-deleted.window="$nextTick(() => $el.focus())" class="flex flex-wrap items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam">
-            <p class="text-sm font-semibold text-[#334155] dark:text-zinc-200">
+            <p class="text-sm font-semibold text-ink-soft dark:text-zinc-200">
                 {{ __('Fotografías cargadas') }}
             </p>
 
             @unless ($canEdit)
-                <span data-read-only class="inline-flex items-center rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-[#334155] dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200">
+                <span data-read-only class="inline-flex items-center rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-ink-soft dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200">
                     {{ __('Solo lectura') }}
                 </span>
             @endunless
@@ -774,9 +774,9 @@ new class extends Component
             @if ($listNotice === 'deleted')
                 <p data-delete-done class="text-sm font-medium text-emerald-700 dark:text-emerald-300">{{ __('Fotografía borrada.') }}</p>
             @elseif ($listNotice === 'missing')
-                <p data-delete-missing class="text-sm font-medium text-[#334155] dark:text-zinc-200">{{ __('Esa fotografía ya no estaba en la revisión (quizá se borró en otra pestaña). Actualizamos el listado.') }}</p>
+                <p data-delete-missing class="text-sm font-medium text-ink-soft dark:text-zinc-200">{{ __('Esa fotografía ya no estaba en la revisión (quizá se borró en otra pestaña). Actualizamos el listado.') }}</p>
             @elseif ($movedPhotoId !== null && ($movedIndex = array_search($movedPhotoId, array_column($displayed, 'id'), true)) !== false)
-                <p data-move-done data-position="{{ $movedIndex + 1 }}" class="text-sm font-medium text-[#334155] dark:text-zinc-200">
+                <p data-move-done data-position="{{ $movedIndex + 1 }}" class="text-sm font-medium text-ink-soft dark:text-zinc-200">
                     {{ __(':name: posición :position de :total.', ['name' => $displayed[$movedIndex]['file_name'], 'position' => $movedIndex + 1, 'total' => count($stored)]) }}
                 </p>
             @endif
@@ -787,11 +787,11 @@ new class extends Component
         @enderror
 
         @if ($stored === [])
-            <p data-stored-empty class="text-sm text-[#64748b] dark:text-zinc-400">
+            <p data-stored-empty class="text-sm text-ink-soft/80 dark:text-zinc-400">
                 {{ __('Todavía no hay fotografías cargadas.') }}
             </p>
         @else
-            <p class="text-sm text-[#64748b] dark:text-zinc-400">
+            <p class="text-sm text-ink-soft/80 dark:text-zinc-400">
                 {{ __('La primera fotografía es la portada de la experiencia.') }}
             </p>
 
@@ -862,11 +862,11 @@ new class extends Component
             @endif
 
             <div class="grid gap-2">
-                <label for="experience-photos-input" class="text-sm font-semibold text-[#334155] dark:text-zinc-200">
+                <label for="experience-photos-input" class="text-sm font-semibold text-ink-soft dark:text-zinc-200">
                     {{ __('Elegí una o varias fotografías') }}
                 </label>
 
-                <p id="experience-photos-help" class="text-sm text-[#64748b] dark:text-zinc-400">
+                <p id="experience-photos-help" class="text-sm text-ink-soft/80 dark:text-zinc-400">
                     {{ __('Formatos :formats, hasta :size cada una.', ['formats' => $extensions, 'size' => $maxSize]) }}
                 </p>
 
@@ -878,7 +878,7 @@ new class extends Component
                     accept="{{ $accept }}"
                     aria-describedby="experience-photos-help"
                     @error('photos') aria-invalid="true" @enderror
-                    class="block min-h-11 w-full text-sm text-[#334155] file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-brand file:px-4 file:text-sm file:font-semibold file:text-white hover:file:bg-beam focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-zinc-300"
+                    class="block min-h-11 w-full text-sm text-ink-soft file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-brand file:px-4 file:text-sm file:font-semibold file:text-white hover:file:bg-beam focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-zinc-300"
                 />
 
                 <flux:error name="photos" :deep="false" />
@@ -900,7 +900,7 @@ new class extends Component
                     >
                         <div class="h-full bg-brand transition-[width] motion-reduce:transition-none" x-bind:style="`width: ${progress}%`"></div>
                     </div>
-                    <p class="text-xs text-[#64748b] dark:text-zinc-400" x-text="`${progress}%`"></p>
+                    <p class="text-xs text-ink-soft/80 dark:text-zinc-400" x-text="`${progress}%`"></p>
                 </div>
             </div>
 
@@ -917,7 +917,7 @@ new class extends Component
                             @endif
 
                             <div class="grid min-w-0 flex-1 gap-1">
-                                <p class="break-all text-sm text-[#334155] dark:text-zinc-200">{{ $name }}</p>
+                                <p class="break-all text-sm text-ink-soft dark:text-zinc-200">{{ $name }}</p>
 
                                 <flux:error name="photos.{{ $index }}" />
 
@@ -997,7 +997,7 @@ new class extends Component
                 <flux:heading size="lg">{{ __('¿Borrar esta fotografía?') }}</flux:heading>
 
                 @if ($pendingDelete !== null)
-                    <p class="break-all text-sm text-[#334155] dark:text-zinc-300">
+                    <p class="break-all text-sm text-ink-soft dark:text-zinc-300">
                         {{ __('Se va a borrar') }} <strong data-delete-target>{{ $pendingDelete['file_name'] }}</strong>
                         {{ __('de esta revisión. No se puede deshacer.') }}
                     </p>

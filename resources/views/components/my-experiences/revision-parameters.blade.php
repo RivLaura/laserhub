@@ -28,7 +28,7 @@
         </summary>
 
         @if (count($technicalParameters) === 0)
-            <p data-parameters-empty class="mt-4 text-[#334155] dark:text-zinc-300">{{ __('No se registraron parámetros técnicos.') }}</p>
+            <p data-parameters-empty class="mt-4 text-ink-soft dark:text-zinc-300">{{ __('No se registraron parámetros técnicos.') }}</p>
         @else
             <dl class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ($technicalParameters as $parameter)
@@ -50,7 +50,7 @@
         </summary>
 
         @if (count($hatchConfigurations) === 0)
-            <p data-hatch-empty class="mt-4 text-[#334155] dark:text-zinc-300">{{ __('No se registraron configuraciones Hatch.') }}</p>
+            <p data-hatch-empty class="mt-4 text-ink-soft dark:text-zinc-300">{{ __('No se registraron configuraciones Hatch.') }}</p>
         @else
             <div class="mt-4 grid gap-4 sm:grid-cols-2">
                 @foreach ($hatchConfigurations as $configuration)
@@ -62,7 +62,7 @@
                         @endif
 
                         @if (count($configuration['parameters'] ?? []) === 0)
-                            <p data-hatch-parameters-empty class="text-sm text-[#334155] dark:text-zinc-300">{{ __('No se registraron parámetros para esta configuración.') }}</p>
+                            <p data-hatch-parameters-empty class="text-sm text-ink-soft dark:text-zinc-300">{{ __('No se registraron parámetros para esta configuración.') }}</p>
                         @else
                             <dl class="space-y-2">
                                 @foreach ($configuration['parameters'] as $parameter)

@@ -189,7 +189,7 @@ new class extends Component
                         @class([
                             'inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200',
                             'border-beam bg-beam-100 text-beam-800 dark:border-beam-200/60 dark:bg-beam/25 dark:text-beam-200' => $activeState === $state,
-                            'border-slate-200 bg-white text-[#334155] hover:border-beam/50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' => $activeState !== $state,
+                            'border-slate-200 bg-white text-ink-soft hover:border-beam/50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' => $activeState !== $state,
                         ])
                     >{{ __('administration.experiences.states.'.$label) }}</button>
                 @endforeach
@@ -224,7 +224,7 @@ new class extends Component
                 @endif
             </div>
         @elseif ($experiences->isEmpty())
-            <p role="status" class="text-sm text-[#334155] dark:text-zinc-300">{{ __('administration.experiences.'.$emptyMessage) }}</p>
+            <p role="status" class="text-sm text-ink-soft dark:text-zinc-300">{{ __('administration.experiences.'.$emptyMessage) }}</p>
             @if ($experiences->currentPage() > 1)
                 <flux:button wire:click="goToPage(1)" wire:loading.attr="disabled" class="min-h-11">{{ __('administration.first') }}</flux:button>
             @endif
@@ -234,12 +234,12 @@ new class extends Component
                     ->timezone(config('app.display_timezone'))->locale('es');
 
                 $stateStyles = [
-                    'draft' => 'border-slate-300 bg-slate-100 text-[#334155] dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200',
-                    'correction' => 'border-slate-300 bg-slate-100 text-[#334155] dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200',
+                    'draft' => 'border-slate-300 bg-slate-100 text-ink-soft dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200',
+                    'correction' => 'border-slate-300 bg-slate-100 text-ink-soft dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200',
                     'in_review' => 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200',
                     'approved' => 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-200',
                     'rejected' => 'border-red-300 bg-red-50 text-red-900 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200',
-                    'no_revision' => 'border-slate-300 bg-white text-[#334155] dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-200',
+                    'no_revision' => 'border-slate-300 bg-white text-ink-soft dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-200',
                 ];
                 $canReview = Gate::allows('viewModerationQueue', Experience::class);
 
@@ -288,7 +288,7 @@ new class extends Component
                             >
                                 <button type="button" wire:click="sortBy('id')" wire:loading.attr="disabled" aria-label="{{ __('administration.sort_column', ['column' => __('administration.id')]) }}" class="inline-flex min-h-11 items-center gap-1 rounded-sm hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:hover:text-blue-200 dark:focus-visible:outline-beam-200">
                                     {{ __('administration.experiences.experience') }}
-                                    <flux:icon :name="$sortColumn === 'id' ? ($sortDirection === 'asc' ? 'chevron-up' : 'chevron-down') : 'arrows-up-down'" class="size-4 shrink-0 text-[#475569] dark:text-zinc-300" aria-hidden="true" />
+                                    <flux:icon :name="$sortColumn === 'id' ? ($sortDirection === 'asc' ? 'chevron-up' : 'chevron-down') : 'arrows-up-down'" class="size-4 shrink-0 text-ink-soft dark:text-zinc-300" aria-hidden="true" />
                                 </button>
                             </th>
                             <th scope="col" class="px-2 pb-3 align-middle">{{ __('administration.experiences.state') }}</th>
@@ -299,7 +299,7 @@ new class extends Component
                             >
                                 <button type="button" wire:click="sortBy('updated_at')" wire:loading.attr="disabled" aria-label="{{ __('administration.sort_column', ['column' => __('administration.experiences.updated_at')]) }}" class="inline-flex min-h-11 items-center gap-1 rounded-sm hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:hover:text-blue-200 dark:focus-visible:outline-beam-200">
                                     {{ __('administration.experiences.updated') }}
-                                    <flux:icon :name="$sortColumn === 'updated_at' ? ($sortDirection === 'asc' ? 'chevron-up' : 'chevron-down') : 'arrows-up-down'" class="size-4 shrink-0 text-[#475569] dark:text-zinc-300" aria-hidden="true" />
+                                    <flux:icon :name="$sortColumn === 'updated_at' ? ($sortDirection === 'asc' ? 'chevron-up' : 'chevron-down') : 'arrows-up-down'" class="size-4 shrink-0 text-ink-soft dark:text-zinc-300" aria-hidden="true" />
                                 </button>
                             </th>
                             <th scope="col" class="px-2 pb-3 align-middle"><span class="sr-only">{{ __('administration.experiences.actions') }}</span></th>

@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import '../../vendor/livewire/flux/dist/flux.css';
-@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+@import '@fontsource-variable/big-shoulders-stencil/wght.css';
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -11,33 +12,51 @@
 
 @theme {
     /*
-     * Identidad visual (rediseño "hoja de parámetros"): una sola familia, Archivo, en dos anchos.
-     * Los títulos van en ancho semicondensado, como las leyendas de un panel de máquina; el texto
-     * corrido en ancho normal. Los valores numéricos usan cifras tabulares.
+     * Identidad visual "planilla de taller".
+     *
+     * Tipografía: Atkinson Hyperlegible Next para todo el texto y los valores. Se eligió por la
+     * legibilidad de las cifras (0/O, 1/l/I, 5/S): un parámetro mal leído es material quemado.
+     * Los títulos grandes usan Big Shoulders Stencil, una letra de esténcil con puentes, que es
+     * como se cortan las letras con un láser para que los centros no se caigan.
+     *
+     * Color: fondo gris de banco de trabajo, hojas blancas y tinta azul de plano. Los colores de
+     * operación copian la convención de capas del software de corte: rojo corta, tinta graba,
+     * azul marca. Se usan para informar el tipo de trabajo, no para decorar.
      */
-    --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-stencil: 'Big Shoulders Stencil Variable', 'Atkinson Hyperlegible Next Variable', ui-sans-serif, sans-serif;
 
-    /* Paleta de marca. Los nombres describen el papel del color, no su tono. */
-    --color-ink: #172554;        /* tinta: títulos y texto fuerte */
-    --color-brand: #3156A3;      /* azul del logo: acciones y enlaces */
-    --color-brand-700: #263F7A;  /* azul oscuro: hover de acciones */
-    --color-brand-50: #EEF2FB;
-    --color-brand-300: #93C5FD;  /* enlaces en modo oscuro */
-    --color-beam: #8050C7;       /* haz: foco del teclado y el único acento */
-    --color-beam-50: #F5F3FC;
-    --color-beam-100: #EDE7FA;
-    --color-beam-200: #C4B5FD;
-    --color-beam-700: #6838AA;
-    --color-beam-800: #4C2889;
-    --color-paper: #F3F4F7;      /* fondo de página: gris frío, sin tinte lavanda */
-    --color-rule: #DCE0E8;       /* filetes y bordes */
+    --color-ink: #1B2A4A;        /* tinta azul de plano: texto fuerte y acciones primarias */
+    --color-ink-soft: #4A5568;   /* texto secundario */
+    --color-brand: #24479A;      /* enlaces y acciones secundarias */
+    --color-brand-700: #1B2A4A;
+    --color-brand-50: #E9EEF8;
+    --color-brand-300: #9DB5EC;  /* enlaces en modo oscuro */
+    /* "beam" era el violeta del haz; ahora es el azul de foco y selección. Se conserva el nombre
+       para no tocar cada vista que lo usa como anillo de foco. */
+    --color-beam: #1F5ACB;
+    --color-beam-50: #EEF3FD;
+    --color-beam-100: #DCE6FA;
+    --color-beam-200: #A9C1F2;
+    --color-beam-700: #1A4CAD;
+    --color-beam-800: #163F8F;
+    --color-paper: #E5E8E6;      /* banco: fondo de página */
+    --color-sheet: #FFFFFF;      /* hoja: superficies */
+    --color-rule: #C8CECB;       /* filetes y bordes */
 
-    /* Tonos de quemado sobre madera: solo para la matriz de prueba de la portada. */
-    --color-burn-0: #EADBC2;
-    --color-burn-1: #D9BF97;
-    --color-burn-2: #B98C5E;
-    --color-burn-3: #8A5A35;
-    --color-burn-4: #4E3020;
+    /* Colores de operación (capas): corte, grabado, marcado. */
+    --color-cut: #D42A1F;
+    --color-engrave: #1B2A4A;
+    --color-mark: #1F5ACB;
+
+    /* Tonos de quemado sobre MDF, de apenas tostado a carbonizado: matriz de prueba. */
+    --color-burn-0: #E3CFAE;
+    --color-burn-1: #CFAE80;
+    --color-burn-2: #A97A4C;
+    --color-burn-3: #6E4527;
+    --color-burn-4: #2E1D14;
+
+    --radius-sheet: 3px;
 
     --color-zinc-50: #fafafa;
     --color-zinc-100: #f5f5f5;
@@ -52,9 +71,16 @@
     --color-zinc-950: #0a0a0a;
 
     /* Flux usa el acento para botones primarios, casillas y anillos de foco. */
-    --color-accent: var(--color-brand);
+    --color-accent: var(--color-ink);
     --color-accent-content: var(--color-brand);
     --color-accent-foreground: var(--color-white);
+
+    /* Esquinas casi rectas en todo el sistema, también en los componentes de Flux. */
+    --radius-sm: 2px;
+    --radius-md: 3px;
+    --radius-lg: 4px;
+    --radius-xl: 6px;
+    --radius-2xl: 8px;
 }
 
 @layer theme {
@@ -80,18 +106,42 @@
     @apply grid gap-2;
 }
 
-/* Títulos: Archivo semicondensado y algo más apretado que el texto. */
+/* Títulos de esténcil: solo en tamaños grandes, donde los puentes se ven como un gesto y no como ruido. */
 @utility font-display {
-    font-family: var(--font-sans);
-    font-stretch: 87.5%;
-    letter-spacing: -0.015em;
+    font-family: var(--font-stencil);
+    font-weight: 750;
+    letter-spacing: 0.005em;
+    line-height: 0.95;
 }
 
 @layer base {
-    h1, h2, h3 {
-        font-family: var(--font-sans);
-        font-stretch: 87.5%;
+    html {
+        font-feature-settings: 'tnum' 0;
     }
+
+    h1, h2, h3, h4 {
+        font-family: var(--font-sans);
+        letter-spacing: -0.01em;
+        text-wrap: balance;
+    }
+
+    p {
+        text-wrap: pretty;
+    }
+
+    ::selection {
+        background: var(--color-beam-100);
+        color: var(--color-ink);
+    }
+}
+
+/* Muestra de color de operación: un cuadrado como el de la lista de capas. */
+@utility op-swatch {
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.75rem;
+    flex-shrink: 0;
+    border-radius: 1px;
 }
 
 [data-flux-label] {
@@ -116,13 +166,13 @@ select:focus[data-flux-control] {
  */
 
 :root {
-    --brand-blue: #3156a3;
-    --brand-violet: #8050c7;
+    --brand-blue: #24479a;
+    --brand-violet: #1f5acb;
     /* Alias que usa el avatar: el degradé del anillo es el mismo #3156A3 → #8050C7 de la marca. */
     --brand-cyan: var(--brand-blue);
-    --brand-indigo: #5953b5;
+    --brand-indigo: #2a51b8;
     --brand-magenta: var(--brand-violet);
-    --assistant-shadow: 0 24px 60px -18px rgb(23 37 84 / 0.35);
+    --assistant-shadow: 0 18px 40px -20px rgb(27 42 74 / 0.45);
 }
 
 .dark {
@@ -140,7 +190,7 @@ select:focus[data-flux-control] {
 .assistant-toggle {
     position: relative;
     border-radius: 9999px;
-    filter: drop-shadow(0 10px 18px rgb(31 95 216 / 0.45));
+    filter: drop-shadow(0 8px 14px rgb(27 42 74 / 0.3));
     transition: transform 0.2s ease;
     animation: bot-float 4.2s ease-in-out infinite;
 }

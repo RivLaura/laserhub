@@ -167,11 +167,11 @@ new #[Title('Publicar experiencia')] class extends Component
 
 <div class="w-full min-w-0">
     <header class="mb-6 space-y-2">
-        <h1 class="text-[1.75rem] font-bold leading-tight tracking-tight text-ink sm:text-[2rem] dark:text-zinc-100">
+        <h1 class="font-display text-[2.5rem] text-ink sm:text-[3.25rem] dark:text-zinc-100">
             {{ __('Publicar experiencia') }}
         </h1>
 
-        <p class="max-w-2xl text-base leading-relaxed text-[#334155] dark:text-zinc-300">
+        <p class="max-w-2xl text-base leading-relaxed text-ink-soft dark:text-zinc-300">
             {{ __('Guardá el borrador, completá los datos desde la edición y enviá la experiencia a revisión.') }}
         </p>
     </header>
@@ -196,7 +196,7 @@ new #[Title('Publicar experiencia')] class extends Component
                     wire:navigate
                     data-saved-edit-link
                     variant="primary"
-                    class="min-h-11 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
+                    class="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
                 >
                     {{ __('Completar la experiencia') }}
                 </flux:button>
@@ -226,7 +226,7 @@ new #[Title('Publicar experiencia')] class extends Component
         >
             {{-- Columna principal: los datos que se completan al crear el borrador. --}}
             <div class="grid min-w-0 gap-5">
-                <p class="text-sm text-[#64748b] dark:text-zinc-400">
+                <p class="text-sm text-ink-soft/80 dark:text-zinc-400">
                     {{ __('Los campos marcados como «Obligatorio» se tienen que completar para guardar el borrador.') }}
                 </p>
 
@@ -256,12 +256,12 @@ new #[Title('Publicar experiencia')] class extends Component
                         <li @class([
                             'flex items-center gap-3',
                             'font-semibold text-beam-800 dark:text-beam-200' => $loop->first,
-                            'text-[#334155] dark:text-zinc-300' => ! $loop->first,
+                            'text-ink-soft dark:text-zinc-300' => ! $loop->first,
                         ]) @if ($loop->first) aria-current="step" @endif>
                             <span aria-hidden="true" @class([
                                 'grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold',
                                 'bg-beam-100 text-beam-700 dark:bg-beam/25 dark:text-beam-200' => $loop->first,
-                                'border border-slate-300 text-[#64748b] dark:border-zinc-600 dark:text-zinc-400' => ! $loop->first,
+                                'border border-slate-300 text-ink-soft/80 dark:border-zinc-600 dark:text-zinc-400' => ! $loop->first,
                             ])>{{ $loop->iteration }}</span>
                             <span>{{ $step }}</span>
                         </li>
@@ -271,20 +271,20 @@ new #[Title('Publicar experiencia')] class extends Component
                 <div class="mt-5 grid gap-4 border-t border-slate-200 pt-4 dark:border-zinc-700">
                     <section aria-labelledby="create-parameters-heading">
                         <h3 id="create-parameters-heading" class="flex items-center gap-2 text-sm font-semibold text-ink dark:text-zinc-100">
-                            <flux:icon.lock-closed class="size-4 shrink-0 text-[#7140BD] dark:text-beam-200" aria-hidden="true" />
+                            <flux:icon.lock-closed class="size-4 shrink-0 text-ink dark:text-beam-200" aria-hidden="true" />
                             {{ __('Parámetros técnicos') }}
                         </h3>
-                        <p class="mt-1 text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
+                        <p class="mt-1 text-sm leading-relaxed text-ink-soft dark:text-zinc-300">
                             {{ __('Los parámetros de grabado (potencia, velocidad, etc.) y las configuraciones Hatch se cargan después de guardar el borrador.') }}
                         </p>
                     </section>
 
                     <section aria-labelledby="create-photos-heading">
                         <h3 id="create-photos-heading" class="flex items-center gap-2 text-sm font-semibold text-ink dark:text-zinc-100">
-                            <flux:icon.lock-closed class="size-4 shrink-0 text-[#7140BD] dark:text-beam-200" aria-hidden="true" />
+                            <flux:icon.lock-closed class="size-4 shrink-0 text-ink dark:text-beam-200" aria-hidden="true" />
                             {{ __('Fotografías') }}
                         </h3>
-                        <p class="mt-1 text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
+                        <p class="mt-1 text-sm leading-relaxed text-ink-soft dark:text-zinc-300">
                             {{ __('Las fotografías se cargan después de guardar el borrador. Para enviar la experiencia a revisión vas a necesitar al menos una fotografía del resultado.') }}
                         </p>
                     </section>
@@ -292,7 +292,7 @@ new #[Title('Publicar experiencia')] class extends Component
 
                 {{-- SCRUM-216: el envío a revisión se hace desde la edición (las fotos se cargan después de guardar). --}}
                 <div class="mt-5 border-t border-slate-200 pt-4 dark:border-zinc-700" data-create-actions>
-                    <flux:button type="submit" variant="primary" class="min-h-11 w-full [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
+                    <flux:button type="submit" variant="primary" class="min-h-11 w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
                         {{ __('Guardar borrador') }}
                     </flux:button>
                 </div>

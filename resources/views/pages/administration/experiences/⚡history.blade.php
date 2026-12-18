@@ -52,12 +52,12 @@ new class extends Component
     </a>
 
     <header class="space-y-2">
-        <h1 class="text-3xl font-bold tracking-tight text-ink dark:text-zinc-100">{{ __('administration.experiences.history.title') }}</h1>
-        <p class="text-sm text-[#334155] dark:text-zinc-300">{{ __('administration.experiences.history.experience') }} #{{ $experienceId }}</p>
+        <h1 class="font-display text-[2.5rem] text-ink sm:text-[3.25rem] dark:text-zinc-100">{{ __('administration.experiences.history.title') }}</h1>
+        <p class="text-sm text-ink-soft dark:text-zinc-300">{{ __('administration.experiences.history.experience') }} #{{ $experienceId }}</p>
     </header>
 
     <div role="status" aria-live="polite">
-        <p wire:loading class="text-sm text-[#334155] dark:text-zinc-300">{{ __('administration.experiences.history.loading') }}</p>
+        <p wire:loading class="text-sm text-ink-soft dark:text-zinc-300">{{ __('administration.experiences.history.loading') }}</p>
     </div>
 
     @if ($history === null)
@@ -74,13 +74,13 @@ new class extends Component
             <h2 class="text-xl font-semibold text-ink dark:text-zinc-100">{{ __('Situación vigente') }}</h2>
             <dl class="grid gap-4 text-sm sm:grid-cols-2">
                 <div>
-                    <dt class="text-[#475569] dark:text-zinc-400">{{ __('administration.experiences.status') }}</dt>
+                    <dt class="text-ink-soft dark:text-zinc-400">{{ __('administration.experiences.status') }}</dt>
                     <dd class="font-semibold text-ink dark:text-zinc-100" data-experience-status="{{ $history['experience']['status'] }}">
                         {{ __('administration.experiences.'.$history['experience']['status']) }}
                     </dd>
                 </div>
                 <div>
-                    <dt class="text-[#475569] dark:text-zinc-400">{{ __('administration.experiences.version') }}</dt>
+                    <dt class="text-ink-soft dark:text-zinc-400">{{ __('administration.experiences.version') }}</dt>
                     <dd class="font-semibold text-ink dark:text-zinc-100">{{ $latestRevision['version_number'] ?? __('administration.experiences.no_revision') }}</dd>
                 </div>
             </dl>
@@ -92,7 +92,7 @@ new class extends Component
             </h2>
 
             @if ($history['decisions'] === [])
-                <p role="status" class="text-sm text-[#334155] dark:text-zinc-300">{{ __('administration.experiences.history.empty') }}</p>
+                <p role="status" class="text-sm text-ink-soft dark:text-zinc-300">{{ __('administration.experiences.history.empty') }}</p>
             @else
                 <ol class="space-y-3">
                     @foreach ($history['decisions'] as $moderation)
@@ -106,7 +106,7 @@ new class extends Component
                                     <h3 class="font-semibold text-ink dark:text-zinc-100">
                                         {{ __('administration.experiences.history.revision', ['id' => $moderation['revision_id'], 'version' => $moderation['version_number']]) }}
                                     </h3>
-                                    <span class="text-sm text-[#475569] dark:text-zinc-400">{{ __('administration.experiences.history.'.($isCurrent ? 'current' : 'historical')) }}</span>
+                                    <span class="text-sm text-ink-soft dark:text-zinc-400">{{ __('administration.experiences.history.'.($isCurrent ? 'current' : 'historical')) }}</span>
                                     <flux:badge size="sm" :color="$moderation['decision'] === Experience::STATUS_APPROVED ? 'emerald' : 'red'">
                                         {{ __('administration.experiences.decisions.'.$moderation['decision']) }}
                                     </flux:badge>
@@ -115,22 +115,22 @@ new class extends Component
                                 <dl class="grid gap-3 text-sm sm:grid-cols-2">
                                     <div>
                                         <dt class="font-medium text-ink dark:text-zinc-100">{{ __('administration.experiences.history.moderator') }}</dt>
-                                        <dd class="text-[#334155] dark:text-zinc-300">{{ $moderation['moderator']['name'] }} {{ $moderation['moderator']['last_name'] }}</dd>
+                                        <dd class="text-ink-soft dark:text-zinc-300">{{ $moderation['moderator']['name'] }} {{ $moderation['moderator']['last_name'] }}</dd>
                                     </div>
                                     <div>
                                         <dt class="font-medium text-ink dark:text-zinc-100">{{ __('administration.experiences.history.reviewed_at') }}</dt>
-                                        <dd class="text-[#334155] dark:text-zinc-300"><time datetime="{{ $reviewedAt->toIso8601String() }}">{{ $reviewedAt->format('d/m/Y H:i') }}</time></dd>
+                                        <dd class="text-ink-soft dark:text-zinc-300"><time datetime="{{ $reviewedAt->toIso8601String() }}">{{ $reviewedAt->format('d/m/Y H:i') }}</time></dd>
                                     </div>
                                     @if ($moderation['decision'] === Experience::STATUS_REJECTED && filled($moderation['reason']))
                                         <div class="sm:col-span-2">
                                             <dt class="font-medium text-ink dark:text-zinc-100">{{ __('administration.experiences.review.reason') }}</dt>
-                                            <dd class="whitespace-pre-wrap text-[#334155] dark:text-zinc-300">{{ $moderation['reason'] }}</dd>
+                                            <dd class="whitespace-pre-wrap text-ink-soft dark:text-zinc-300">{{ $moderation['reason'] }}</dd>
                                         </div>
                                     @endif
                                     @if (filled($moderation['observation']))
                                         <div class="sm:col-span-2">
                                             <dt class="font-medium text-ink dark:text-zinc-100">{{ __('administration.experiences.history.observation') }}</dt>
-                                            <dd class="whitespace-pre-wrap text-[#334155] dark:text-zinc-300">{{ $moderation['observation'] }}</dd>
+                                            <dd class="whitespace-pre-wrap text-ink-soft dark:text-zinc-300">{{ $moderation['observation'] }}</dd>
                                         </div>
                                     @endif
                                 </dl>

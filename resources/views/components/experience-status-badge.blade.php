@@ -29,17 +29,18 @@
     };
 
     $classes = match ($key) {
-        'draft' => 'border-slate-300 bg-slate-100 text-[#334155] dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200',
-        'in_review' => 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200',
-        'approved' => 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-200',
-        'rejected' => 'border-red-300 bg-red-50 text-red-900 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200',
-        default => 'border-slate-300 bg-white text-[#334155] dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-200',
+        // Una luz de estado cuadrada, como el piloto de una máquina, y el estado escrito al lado.
+        'draft' => 'text-ink-soft before:bg-slate-400 dark:text-zinc-300',
+        'in_review' => 'text-amber-900 before:bg-amber-500 dark:text-amber-200',
+        'approved' => 'text-emerald-900 before:bg-emerald-600 dark:text-emerald-200',
+        'rejected' => 'text-red-800 before:bg-red-600 dark:text-red-200',
+        default => 'text-ink-soft before:bg-transparent before:ring-1 before:ring-current dark:text-zinc-200',
     };
 @endphp
 
 <span
     data-status="{{ $key }}"
-    {{ $attributes->class(['inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold', $classes]) }}
+    {{ $attributes->class(['inline-flex items-center gap-1.5 text-sm font-bold before:size-2 before:shrink-0 before:rounded-[1px] before:content-[\'\']', $classes]) }}
 >
     {{ $label }}
 </span>

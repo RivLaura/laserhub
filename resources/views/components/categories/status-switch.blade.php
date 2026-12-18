@@ -33,7 +33,7 @@
         <span @class([
             'text-sm font-semibold',
             'text-emerald-800 dark:text-emerald-300' => $category['active'],
-            'text-[#475569] dark:text-zinc-400' => ! $category['active'],
+            'text-ink-soft dark:text-zinc-400' => ! $category['active'],
         ])>{{ $label }}</span>
     </button>
 @else

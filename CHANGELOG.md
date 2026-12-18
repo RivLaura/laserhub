@@ -17,7 +17,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Cambiado
 
-- Rediseño visual: tipografía Archivo (títulos semicondensados, cifras tabulares), paleta con nombres de marca en el tema (`ink`, `brand`, `beam`, `paper`, `rule`) y botones primarios de Flux en el azul de la marca. La portada suma una matriz de prueba de potencia × velocidad junto a la foto, secciones alineadas a la izquierda y preguntas frecuentes en lista. Las fichas del catálogo muestran material y tipo de trabajo en celdas, el detalle presenta los parámetros técnicos como hoja de valores grandes, y el inicio de sesión pasa a dos columnas.
+- Rediseño visual "planilla de taller" (reemplaza al anterior): títulos en Big Shoulders Stencil (letra de esténcil, como las letras cortadas con láser) y texto en Atkinson Hyperlegible Next por la legibilidad de las cifras. Fondo gris de banco, hojas blancas, tinta azul de plano, esquinas casi rectas y sin sombras. Cada tipo de trabajo lleva el color de su capa del software de corte (rojo corte, tinta grabado, azul marcado) en el catálogo, los filtros, el detalle y Mis experiencias. La portada se reescribió alrededor de una matriz de prueba potencia × velocidad que se puede recorrer, una ficha de ejemplo, una conversación de ejemplo con el asistente y un muestrario de materiales. El detalle de una experiencia pone los parámetros primero, junto a las fotos. También se rediseñaron el inicio de sesión, la barra lateral, la comparación, los créditos y las páginas de error. El logo se muestra en una sola tinta.
 
 ### Mantenimiento
 

@@ -10,7 +10,7 @@
     </legend>
 
     @if ($description)
-        <p class="clear-both pt-1 text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
+        <p class="clear-both pt-1 text-sm leading-relaxed text-ink-soft dark:text-zinc-300">
             {{ $description }}
         </p>
     @endif

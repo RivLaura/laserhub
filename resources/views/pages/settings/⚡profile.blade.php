@@ -188,7 +188,7 @@ new #[Title('Configuración del perfil')] class extends Component
                 @elseif ($avatarUrl)
                     <img src="{{ $avatarUrl }}" alt="{{ __('Tu foto de perfil') }}" class="size-20 shrink-0 rounded-full object-cover">
                 @else
-                    <span aria-hidden="true" class="flex size-20 shrink-0 items-center justify-center rounded-full bg-brand text-2xl font-bold text-white">
+                    <span aria-hidden="true" class="flex size-20 shrink-0 items-center justify-center rounded-full bg-paper text-2xl font-bold text-ink ring-1 ring-ink/20">
                         {{ auth()->user()->initials() }}
                     </span>
                 @endif
@@ -202,9 +202,9 @@ new #[Title('Configuración del perfil')] class extends Component
                             wire:model="photo"
                             accept="image/jpeg,image/png,image/webp"
                             aria-describedby="foto-perfil-ayuda"
-                            class="mt-1 block w-full max-w-sm text-sm text-[#334155] file:me-3 file:min-h-11 file:cursor-pointer file:rounded-md file:border-0 file:bg-beam-100 file:px-4 file:py-2 file:font-semibold file:text-beam-700 hover:file:bg-[#E0D4F7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-zinc-300 dark:file:bg-zinc-800 dark:file:text-beam-200"
+                            class="mt-1 block w-full max-w-sm text-sm text-ink-soft file:me-3 file:min-h-11 file:cursor-pointer file:rounded-md file:border-0 file:bg-beam-100 file:px-4 file:py-2 file:font-semibold file:text-beam-700 hover:file:bg-beam-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-zinc-300 dark:file:bg-zinc-800 dark:file:text-beam-200"
                         >
-                        <p id="foto-perfil-ayuda" class="mt-1 text-xs text-[#64748b] dark:text-zinc-400">{{ __('JPG, PNG o WebP de hasta 2 MB. Se muestra recortada en círculo.') }}</p>
+                        <p id="foto-perfil-ayuda" class="mt-1 text-xs text-ink-soft/80 dark:text-zinc-400">{{ __('JPG, PNG o WebP de hasta 2 MB. Se muestra recortada en círculo.') }}</p>
                         <div wire:loading wire:target="photo" class="mt-1 text-xs text-beam-700 dark:text-beam-200">{{ __('Cargando imagen…') }}</div>
                         @error('photo')
                             <p class="mt-1 text-sm text-red-700 dark:text-red-400">{{ $message }}</p>
@@ -213,7 +213,7 @@ new #[Title('Configuración del perfil')] class extends Component
 
                     <div class="flex flex-wrap gap-2">
                         <flux:button type="submit" variant="primary" data-test="update-photo-button" wire:loading.attr="disabled" wire:target="photo,updatePhoto"
-                            class="min-h-11 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
+                            class="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
                         >
                             {{ __('Guardar foto') }}
                         </flux:button>
@@ -235,7 +235,7 @@ new #[Title('Configuración del perfil')] class extends Component
                 <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
 
                 @if ($this->hasUnverifiedEmail)
-                    <div class="mt-3 space-y-2 rounded-lg bg-[#E5EDFB] p-3 text-ink dark:bg-zinc-800 dark:text-zinc-100">
+                    <div class="mt-3 space-y-2 rounded-lg bg-paper p-3 text-ink dark:bg-zinc-800 dark:text-zinc-100">
                         <flux:text class="text-inherit!">
                             {{ __('Your email address is unverified.') }}
                         </flux:text>
@@ -258,7 +258,7 @@ new #[Title('Configuración del perfil')] class extends Component
             </div>
 
             <flux:button variant="primary" type="submit" data-test="update-profile-button"
-                class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
+                class="min-h-11 w-full sm:w-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
             >
                 {{ __('Save') }}
             </flux:button>

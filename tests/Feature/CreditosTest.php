@@ -27,9 +27,9 @@ test('the public attributions match the project credits register', function () {
     $response = $this->get(route('creditos'))
         ->assertOk()
         ->assertSeeInOrder([
-            'Trabajos que inspiran',
+            'Corte, grabado y marcado',
             'Grabado', 'Marcado', 'Corte', 'Corte y grabado',
-            'Diversidad de materiales',
+            'Trece materiales base',
             'Madera', 'MDF', 'Cartón', 'Papel', 'Corcho', 'Acrílico', 'Goma',
             'Metal', 'Vidrio', 'Cerámica', 'Piedra', 'Cuero', 'Tela',
         ]);

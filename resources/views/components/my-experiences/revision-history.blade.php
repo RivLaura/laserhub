@@ -44,13 +44,13 @@
                 <a
                     href="{{ $baseUrl }}?revision={{ $revision['id'] }}"
                     @if ($isCurrent) aria-current="page" @endif
-                    class="grid min-h-11 min-w-0 gap-1 rounded-lg border px-3 py-2 text-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam {{ $isCurrent ? 'border-beam bg-[#F0E9FA] text-ink dark:border-beam-200 dark:bg-beam/20 dark:text-zinc-100' : 'border-slate-200 bg-white text-[#334155] hover:border-beam dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' }}"
+                    class="grid min-h-11 min-w-0 gap-1 rounded-lg border px-3 py-2 text-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam {{ $isCurrent ? 'border-beam bg-paper text-ink dark:border-beam-200 dark:bg-beam/20 dark:text-zinc-100' : 'border-slate-200 bg-white text-ink-soft hover:border-beam dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' }}"
                 >
                     <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span class="font-semibold">{{ __('Versión') }} {{ $revision['version_number'] }}</span>
 
                         @if ($isLatest)
-                            <span data-latest-badge class="rounded-full bg-brand px-2.5 py-0.5 text-xs font-semibold text-white">
+                            <span data-latest-badge class="rounded-sm bg-ink px-2 py-0.5 text-xs font-bold text-white">
                                 {{ __('Vigente') }}
                             </span>
                         @endif
@@ -59,9 +59,9 @@
                     <span class="min-w-0">{{ $revision['title'] }}</span>
 
                     @if ($revision['submitted_at'] === null)
-                        <span class="text-[#475569] dark:text-zinc-400">{{ __('Sin enviar') }}</span>
+                        <span class="text-ink-soft dark:text-zinc-400">{{ __('Sin enviar') }}</span>
                     @else
-                        <span class="text-[#475569] dark:text-zinc-400">
+                        <span class="text-ink-soft dark:text-zinc-400">
                             {{ __('Enviada el') }}
                             <time datetime="{{ $isoDate($revision['submitted_at']) }}">{{ $formatDate($revision['submitted_at']) }}</time>
                         </span>

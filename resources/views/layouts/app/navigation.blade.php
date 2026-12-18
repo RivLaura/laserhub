@@ -80,7 +80,7 @@
         <li>
             <a
                 href="{{ route('home') }}"
-                class="flex min-h-11 items-center gap-2.5 rounded-md border-s-2 border-transparent px-2.5 py-2 text-sm font-medium text-[#334155] hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-zinc-300 dark:hover:bg-zinc-800 dark:focus-visible:outline-beam-200"
+                class="flex min-h-10 items-center gap-2.5 rounded-sm px-2.5 py-2 text-[0.9375rem] text-ink-soft hover:bg-paper hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-zinc-300 dark:hover:bg-zinc-800 dark:focus-visible:outline-beam-200"
             >
                 <flux:icon name="home" class="size-5 shrink-0" aria-hidden="true" />
                 <span>{{ __('Inicio') }}</span>
@@ -91,8 +91,8 @@
     @foreach ([__('Comunidad') => $community, __('Administración') => $administration] as $label => $links)
         @continue($links === [])
 
-        <div @class(['space-y-2', 'border-t border-rule pt-4 dark:border-zinc-700' => ! $loop->first])>
-            <p class="px-3 text-xs font-semibold text-slate-500 dark:text-zinc-400">{{ $label }}</p>
+        <div @class(['space-y-1.5', 'border-t border-ink/15 pt-4 dark:border-zinc-700' => ! $loop->first])>
+            <p class="px-2.5 text-sm text-ink-soft dark:text-zinc-400">{{ $label }}</p>
 
             <ul class="space-y-1">
                 @foreach ($links as $link)
@@ -102,9 +102,9 @@
                             wire:navigate
                             @if ($link['current'] !== null) aria-current="{{ $link['current'] }}" @endif
                             @class([
-                                'flex min-h-11 items-center gap-2.5 rounded-md border-s-2 px-2.5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200',
-                                'border-beam bg-paper font-semibold text-ink dark:bg-zinc-800 dark:text-zinc-100' => $link['current'] !== null,
-                                'border-transparent font-medium text-[#334155] hover:bg-paper dark:text-zinc-300 dark:hover:bg-zinc-800' => $link['current'] === null,
+                                'flex min-h-10 items-center gap-2.5 rounded-sm px-2.5 py-2 text-[0.9375rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200',
+                                'bg-ink font-bold text-white dark:bg-zinc-100 dark:text-zinc-900' => $link['current'] !== null,
+                                'text-ink-soft hover:bg-paper hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800' => $link['current'] === null,
                             ])
                         >
                             <flux:icon :name="$link['icon']" class="size-5 shrink-0" aria-hidden="true" />
@@ -115,7 +115,7 @@
             </ul>
 
             @if ($loop->first && ! $verified)
-                <p class="px-3 text-xs text-[#334155] dark:text-zinc-300">{{ __('Requiere verificación para publicar y gestionar tus experiencias.') }}</p>
+                <p class="px-2.5 text-sm text-ink-soft dark:text-zinc-300">{{ __('Requiere verificación para publicar y gestionar tus experiencias.') }}</p>
             @endif
         </div>
     @endforeach

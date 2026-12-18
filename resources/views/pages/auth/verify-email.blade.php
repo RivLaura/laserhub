@@ -12,7 +12,7 @@
         </span>
 
         <div class="flex w-full flex-col">
-            <h1 class="text-2xl font-bold text-ink sm:text-3xl">
+            <h1 class="text-3xl font-bold text-ink">
                 {{ __('Verificá tu dirección de correo electrónico') }}
             </h1>
 

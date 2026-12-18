@@ -45,7 +45,7 @@
                     </span>
 
                     @if ($moderation['reviewed_at'] !== null)
-                        <time datetime="{{ $isoDate($moderation['reviewed_at']) }}" class="text-[#475569] dark:text-zinc-400">
+                        <time datetime="{{ $isoDate($moderation['reviewed_at']) }}" class="text-ink-soft dark:text-zinc-400">
                             {{ $formatDate($moderation['reviewed_at']) }}
                         </time>
                     @endif
@@ -55,14 +55,14 @@
                             @if (filled($moderation['reason'] ?? null))
                                 <div data-rejection-reason>
                                     <dt class="font-semibold text-ink dark:text-zinc-100">{{ __('Motivo del rechazo') }}</dt>
-                                    <dd class="whitespace-pre-wrap text-[#334155] dark:text-zinc-300">{{ $moderation['reason'] }}</dd>
+                                    <dd class="whitespace-pre-wrap text-ink-soft dark:text-zinc-300">{{ $moderation['reason'] }}</dd>
                                 </div>
                             @endif
 
                             @if (filled($moderation['observation'] ?? null))
                                 <div data-rejection-observation>
                                     <dt class="font-semibold text-ink dark:text-zinc-100">{{ __('Observaciones de moderación') }}</dt>
-                                    <dd class="whitespace-pre-wrap text-[#334155] dark:text-zinc-300">{{ $moderation['observation'] }}</dd>
+                                    <dd class="whitespace-pre-wrap text-ink-soft dark:text-zinc-300">{{ $moderation['observation'] }}</dd>
                                 </div>
                             @endif
                         </dl>

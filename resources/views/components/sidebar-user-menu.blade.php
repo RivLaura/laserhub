@@ -13,24 +13,24 @@
         type="button"
         aria-label="{{ __('Menú de usuario') }}"
         data-test="sidebar-menu-button"
-        class="flex min-h-14 w-full items-center gap-3 rounded-lg border border-rule p-2 text-start transition hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:border-zinc-700 dark:hover:bg-zinc-800 dark:focus-visible:outline-beam-200"
+        class="flex min-h-14 w-full items-center gap-3 rounded-sm p-2 text-start hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:border-zinc-700 dark:hover:bg-zinc-800 dark:focus-visible:outline-beam-200"
     >
         @if ($user->avatarUrl())
             <img src="{{ $user->avatarUrl() }}" alt="" class="size-10 shrink-0 rounded-full object-cover">
         @else
-            <span aria-hidden="true" class="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-white">
+            <span aria-hidden="true" class="flex size-10 shrink-0 items-center justify-center rounded-full bg-paper text-sm font-bold text-ink ring-1 ring-ink/20">
                 {{ $user->initials() }}
             </span>
         @endif
 
         <span class="grid min-w-0 flex-1 leading-tight">
-            <span class="truncate text-sm font-semibold text-ink dark:text-zinc-100">{{ $fullName }}</span>
+            <span class="truncate text-sm font-bold text-ink dark:text-zinc-100">{{ $fullName }}</span>
             @if ($roles !== '')
-                <span class="truncate text-xs text-[#334155] dark:text-zinc-300" title="{{ $roles }}">{{ $roles }}</span>
+                <span class="truncate text-sm text-ink-soft dark:text-zinc-300" title="{{ $roles }}">{{ $roles }}</span>
             @endif
         </span>
 
-        <flux:icon.chevron-up-down class="size-4 shrink-0 text-[#64748b] dark:text-zinc-400" aria-hidden="true" />
+        <flux:icon.chevron-up-down class="size-4 shrink-0 text-ink-soft/80 dark:text-zinc-400" aria-hidden="true" />
     </button>
 
     <flux:menu class="w-60">

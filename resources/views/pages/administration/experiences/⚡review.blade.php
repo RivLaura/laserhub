@@ -256,9 +256,9 @@ new class extends Component
 
         <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="min-w-0 space-y-2">
-                <h1 class="text-3xl font-bold tracking-tight text-ink dark:text-zinc-100">{{ $revision['title'] }}</h1>
+                <h1 class="font-display text-[2.5rem] text-ink sm:text-[3.25rem] dark:text-zinc-100">{{ $revision['title'] }}</h1>
 
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[#475569] dark:text-zinc-400">
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-soft dark:text-zinc-400">
                     <span class="inline-flex items-center gap-2 font-semibold text-ink dark:text-zinc-100">
                         @if ($author['avatar_url'] !== null)
                             <img src="{{ $author['avatar_url'] }}" alt="" class="size-7 shrink-0 rounded-full object-cover">
@@ -363,12 +363,12 @@ new class extends Component
                         </button>
                     </div>
 
-                    <p x-show="choice === null" class="mt-3 text-sm text-[#475569] dark:text-zinc-400">
+                    <p x-show="choice === null" class="mt-3 text-sm text-ink-soft dark:text-zinc-400">
                         {{ __('Elegí una opción para completar la decisión.') }}
                     </p>
 
                     <form x-show="choice === 'approval'" x-cloak wire:submit="approve" class="mt-4 space-y-3" data-decision-form="approval">
-                        <p class="text-sm text-[#334155] dark:text-zinc-300">{{ __('administration.experiences.review.approval_prompt', ['version' => $revision['version_number'], 'title' => $revision['title']]) }}</p>
+                        <p class="text-sm text-ink-soft dark:text-zinc-300">{{ __('administration.experiences.review.approval_prompt', ['version' => $revision['version_number'], 'title' => $revision['title']]) }}</p>
 
                         @foreach (['photos', 'title', 'description', 'result'] as $field)
                             @error('approval.'.$field)
@@ -383,12 +383,12 @@ new class extends Component
                                 <flux:icon.check-circle class="size-5" aria-hidden="true" />
                                 {{ __('administration.experiences.review.confirm_approval') }}
                             </button>
-                            <button type="button" x-on:click="choice = null; $wire.resetApproval()" wire:loading.attr="disabled" wire:target="approve" class="min-h-10 rounded-lg text-sm font-semibold text-[#475569] hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-zinc-700">{{ __('Cancelar') }}</button>
+                            <button type="button" x-on:click="choice = null; $wire.resetApproval()" wire:loading.attr="disabled" wire:target="approve" class="min-h-10 rounded-lg text-sm font-semibold text-ink-soft hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-zinc-700">{{ __('Cancelar') }}</button>
                         </div>
                     </form>
 
                     <form x-show="choice === 'rejection'" x-cloak wire:submit="reject" class="mt-4 space-y-3" data-decision-form="rejection">
-                        <p class="text-sm text-[#334155] dark:text-zinc-300">{{ __('administration.experiences.review.rejection_prompt', ['version' => $revision['version_number'], 'title' => $revision['title']]) }}</p>
+                        <p class="text-sm text-ink-soft dark:text-zinc-300">{{ __('administration.experiences.review.rejection_prompt', ['version' => $revision['version_number'], 'title' => $revision['title']]) }}</p>
 
                         <flux:textarea x-ref="rejectionReason" wire:model="rejection.reason" :label="__('administration.experiences.review.reason')" :badge="__('Obligatorio')" maxlength="2000" rows="3" required />
                         <flux:textarea wire:model="rejection.observation" :label="__('administration.experiences.review.observation')" maxlength="2000" rows="3" />
@@ -398,12 +398,12 @@ new class extends Component
                                 <flux:icon.x-circle class="size-5" aria-hidden="true" />
                                 {{ __('administration.experiences.review.confirm_rejection') }}
                             </button>
-                            <button type="button" x-on:click="choice = null; $wire.resetRejection()" wire:loading.attr="disabled" wire:target="reject" class="min-h-10 rounded-lg text-sm font-semibold text-[#475569] hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-zinc-700">{{ __('Cancelar') }}</button>
+                            <button type="button" x-on:click="choice = null; $wire.resetRejection()" wire:loading.attr="disabled" wire:target="reject" class="min-h-10 rounded-lg text-sm font-semibold text-ink-soft hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-zinc-700">{{ __('Cancelar') }}</button>
                         </div>
                     </form>
                 </section>
 
-                <p class="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-[#475569] dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-400">
+                <p class="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-ink-soft dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-400">
                     <flux:icon.information-circle class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                     <span>{{ __('Antes de decidir, revisá que la foto muestre el resultado y que los parámetros coincidan con lo descripto.') }}</span>
                 </p>

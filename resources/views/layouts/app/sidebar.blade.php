@@ -20,10 +20,10 @@
         @endphp
 
         {{-- Solo en pantallas chicas: botón de menú y logo. En escritorio no hay barra superior. --}}
-        <header class="border-b border-slate-200 bg-white xl:hidden dark:border-zinc-700 dark:bg-zinc-950">
+        <header class="border-b border-ink/15 bg-paper xl:hidden dark:border-zinc-700 dark:bg-zinc-950">
             <div class="flex min-h-[calc(var(--app-header-height)_-_1px)] items-center gap-2 px-3 py-2 sm:gap-4 sm:px-6">
                 <flux:modal.trigger name="authenticated-navigation">
-                    <button type="button" aria-label="{{ __('Abrir menú') }}" class="grid size-11 place-items-center rounded-md text-[#334155] hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-beam dark:text-zinc-300 dark:hover:bg-zinc-800 dark:focus-visible:outline-beam-200">
+                    <button type="button" aria-label="{{ __('Abrir menú') }}" class="grid size-11 place-items-center rounded-sm text-ink hover:bg-white focus-visible:outline-2 focus-visible:outline-beam dark:text-zinc-300 dark:hover:bg-zinc-800 dark:focus-visible:outline-beam-200">
                         <flux:icon.bars-3 class="size-6" aria-hidden="true" />
                     </button>
                 </flux:modal.trigger>
@@ -39,8 +39,8 @@
 
         <div class="min-h-[calc(100dvh_-_var(--app-header-height))] xl:grid xl:grid-cols-[248px_minmax(0,1fr)] xl:grid-rows-[auto]">
             {{-- Barra lateral de escritorio: logo arriba, navegación al medio y usuario al pie. --}}
-            <aside class="hidden border-e border-rule bg-white xl:sticky xl:top-0 xl:flex xl:h-dvh xl:flex-col xl:self-start dark:border-zinc-700 dark:bg-zinc-950">
-                <div class="border-b border-rule px-4 py-4 dark:border-zinc-700">
+            <aside class="hidden border-e border-ink/15 bg-white xl:sticky xl:top-0 xl:flex xl:h-dvh xl:flex-col xl:self-start dark:border-zinc-700 dark:bg-zinc-950">
+                <div class="px-4 pt-5 pb-3">
                     <x-app-logo
                         :sidebar="true"
                         :href="route('dashboard')"
@@ -53,7 +53,7 @@
                     @include('layouts.app.navigation')
                 </div>
 
-                <div class="border-t border-rule p-3 dark:border-zinc-700">
+                <div class="border-t border-ink/15 p-3 dark:border-zinc-700">
                     <x-sidebar-user-menu :user="$user" :roles="$roles" />
                 </div>
             </aside>
@@ -65,10 +65,10 @@
         </div>
 
         <flux:modal name="authenticated-navigation" variant="flyout" position="left" aria-labelledby="authenticated-navigation-heading" class="w-[min(19rem,100vw)] px-4!">
-            <h2 id="authenticated-navigation-heading" class="mb-5 pe-8 text-lg font-semibold">{{ __('Navegación principal') }}</h2>
+            <h2 id="authenticated-navigation-heading" class="mb-5 pe-8 text-lg font-bold">{{ __('Navegación principal') }}</h2>
             @include('layouts.app.navigation')
 
-            <div class="mt-6 border-t border-slate-200 pt-4 dark:border-zinc-700">
+            <div class="mt-6 border-t border-ink/15 pt-4 dark:border-zinc-700">
                 <x-sidebar-user-menu :user="$user" :roles="$roles" />
             </div>
         </flux:modal>

@@ -250,15 +250,15 @@ new #[Title('Editar experiencia')] class extends Component
             {{ __('Volver a la experiencia') }}
         </a>
 
-        <h1 class="text-[1.75rem] font-bold leading-tight tracking-tight text-ink sm:text-[2rem] dark:text-zinc-100">
+        <h1 class="font-display text-[2.5rem] text-ink sm:text-[3.25rem] dark:text-zinc-100">
             {{ $isCorrection ? __('Corregir experiencia') : __('Editar experiencia') }}
         </h1>
 
-        <p class="flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 break-words text-base leading-relaxed text-[#334155] dark:text-zinc-300">
+        <p class="flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 break-words text-base leading-relaxed text-ink-soft dark:text-zinc-300">
             <span>{{ $experienceTitle }}</span>
             @if ($isCorrection)
                 <span aria-hidden="true" class="h-4 w-px bg-slate-300 dark:bg-zinc-600"></span>
-                <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-[#334155] dark:bg-zinc-700 dark:text-zinc-200">{{ __('Corrección') }}</span>
+                <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-ink-soft dark:bg-zinc-700 dark:text-zinc-200">{{ __('Corrección') }}</span>
             @endif
         </p>
     </header>
@@ -337,9 +337,9 @@ new #[Title('Editar experiencia')] class extends Component
                             <span>{{ __('Al menos una fotografía') }}</span>
                         </li>
                     </ul>
-                    <p class="mt-2 text-xs text-[#475569] dark:text-zinc-400">{{ __('Guardá cada sección antes de enviar: lo que no se guardó no se envía.') }}</p>
+                    <p class="mt-2 text-xs text-ink-soft dark:text-zinc-400">{{ __('Guardá cada sección antes de enviar: lo que no se guardó no se envía.') }}</p>
 
-                    <div class="mt-3 [--color-accent:#3156A3] [--color-accent-foreground:white]">
+                    <div class="mt-3">
                         <livewire:experience-form.submission
                             :experience-id="$experienceId"
                             :revision-id="$revisionId"
@@ -360,14 +360,14 @@ new #[Title('Editar experiencia')] class extends Component
                 :state="$contentComplete ? 'complete' : 'missing'"
             >
                 @if ($canEdit)
-                    <p class="mb-4 text-sm text-[#475569] dark:text-zinc-400">{{ __('Información general, material, trabajo y equipo, y resultado. Se guardan juntos con «Guardar cambios».') }}</p>
+                    <p class="mb-4 text-sm text-ink-soft dark:text-zinc-400">{{ __('Información general, material, trabajo y equipo, y resultado. Se guardan juntos con «Guardar cambios».') }}</p>
                     <livewire:experience-form.revision-content
                         :experience-id="$experienceId"
                         :revision-id="$revisionId"
                         :key="'revision-content-'.$revisionId"
                     />
                 @else
-                    <div role="note" class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm leading-relaxed text-[#334155] dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-300">
+                    <div role="note" class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm leading-relaxed text-ink-soft dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-300">
                         {{ __('Esta revisión ya no se puede editar: fue enviada a revisión o ya tiene una decisión de moderación.') }}
                     </div>
                 @endif
@@ -381,7 +381,7 @@ new #[Title('Editar experiencia')] class extends Component
                 :state="count($parameters) === 0 ? 'optional' : 'complete'"
                 dirty-target="parameters"
             >
-                <p class="mb-4 text-sm leading-relaxed text-[#334155] dark:text-zinc-300">{{ __('Agregá los parámetros que usaste (potencia, velocidad, frecuencia, etc.). Al guardar se reemplaza la lista completa.') }}</p>
+                <p class="mb-4 text-sm leading-relaxed text-ink-soft dark:text-zinc-300">{{ __('Agregá los parámetros que usaste (potencia, velocidad, frecuencia, etc.). Al guardar se reemplaza la lista completa.') }}</p>
             @if ($canEdit)
                 <form wire:submit="saveParameters" novalidate class="grid gap-5">
                     {{-- Solo los errores de esta sección: un error de Hatch no tiene que decir "parámetros". --}}
@@ -406,19 +406,19 @@ new #[Title('Editar experiencia')] class extends Component
                     />
 
                     <div class="flex justify-end">
-                        <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
+                        <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
                             {{ __('Guardar parámetros') }}
                         </flux:button>
                     </div>
                 </form>
             @elseif ($parameters === [])
-                <p class="text-sm text-[#64748b] dark:text-zinc-400">{{ __('Sin parámetros registrados.') }}</p>
+                <p class="text-sm text-ink-soft/80 dark:text-zinc-400">{{ __('Sin parámetros registrados.') }}</p>
             @else
                 <dl class="grid gap-2 text-sm">
                     @foreach ($parameters as $parameter)
                         <div class="flex min-w-0 flex-wrap gap-x-2 [overflow-wrap:anywhere]">
                             <dt class="font-semibold text-ink dark:text-zinc-100">{{ $parameter['name'] }}:</dt>
-                            <dd class="text-[#334155] dark:text-zinc-300">
+                            <dd class="text-ink-soft dark:text-zinc-300">
                                 @if ($parameter['value_type'] === 'boolean')
                                     {{ $parameter['value'] === '1' ? __('Sí') : __('No') }}
                                 @else
@@ -439,7 +439,7 @@ new #[Title('Editar experiencia')] class extends Component
                 :state="count($configurations) === 0 ? 'optional' : 'complete'"
                 dirty-target="configurations"
             >
-                <p class="mb-4 text-sm leading-relaxed text-[#334155] dark:text-zinc-300">{{ __('Cada configuración agrupa los parámetros de un relleno (por ejemplo, ángulo, interlineado o potencia). Al guardar se reemplazan todas las configuraciones.') }}</p>
+                <p class="mb-4 text-sm leading-relaxed text-ink-soft dark:text-zinc-300">{{ __('Cada configuración agrupa los parámetros de un relleno (por ejemplo, ángulo, interlineado o potencia). Al guardar se reemplazan todas las configuraciones.') }}</p>
             @if ($canEdit)
                 <form wire:submit="saveConfigurations" novalidate class="grid gap-5">
                     @if ($errors->hasAny(['configurations', 'configurations.*']))
@@ -461,13 +461,13 @@ new #[Title('Editar experiencia')] class extends Component
                     />
 
                     <div class="flex justify-end">
-                        <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
+                        <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
                             {{ __('Guardar configuraciones Hatch') }}
                         </flux:button>
                     </div>
                 </form>
             @elseif ($configurations === [])
-                <p class="text-sm text-[#64748b] dark:text-zinc-400">{{ __('Sin configuraciones Hatch registradas.') }}</p>
+                <p class="text-sm text-ink-soft/80 dark:text-zinc-400">{{ __('Sin configuraciones Hatch registradas.') }}</p>
             @else
                 <div class="grid gap-4 md:grid-cols-2">
                     @foreach ($configurations as $configuration)
@@ -478,17 +478,17 @@ new #[Title('Editar experiencia')] class extends Component
                             </h2>
 
                             @if ($configuration['observation'] !== '')
-                                <p class="mt-1 text-sm text-[#334155] dark:text-zinc-300">{{ $configuration['observation'] }}</p>
+                                <p class="mt-1 text-sm text-ink-soft dark:text-zinc-300">{{ $configuration['observation'] }}</p>
                             @endif
 
                             @if ($configuration['parameters'] === [])
-                                <p class="mt-2 text-sm text-[#64748b] dark:text-zinc-400">{{ __('Sin parámetros registrados.') }}</p>
+                                <p class="mt-2 text-sm text-ink-soft/80 dark:text-zinc-400">{{ __('Sin parámetros registrados.') }}</p>
                             @else
                                 <dl class="mt-2 grid gap-2 text-sm">
                                     @foreach ($configuration['parameters'] as $parameter)
                                         <div class="flex min-w-0 flex-wrap gap-x-2 [overflow-wrap:anywhere]">
                                             <dt class="font-semibold text-ink dark:text-zinc-100">{{ $parameter['name'] }}:</dt>
-                                            <dd class="text-[#334155] dark:text-zinc-300">
+                                            <dd class="text-ink-soft dark:text-zinc-300">
                                                 @if ($parameter['value_type'] === 'boolean')
                                                     {{ $parameter['value'] === '1' ? __('Sí') : __('No') }}
                                                 @else
@@ -514,9 +514,9 @@ new #[Title('Editar experiencia')] class extends Component
                 :state="$photoCount === 0 ? 'missing' : 'complete'"
                 class="scroll-mt-6 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)]"
             >
-                <p class="mb-4 text-sm leading-relaxed text-[#334155] dark:text-zinc-300">{{ __('Subí fotografías del resultado final. Cada foto se guarda en la revisión al subirla.') }}</p>
+                <p class="mb-4 text-sm leading-relaxed text-ink-soft dark:text-zinc-300">{{ __('Subí fotografías del resultado final. Cada foto se guarda en la revisión al subirla.') }}</p>
             @if ($canEdit && $experienceStatus === Experience::STATUS_REJECTED)
-                <p data-correction-photo-requirement class="mb-4 text-sm text-[#334155] dark:text-zinc-300">
+                <p data-correction-photo-requirement class="mb-4 text-sm text-ink-soft dark:text-zinc-300">
                     {{ __('Cargá al menos una fotografía válida antes de reenviar la corrección.') }}
                 </p>
             @endif

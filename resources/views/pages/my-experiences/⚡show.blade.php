@@ -162,11 +162,11 @@ new class extends Component
                 {{ __('Volver a mis experiencias') }}
             </a>
 
-            <h1 class="[overflow-wrap:anywhere] text-[1.75rem] font-bold leading-tight tracking-tight text-ink sm:text-[2rem] dark:text-zinc-100">
+            <h1 class="[overflow-wrap:anywhere] font-display text-[2.5rem] text-ink sm:text-[3.25rem] dark:text-zinc-100">
                 {{ $shown['title'] }}
             </h1>
 
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[#475569] dark:text-zinc-400">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-soft dark:text-zinc-400">
                 {{-- El estado general usa el envío de la revisión vigente. --}}
                 <span data-experience-status-label class="inline-flex items-center">
                     <span class="sr-only">{{ __('Estado de la experiencia:') }}</span>
@@ -217,9 +217,9 @@ new class extends Component
     @if ($isLatest)
         @php
             [$bannerClass, $bannerIcon, $bannerText] = match ($stateKey) {
-                'draft' => ['border-slate-200 bg-slate-50 text-[#334155] dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-200', 'pencil', __('Todavía no la enviaste a revisión. Revisá los datos y enviala cuando esté lista.')],
+                'draft' => ['border-slate-200 bg-slate-50 text-ink-soft dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-200', 'pencil', __('Todavía no la enviaste a revisión. Revisá los datos y enviala cuando esté lista.')],
                 'in_review' => ['border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100', 'clock', __('Moderación está revisando la versión :version. Mientras tanto no se puede editar; te avisamos cuando haya una decisión.', ['version' => $shown['version_number']])],
-                'correction' => ['border-slate-200 bg-slate-50 text-[#334155] dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-200', 'pencil-square', __('Estás preparando una corrección. Enviala a revisión cuando esté lista.')],
+                'correction' => ['border-slate-200 bg-slate-50 text-ink-soft dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-200', 'pencil-square', __('Estás preparando una corrección. Enviala a revisión cuando esté lista.')],
                 Experience::STATUS_REJECTED => ['border-red-200 bg-red-50 text-red-900 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-100', 'exclamation-circle', __('Moderación rechazó esta versión. Revisá el motivo en «Moderación de esta versión» y corregila.')],
                 Experience::STATUS_APPROVED => ['border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100', 'check-circle', __('Está publicada en la comunidad.')],
                 default => [null, null, null],
@@ -241,7 +241,7 @@ new class extends Component
                             data-action="version"
                             variant="primary"
                             icon="document-duplicate"
-                            class="min-h-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
+                            class="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
                         >
                             {{ __('Nueva versión') }}
                         </flux:button>
@@ -267,7 +267,7 @@ new class extends Component
     @endif
 
     @if (! $isLatest)
-        <div role="note" data-historical class="mb-4 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm leading-relaxed text-[#334155] dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-300">
+        <div role="note" data-historical class="mb-4 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm leading-relaxed text-ink-soft dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-300">
             <p>{{ __('Estás viendo una versión anterior. Es de solo lectura.') }}</p>
 
             <a
@@ -303,21 +303,21 @@ new class extends Component
         @if ($detail['can_create_correction'] && $shown['id'] === $correctionSourceRevisionId)
             <div id="corregir" class="scroll-mt-6 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)]">
                 <flux:modal.trigger name="confirm-experience-correction">
-                    <flux:button type="button" variant="primary" data-action="correct" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
+                    <flux:button type="button" variant="primary" data-action="correct" class="min-h-11 w-full sm:w-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
                         {{ __('Corregir') }}
                     </flux:button>
                 </flux:modal.trigger>
                 <flux:modal name="confirm-experience-correction" class="w-full max-w-md" data-correction-modal>
                     <div class="grid gap-4">
                         <flux:heading size="lg">{{ __('¿Crear una corrección?') }}</flux:heading>
-                        <p class="text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
+                        <p class="text-sm leading-relaxed text-ink-soft dark:text-zinc-300">
                             {{ __('Se creará una nueva revisión editable de esta experiencia. La revisión rechazada conservará sus datos, moderaciones y fotografías. Tendrás que cargar al menos una fotografía válida en la nueva revisión antes de reenviarla.') }}
                         </p>
                         <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
                             <flux:modal.close>
                                 <flux:button type="button" variant="ghost" class="min-h-11 w-full sm:w-auto">{{ __('Cancelar') }}</flux:button>
                             </flux:modal.close>
-                            <flux:button type="button" variant="primary" wire:click="createCorrection" wire:loading.attr="disabled" wire:target="createCorrection" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
+                            <flux:button type="button" variant="primary" wire:click="createCorrection" wire:loading.attr="disabled" wire:target="createCorrection" class="min-h-11 w-full sm:w-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
                                 {{ __('Confirmar corrección') }}
                             </flux:button>
                         </div>
@@ -340,7 +340,7 @@ new class extends Component
                 </flux:button>
 
                 @if (in_array($detail['experience']['status'], [Experience::STATUS_PENDING, Experience::STATUS_REJECTED], true))
-                    <div class="[--color-accent:#3156A3] [--color-accent-foreground:white]">
+                    <div class="">
                         <livewire:experience-form.submission
                             :experience-id="$experience"
                             :revision-id="$shown['id']"
@@ -370,7 +370,7 @@ new class extends Component
                 x-show="editing"
                 x-cloak
                 aria-labelledby="new-version-heading"
-                class="scroll-mt-6 rounded-xl border border-beam/50 bg-[#F7F4FD] p-4 sm:p-5 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)] dark:border-beam-200/40 dark:bg-zinc-900/60"
+                class="scroll-mt-6 rounded-xl border border-beam/50 bg-paper p-4 sm:p-5 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)] dark:border-beam-200/40 dark:bg-zinc-900/60"
             >
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <h2 id="new-version-heading" class="text-xl font-bold text-ink dark:text-zinc-100">
@@ -432,7 +432,7 @@ new class extends Component
                     </x-experience-form.step>
                 </div>
 
-                <p class="mt-3 text-sm text-[#475569] dark:text-zinc-400">{{ __('Cada paso tiene su botón para revisar los cambios, que pide confirmación antes de crear la versión.') }}</p>
+                <p class="mt-3 text-sm text-ink-soft dark:text-zinc-400">{{ __('Cada paso tiene su botón para revisar los cambios, que pide confirmación antes de crear la versión.') }}</p>
             </section>
 
             <p x-show="! editing && hasVersionDrafts()" x-cloak role="status" class="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100">

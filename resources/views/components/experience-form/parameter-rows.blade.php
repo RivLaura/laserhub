@@ -155,7 +155,7 @@
             </div>
         </fieldset>
     @empty
-        <p class="text-sm text-[#64748b] dark:text-zinc-400">
+        <p class="text-sm text-ink-soft/80 dark:text-zinc-400">
             {{ __('Todavía no agregaste parámetros.') }}
         </p>
     @endforelse
@@ -175,7 +175,7 @@
 
     @if ($addPreset)
         <div class="space-y-2">
-            <p class="text-sm text-[#475569] dark:text-zinc-300">Atajos para los parámetros que se pueden filtrar y comparar:</p>
+            <p class="text-sm text-ink-soft dark:text-zinc-300">Atajos para los parámetros que se pueden filtrar y comparar:</p>
             <div class="flex flex-wrap gap-2">
                 @foreach (\App\Support\LaserParameters\ParameterKind::cases() as $kind)
                     <flux:button

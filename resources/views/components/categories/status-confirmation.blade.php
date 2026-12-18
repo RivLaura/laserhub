@@ -24,7 +24,7 @@
     <div class="min-w-0 space-y-2">
         <flux:heading id="category-status-title" size="lg" class="pe-6 [overflow-wrap:anywhere]">{{ __('category-management.'.$key.'_prompt', ['name' => $name]) }}</flux:heading>
         <flux:text>{{ __('category-management.'.$key.'_warning') }}</flux:text>
-        <ul class="list-disc space-y-1 ps-5 text-sm text-[#475569] dark:text-zinc-400">
+        <ul class="list-disc space-y-1 ps-5 text-sm text-ink-soft dark:text-zinc-400">
             @foreach (__('category-management.'.$key.'_points') as $point)
                 <li>{{ $point }}</li>
             @endforeach

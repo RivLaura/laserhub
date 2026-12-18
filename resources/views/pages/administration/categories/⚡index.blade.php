@@ -287,11 +287,11 @@ new class extends Component
 <div class="w-full min-w-0 space-y-6">
     <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-            <h1 class="text-3xl font-bold tracking-tight text-ink sm:text-4xl dark:text-zinc-100">{{ __('category-management.title') }}</h1>
-            <p class="mt-2 text-base text-[#334155] dark:text-zinc-300">{{ __('category-management.intro') }}</p>
+            <h1 class="font-display text-[2.5rem] text-ink sm:text-[3.25rem] dark:text-zinc-100">{{ __('category-management.title') }}</h1>
+            <p class="mt-2 text-base text-ink-soft dark:text-zinc-300">{{ __('category-management.intro') }}</p>
         </div>
         @can('create', \App\Models\Category::class)
-            <flux:button variant="primary" icon="plus" wire:click="openCreate" class="min-h-11 w-full shrink-0 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam sm:w-auto dark:focus-visible:outline-beam-200">
+            <flux:button variant="primary" icon="plus" wire:click="openCreate" class="min-h-11 w-full shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam sm:w-auto dark:focus-visible:outline-beam-200">
                 {{ __('category-management.new') }}
             </flux:button>
         @endcan
@@ -315,7 +315,7 @@ new class extends Component
             @foreach ([
                 'total' => ['total_categories', 'tag', 'bg-blue-50 text-brand dark:bg-blue-950 dark:text-blue-200'],
                 'active' => ['active_filter', 'check', 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'],
-                'inactive' => ['inactive_filter', 'minus-circle', 'bg-violet-50 text-[#5B3293] dark:bg-violet-950 dark:text-violet-200'],
+                'inactive' => ['inactive_filter', 'minus-circle', 'bg-violet-50 text-ink dark:bg-violet-950 dark:text-violet-200'],
             ] as $key => [$label, $icon, $colors])
                 <div class="flex min-w-0 items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800">
                     <span class="grid size-12 shrink-0 place-items-center rounded-lg {{ $colors }}">
@@ -339,7 +339,7 @@ new class extends Component
                 @class([
                     'inline-flex min-h-11 items-center border-b-2 px-2 py-2 text-sm focus-visible:outline-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200',
                     'border-beam font-bold text-ink dark:border-beam-200 dark:text-zinc-100' => $filterType === $value,
-                    'border-transparent font-medium text-[#475569] hover:text-brand dark:text-zinc-300 dark:hover:text-blue-200' => $filterType !== $value,
+                    'border-transparent font-medium text-ink-soft hover:text-brand dark:text-zinc-300 dark:hover:text-blue-200' => $filterType !== $value,
                 ])
             >{{ __('category-management.'.$label) }}</button>
         @endforeach
@@ -367,7 +367,7 @@ new class extends Component
                 <flux:button wire:click="$refresh">{{ __('category-management.retry') }}</flux:button>
             </div>
         @elseif ($categories->isEmpty())
-            <p role="status" class="text-sm text-[#334155] dark:text-zinc-300">
+            <p role="status" class="text-sm text-ink-soft dark:text-zinc-300">
                 {{ __('category-management.'.$emptyMessage) }}
             </p>
             @if ($categories->currentPage() > 1)
@@ -388,7 +388,7 @@ new class extends Component
                     @foreach ($categories as $category)
                         <tr wire:key="category-row-{{ $category['id'] }}">
                             <th scope="row" class="py-3 pr-3 font-semibold [overflow-wrap:anywhere]">{{ $category['name'] }}</th>
-                            <td class="py-3 pe-3 align-top whitespace-pre-wrap text-[#334155] [overflow-wrap:anywhere] dark:text-zinc-300">{{ filled($category['description']) ? $category['description'] : __('category-management.no_description') }}</td>
+                            <td class="py-3 pe-3 align-top whitespace-pre-wrap text-ink-soft [overflow-wrap:anywhere] dark:text-zinc-300">{{ filled($category['description']) ? $category['description'] : __('category-management.no_description') }}</td>
                             <td class="py-3">
                                 <x-categories.type-badge :type="$category['type']" />
                             </td>
@@ -406,7 +406,7 @@ new class extends Component
                 @foreach ($categories as $category)
                     <li wire:key="category-card-{{ $category['id'] }}" class="space-y-2 py-3">
                         <p class="font-semibold [overflow-wrap:anywhere]">{{ $category['name'] }}</p>
-                        <p class="whitespace-pre-wrap text-sm text-[#334155] [overflow-wrap:anywhere] dark:text-zinc-300">{{ filled($category['description']) ? $category['description'] : __('category-management.no_description') }}</p>
+                        <p class="whitespace-pre-wrap text-sm text-ink-soft [overflow-wrap:anywhere] dark:text-zinc-300">{{ filled($category['description']) ? $category['description'] : __('category-management.no_description') }}</p>
                         <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
                             <div class="flex flex-wrap items-center gap-3">
                                 <x-categories.type-badge :type="$category['type']" />
@@ -441,7 +441,7 @@ new class extends Component
                 <flux:modal.close>
                     <flux:button type="button">{{ __('category-management.cancel') }}</flux:button>
                 </flux:modal.close>
-                <flux:button type="submit" variant="primary" icon="plus" wire:loading.attr="disabled" wire:target="createCategory" class="[--color-accent:#3156A3] [--color-accent-foreground:white]">{{ __('category-management.create') }}</flux:button>
+                <flux:button type="submit" variant="primary" icon="plus" wire:loading.attr="disabled" wire:target="createCategory" class="">{{ __('category-management.create') }}</flux:button>
             </div>
         </form>
     </flux:modal>
@@ -458,7 +458,7 @@ new class extends Component
                     <flux:modal.close>
                         <flux:button type="button">{{ __('category-management.cancel') }}</flux:button>
                     </flux:modal.close>
-                    <flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="editCategory" class="[--color-accent:#3156A3] [--color-accent-foreground:white]">{{ __('category-management.save') }}</flux:button>
+                    <flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="editCategory" class="">{{ __('category-management.save') }}</flux:button>
                 </div>
             </form>
         @endif

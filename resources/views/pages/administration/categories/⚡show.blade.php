@@ -281,9 +281,9 @@ new class extends Component
 
         <header class="space-y-2">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <h1 class="min-w-0 text-3xl font-bold tracking-tight text-ink [overflow-wrap:anywhere] sm:text-4xl dark:text-zinc-100">{{ $category['name'] }}</h1>
+                <h1 class="min-w-0 font-display text-[2.5rem] text-ink sm:text-[3.25rem] [overflow-wrap:anywhere] sm:text-4xl dark:text-zinc-100">{{ $category['name'] }}</h1>
                 @if ($canUpdate)
-                    <flux:button wire:click="openEdit" variant="primary" icon="pencil" class="min-h-11 shrink-0 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">{{ __('category-management.edit') }}</flux:button>
+                    <flux:button wire:click="openEdit" variant="primary" icon="pencil" class="min-h-11 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">{{ __('category-management.edit') }}</flux:button>
                 @endif
             </div>
             @error('active')
@@ -298,15 +298,15 @@ new class extends Component
             </h2>
             <dl class="grid gap-4 text-sm sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
                 <div class="min-w-0">
-                    <dt class="text-[#475569] dark:text-zinc-400">{{ __('category-management.name') }}</dt>
+                    <dt class="text-ink-soft dark:text-zinc-400">{{ __('category-management.name') }}</dt>
                     <dd class="mt-1 font-semibold text-ink [overflow-wrap:anywhere] dark:text-zinc-100">{{ $category['name'] }}</dd>
                 </div>
                 <div>
-                    <dt class="text-[#475569] dark:text-zinc-400">{{ __('category-management.type') }}</dt>
+                    <dt class="text-ink-soft dark:text-zinc-400">{{ __('category-management.type') }}</dt>
                     <dd class="mt-1"><x-categories.type-badge :type="$category['type']" /></dd>
                 </div>
                 <div>
-                    <dt class="text-[#475569] dark:text-zinc-400">{{ __('category-management.state') }}</dt>
+                    <dt class="text-ink-soft dark:text-zinc-400">{{ __('category-management.state') }}</dt>
                     <dd class="mt-0.5">
                         <x-categories.status-switch
                             :category="$category"
@@ -316,8 +316,8 @@ new class extends Component
                     </dd>
                 </div>
                 <div class="border-t border-slate-200 pt-3 sm:col-span-3 dark:border-zinc-700">
-                    <dt class="text-[#475569] dark:text-zinc-400">{{ __('category-management.description') }}</dt>
-                    <dd class="mt-1 whitespace-pre-wrap text-[#334155] [overflow-wrap:anywhere] dark:text-zinc-300">{{ filled($category['description']) ? $category['description'] : __('category-management.no_description') }}</dd>
+                    <dt class="text-ink-soft dark:text-zinc-400">{{ __('category-management.description') }}</dt>
+                    <dd class="mt-1 whitespace-pre-wrap text-ink-soft [overflow-wrap:anywhere] dark:text-zinc-300">{{ filled($category['description']) ? $category['description'] : __('category-management.no_description') }}</dd>
                 </div>
             </dl>
         </section>
@@ -327,20 +327,20 @@ new class extends Component
                 <h2 id="existing-associations" class="flex flex-wrap items-center gap-2 text-lg font-bold text-ink dark:text-zinc-100">
                     <flux:icon.link class="size-5 shrink-0 text-beam-700 dark:text-beam-200" aria-hidden="true" />
                     {{ __('category-management.associated_by_type.'.$category['type']) }}
-                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-[#475569] dark:bg-zinc-700 dark:text-zinc-300" aria-label="{{ count($associations) }}">{{ count($associations) }}</span>
+                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-ink-soft dark:bg-zinc-700 dark:text-zinc-300" aria-label="{{ count($associations) }}">{{ count($associations) }}</span>
                     <span class="sr-only">{{ __('category-management.existing_associations') }}</span>
                 </h2>
                 @if ($associations === [])
-                    <p class="rounded-lg border border-dashed border-slate-300 p-4 text-center text-sm text-[#475569] dark:border-zinc-600 dark:text-zinc-300">{{ __('category-management.no_associations') }}</p>
+                    <p class="rounded-lg border border-dashed border-slate-300 p-4 text-center text-sm text-ink-soft dark:border-zinc-600 dark:text-zinc-300">{{ __('category-management.no_associations') }}</p>
                 @else
                     <ul class="divide-y divide-slate-200 dark:divide-zinc-700">
                         @foreach ($associations as $association)
                             <li wire:key="association-{{ $association['id'] }}" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-sm">
                                 <span class="inline-flex min-w-0 items-center gap-2 font-medium [overflow-wrap:anywhere]">
                                     @if ($category['type'] === 'material')
-                                        <flux:icon.cube class="size-4 shrink-0 text-[#475569] dark:text-zinc-400" aria-hidden="true" />
+                                        <flux:icon.cube class="size-4 shrink-0 text-ink-soft dark:text-zinc-400" aria-hidden="true" />
                                     @else
-                                        <flux:icon.wrench class="size-4 shrink-0 text-[#475569] dark:text-zinc-400" aria-hidden="true" />
+                                        <flux:icon.wrench class="size-4 shrink-0 text-ink-soft dark:text-zinc-400" aria-hidden="true" />
                                     @endif
                                     {{ $association['name'] }}
                                 </span>
@@ -376,9 +376,9 @@ new class extends Component
                 @elseif ($candidates)
                     <form wire:submit="addAssociations" class="space-y-4">
                         @if ($candidates->isEmpty())
-                            <p role="status" class="rounded-lg border border-dashed border-slate-300 p-4 text-center text-sm text-[#475569] dark:border-zinc-600 dark:text-zinc-300">{{ __('category-management.'.($candidates->total() > 0 ? 'page_empty' : 'no_candidates')) }}</p>
+                            <p role="status" class="rounded-lg border border-dashed border-slate-300 p-4 text-center text-sm text-ink-soft dark:border-zinc-600 dark:text-zinc-300">{{ __('category-management.'.($candidates->total() > 0 ? 'page_empty' : 'no_candidates')) }}</p>
                         @else
-                            <p id="candidate-instructions" class="text-sm text-[#475569] dark:text-zinc-400">
+                            <p id="candidate-instructions" class="text-sm text-ink-soft dark:text-zinc-400">
                                 {{ __('category-management.candidate_instructions.'.$category['type']) }}
                             </p>
                             <fieldset class="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2" aria-labelledby="available-associations" aria-describedby="candidate-instructions">
@@ -391,7 +391,7 @@ new class extends Component
                             </fieldset>
                         @endif
                         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-zinc-700">
-                            <p role="status" class="text-sm text-[#475569] dark:text-zinc-400" data-selection-count="{{ $selectedCount }}">
+                            <p role="status" class="text-sm text-ink-soft dark:text-zinc-400" data-selection-count="{{ $selectedCount }}">
                                 {{ $selectedCount === 0 ? __('category-management.selection_none') : trans_choice('category-management.selection_some', $selectedCount, ['count' => $selectedCount]) }}
                                 <span class="block text-xs">{{ __('category-management.selection_max', ['max' => 100]) }}</span>
                             </p>
@@ -399,7 +399,7 @@ new class extends Component
                                 @if ($selectedCount > 0)
                                     <flux:button type="button" variant="ghost" wire:click="clearSelection" class="min-h-11">{{ __('category-management.clear_selection') }}</flux:button>
                                 @endif
-                                <flux:button type="submit" variant="primary" icon="plus" :disabled="$selectedCount === 0 || $selectedCount > 100" wire:loading.attr="disabled" wire:target="addAssociations,selectedIds" class="min-h-11 [--color-accent:#3156A3] [--color-accent-foreground:white]">
+                                <flux:button type="submit" variant="primary" icon="plus" :disabled="$selectedCount === 0 || $selectedCount > 100" wire:loading.attr="disabled" wire:target="addAssociations,selectedIds" class="min-h-11">
                                     {{ $selectedCount > 0 ? __('category-management.add_count', ['count' => $selectedCount]) : __('category-management.add') }}
                                 </flux:button>
                             </div>
@@ -429,7 +429,7 @@ new class extends Component
                     <flux:modal.close>
                         <flux:button type="button">{{ __('category-management.cancel') }}</flux:button>
                     </flux:modal.close>
-                    <flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="editCategory" class="[--color-accent:#3156A3] [--color-accent-foreground:white]">{{ __('category-management.save') }}</flux:button>
+                    <flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="editCategory" class="">{{ __('category-management.save') }}</flux:button>
                 </div>
             </form>
         </flux:modal>

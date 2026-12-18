@@ -6,84 +6,74 @@
     @include('partials.title', ['pageTitle' => $pageTitle])
     @include('partials.icons')
     <style>
+        /* Sin Vite a propósito: la página tiene que verse aunque falle la compilación de assets. */
         body {
             margin: 0;
-            background: #F5F7FB;
-            color: #172554;
-            font: 1rem/1.5 system-ui, sans-serif;
+            background: #E5E8E6;
+            color: #1B2A4A;
+            font: 1.0625rem/1.6 system-ui, sans-serif;
         }
-
         .error-page {
             box-sizing: border-box;
             display: grid;
-            place-items: center;
+            align-content: center;
             min-height: 100vh;
-            padding: clamp(1rem, 5vw, 3rem);
+            max-width: 44rem;
+            margin: 0 auto;
+            padding: clamp(1.25rem, 6vw, 3rem);
         }
-
-        .error-content {
-            box-sizing: border-box;
-            width: 100%;
-            max-width: 38rem;
-            border: 1px solid #E2E8F0;
-            border-radius: 1rem;
-            background: linear-gradient(100deg, #3156A3, #8050C7) top / 100% 0.375rem no-repeat #FFFFFF;
-            padding: clamp(1.5rem, 6vw, 3rem);
-            text-align: center;
-        }
-
         .error-brand {
             display: flex;
-            flex-wrap: wrap;
             align-items: center;
-            justify-content: center;
-            gap: 0.5rem;
+            gap: 0.625rem;
+            margin-bottom: 2.5rem;
+            border-bottom: 2px solid #1B2A4A;
+            padding-bottom: 1rem;
             font-weight: 700;
         }
-
         .error-brand img {
+            width: 2rem;
+            height: 2rem;
             object-fit: contain;
+            filter: brightness(0);
         }
-
         .error-code {
-            margin: 1.5rem 0 0.5rem;
-            color: #3156A3;
-            font-size: clamp(3rem, 12vw, 5rem);
-            font-weight: 800;
-            line-height: 1;
-        }
-
-        h1 {
             margin: 0;
-            font-size: clamp(1.5rem, 5vw, 2rem);
-            line-height: 1.2;
+            color: #4A5568;
+            font-size: 1rem;
+            font-variant-numeric: tabular-nums;
         }
-
+        .error-code::before {
+            content: "Error ";
+        }
+        h1 {
+            margin: 0.25rem 0 0;
+            font-size: clamp(2rem, 7vw, 3rem);
+            line-height: 1.05;
+            letter-spacing: -0.02em;
+        }
         .error-message {
-            margin: 0.75rem 0 1.5rem;
-            color: #475569;
+            margin: 0.75rem 0 2rem;
+            max-width: 32rem;
+            color: #4A5568;
         }
-
         .error-home {
             box-sizing: border-box;
             display: inline-flex;
             align-items: center;
-            justify-content: center;
-            min-height: 2.75rem;
-            border-radius: 0.5rem;
-            background: #3156A3;
+            min-height: 3rem;
+            border-radius: 2px;
+            background: #1B2A4A;
             color: #FFFFFF;
             padding: 0.625rem 1.25rem;
-            font-weight: 600;
+            font-weight: 700;
             text-decoration: none;
         }
-
         .error-home:hover {
-            background: #172554;
+            background: #24479A;
         }
-
         .error-home:focus-visible {
-            outline: 2px solid #8050C7;
+            outline: 2px solid #1F5ACB;
             outline-offset: 3px;
         }
     </style>

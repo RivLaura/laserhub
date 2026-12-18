@@ -1,6 +1,6 @@
 <header class="space-y-2">
-    <h1 class="text-3xl font-bold tracking-tight text-ink sm:text-4xl dark:text-zinc-100">{{ __('administration.experiences.review_title') }}</h1>
-    <p class="text-base text-[#334155] dark:text-zinc-300">{{ __('administration.experiences.review_description') }}</p>
+    <h1 class="font-display text-[2.5rem] text-ink sm:text-[3.25rem] dark:text-zinc-100">{{ __('administration.experiences.review_title') }}</h1>
+    <p class="text-base text-ink-soft dark:text-zinc-300">{{ __('administration.experiences.review_description') }}</p>
 </header>
 
 @if ($totals !== null)
@@ -35,7 +35,7 @@
                 @class([
                     'inline-flex min-h-11 items-center border-b-2 px-2 py-2 text-sm focus-visible:outline-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200',
                     'border-beam font-bold text-ink dark:border-beam-200 dark:text-zinc-100' => $activeRoute === $route,
-                    'border-transparent font-medium text-[#475569] hover:text-brand dark:text-zinc-300 dark:hover:text-blue-200' => $activeRoute !== $route,
+                    'border-transparent font-medium text-ink-soft hover:text-brand dark:text-zinc-300 dark:hover:text-blue-200' => $activeRoute !== $route,
                 ])
             >
                 {{ __('administration.experiences.'.$label) }}

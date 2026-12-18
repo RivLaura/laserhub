@@ -5,7 +5,7 @@
         data-test="sidebar-menu-button"
         class="flex items-center gap-2 rounded-lg p-1.5 text-start transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:hover:bg-zinc-800"
     >
-        <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-white">
+        <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-paper text-ink ring-1 ring-ink/20">
             <flux:icon.user variant="solid" class="size-5" aria-hidden="true" />
         </span>
 
@@ -13,12 +13,12 @@
             {{ auth()->user()->name }}
         </span>
 
-        <flux:icon.chevron-down class="size-4 shrink-0 text-[#64748b] dark:text-zinc-400" aria-hidden="true" />
+        <flux:icon.chevron-down class="size-4 shrink-0 text-ink-soft/80 dark:text-zinc-400" aria-hidden="true" />
     </button>
 
     <flux:menu class="w-56">
         <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
-            <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-white">
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-paper text-ink ring-1 ring-ink/20">
                 <flux:icon.user variant="solid" class="size-5" aria-hidden="true" />
             </span>
 
