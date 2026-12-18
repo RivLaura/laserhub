@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '../../vendor/livewire/flux/dist/flux.css';
+@import '@fontsource-variable/archivo/wdth.css';
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -9,7 +10,34 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    /*
+     * Identidad visual (rediseño "hoja de parámetros"): una sola familia, Archivo, en dos anchos.
+     * Los títulos van en ancho semicondensado, como las leyendas de un panel de máquina; el texto
+     * corrido en ancho normal. Los valores numéricos usan cifras tabulares.
+     */
+    --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+
+    /* Paleta de marca. Los nombres describen el papel del color, no su tono. */
+    --color-ink: #172554;        /* tinta: títulos y texto fuerte */
+    --color-brand: #3156A3;      /* azul del logo: acciones y enlaces */
+    --color-brand-700: #263F7A;  /* azul oscuro: hover de acciones */
+    --color-brand-50: #EEF2FB;
+    --color-brand-300: #93C5FD;  /* enlaces en modo oscuro */
+    --color-beam: #8050C7;       /* haz: foco del teclado y el único acento */
+    --color-beam-50: #F5F3FC;
+    --color-beam-100: #EDE7FA;
+    --color-beam-200: #C4B5FD;
+    --color-beam-700: #6838AA;
+    --color-beam-800: #4C2889;
+    --color-paper: #F3F4F7;      /* fondo de página: gris frío, sin tinte lavanda */
+    --color-rule: #DCE0E8;       /* filetes y bordes */
+
+    /* Tonos de quemado sobre madera: solo para la matriz de prueba de la portada. */
+    --color-burn-0: #EADBC2;
+    --color-burn-1: #D9BF97;
+    --color-burn-2: #B98C5E;
+    --color-burn-3: #8A5A35;
+    --color-burn-4: #4E3020;
 
     --color-zinc-50: #fafafa;
     --color-zinc-100: #f5f5f5;
@@ -23,16 +51,17 @@
     --color-zinc-900: #171717;
     --color-zinc-950: #0a0a0a;
 
-    --color-accent: var(--color-neutral-800);
-    --color-accent-content: var(--color-neutral-800);
+    /* Flux usa el acento para botones primarios, casillas y anillos de foco. */
+    --color-accent: var(--color-brand);
+    --color-accent-content: var(--color-brand);
     --color-accent-foreground: var(--color-white);
 }
 
 @layer theme {
     .dark {
-        --color-accent: var(--color-white);
-        --color-accent-content: var(--color-white);
-        --color-accent-foreground: var(--color-neutral-800);
+        --color-accent: var(--color-brand-300);
+        --color-accent-content: var(--color-brand-300);
+        --color-accent-foreground: var(--color-ink);
     }
 }
 
@@ -49,6 +78,20 @@
 
 [data-flux-field]:not(ui-radio, ui-checkbox) {
     @apply grid gap-2;
+}
+
+/* Títulos: Archivo semicondensado y algo más apretado que el texto. */
+@utility font-display {
+    font-family: var(--font-sans);
+    font-stretch: 87.5%;
+    letter-spacing: -0.015em;
+}
+
+@layer base {
+    h1, h2, h3 {
+        font-family: var(--font-sans);
+        font-stretch: 87.5%;
+    }
 }
 
 [data-flux-label] {

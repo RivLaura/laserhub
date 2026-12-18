@@ -156,13 +156,13 @@ new class extends Component
             <a
                 href="{{ route('my-experiences.index') }}"
                 wire:navigate
-                class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-[#3156A3] hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd] dark:hover:text-[#c4b5fd]"
+                class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand hover:text-beam focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-brand-300 dark:hover:text-beam-200"
             >
                 <flux:icon.arrow-left class="size-4" aria-hidden="true" />
                 {{ __('Volver a mis experiencias') }}
             </a>
 
-            <h1 class="[overflow-wrap:anywhere] text-[1.75rem] font-bold leading-tight tracking-tight text-[#172554] sm:text-[2rem] dark:text-zinc-100">
+            <h1 class="[overflow-wrap:anywhere] text-[1.75rem] font-bold leading-tight tracking-tight text-ink sm:text-[2rem] dark:text-zinc-100">
                 {{ $shown['title'] }}
             </h1>
 
@@ -198,7 +198,7 @@ new class extends Component
             @if ($tags !== [])
                 <ul role="list" class="flex flex-wrap gap-2" aria-label="{{ __('Resumen de la experiencia') }}">
                     @foreach ($tags as $tag)
-                        <li class="rounded-full bg-[#EDE7FA] px-3 py-1 text-sm font-semibold text-[#4C2889] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]">{{ $tag }}</li>
+                        <li class="rounded-full bg-beam-100 px-3 py-1 text-sm font-semibold text-beam-800 dark:bg-beam/25 dark:text-beam-200">{{ $tag }}</li>
                     @endforeach
                 </ul>
             @endif
@@ -231,7 +231,7 @@ new class extends Component
                 <flux:icon :name="$bannerIcon" class="size-5 shrink-0" aria-hidden="true" />
                 <p class="min-w-0 flex-1">{{ $bannerText }}</p>
                 @if ($stateKey === Experience::STATUS_APPROVED)
-                    <a href="{{ route('community.experiences.show', $experience) }}" wire:navigate class="inline-flex min-h-9 items-center font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                    <a href="{{ route('community.experiences.show', $experience) }}" wire:navigate class="inline-flex min-h-9 items-center font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam">
                         {{ __('Ver en la comunidad') }}
                     </a>
                     @if ($detail['can_start_new_revision'])
@@ -241,7 +241,7 @@ new class extends Component
                             data-action="version"
                             variant="primary"
                             icon="document-duplicate"
-                            class="min-h-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+                            class="min-h-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
                         >
                             {{ __('Nueva versión') }}
                         </flux:button>
@@ -258,7 +258,7 @@ new class extends Component
             data-notice="{{ $submissionNotice }}"
             x-data
             x-init="$nextTick(() => $el.focus())"
-            class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100"
+            class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100"
         >
             {{ $submissionNotice === 'resubmitted'
                 ? __('La corrección se reenvió a revisión. Te avisamos cuando tenga una decisión de moderación.')
@@ -273,7 +273,7 @@ new class extends Component
             <a
                 href="{{ route('my-experiences.show', ['experience' => $experience]) }}"
                 data-latest-link
-                class="mt-2 inline-flex min-h-11 items-center font-semibold text-[#3156A3] underline-offset-2 hover:text-[#8050C7] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd] dark:hover:text-[#c4b5fd]"
+                class="mt-2 inline-flex min-h-11 items-center font-semibold text-brand underline-offset-2 hover:text-beam hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-brand-300 dark:hover:text-beam-200"
             >
                 {{ __('Ir a la versión vigente') }}
             </a>
@@ -303,7 +303,7 @@ new class extends Component
         @if ($detail['can_create_correction'] && $shown['id'] === $correctionSourceRevisionId)
             <div id="corregir" class="scroll-mt-6 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)]">
                 <flux:modal.trigger name="confirm-experience-correction">
-                    <flux:button type="button" variant="primary" data-action="correct" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]">
+                    <flux:button type="button" variant="primary" data-action="correct" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
                         {{ __('Corregir') }}
                     </flux:button>
                 </flux:modal.trigger>
@@ -317,7 +317,7 @@ new class extends Component
                             <flux:modal.close>
                                 <flux:button type="button" variant="ghost" class="min-h-11 w-full sm:w-auto">{{ __('Cancelar') }}</flux:button>
                             </flux:modal.close>
-                            <flux:button type="button" variant="primary" wire:click="createCorrection" wire:loading.attr="disabled" wire:target="createCorrection" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]">
+                            <flux:button type="button" variant="primary" wire:click="createCorrection" wire:loading.attr="disabled" wire:target="createCorrection" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
                                 {{ __('Confirmar corrección') }}
                             </flux:button>
                         </div>
@@ -370,10 +370,10 @@ new class extends Component
                 x-show="editing"
                 x-cloak
                 aria-labelledby="new-version-heading"
-                class="scroll-mt-6 rounded-xl border border-[#8050C7]/50 bg-[#F7F4FD] p-4 sm:p-5 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)] dark:border-[#C4B5FD]/40 dark:bg-zinc-900/60"
+                class="scroll-mt-6 rounded-xl border border-beam/50 bg-[#F7F4FD] p-4 sm:p-5 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)] dark:border-beam-200/40 dark:bg-zinc-900/60"
             >
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                    <h2 id="new-version-heading" class="text-xl font-bold text-[#172554] dark:text-zinc-100">
+                    <h2 id="new-version-heading" class="text-xl font-bold text-ink dark:text-zinc-100">
                         {{ __('Preparar la versión :version', ['version' => $nextVersion]) }}
                     </h2>
                     <flux:button type="button" variant="ghost" x-on:click="editing = false; history.replaceState(null, '', window.location.pathname + window.location.search)" class="min-h-10">

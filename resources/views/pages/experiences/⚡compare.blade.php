@@ -78,11 +78,11 @@ new class extends Component
 
 <section class="mx-auto w-full max-w-[100rem] space-y-5 px-3 py-5 sm:px-6 sm:py-6" aria-labelledby="compare-heading">
     <header class="space-y-2">
-        <a href="{{ route('community.experiences.index') }}" wire:navigate class="inline-flex items-center gap-1 text-sm font-semibold text-[#3156A3] hover:underline dark:text-[#93c5fd]">
+        <a href="{{ route('community.experiences.index') }}" wire:navigate class="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline dark:text-brand-300">
             <flux:icon.arrow-left class="size-4" aria-hidden="true" />
             Volver al explorador
         </a>
-        <h1 id="compare-heading" class="text-3xl font-bold tracking-tight text-[#172554] sm:text-4xl dark:text-zinc-100">
+        <h1 id="compare-heading" class="text-3xl font-bold tracking-tight text-ink sm:text-4xl dark:text-zinc-100">
             Comparar experiencias
         </h1>
         <p class="text-lg text-[#334155] dark:text-zinc-300">
@@ -106,7 +106,7 @@ new class extends Component
             </p>
         @endif
 
-        <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-800">
+        <div class="overflow-x-auto rounded-[10px] border border-rule bg-white dark:border-zinc-700 dark:bg-zinc-800">
             <table class="w-full min-w-[40rem] border-collapse text-left text-sm">
                 <caption class="sr-only">Comparación de {{ count($comparison['experiences']) }} experiencias</caption>
                 <thead>
@@ -114,7 +114,7 @@ new class extends Component
                         <th scope="col" class="w-48 p-3 text-xs font-semibold uppercase tracking-wide text-[#64748b] dark:text-zinc-400">Dato</th>
                         @foreach ($comparison['experiences'] as $experience)
                             <th scope="col" class="p-3 align-top">
-                                <a href="{{ route('community.experiences.show', $experience['id']) }}" wire:navigate class="text-base font-bold text-[#172554] hover:underline dark:text-zinc-100">
+                                <a href="{{ route('community.experiences.show', $experience['id']) }}" wire:navigate class="text-base font-bold text-ink hover:underline dark:text-zinc-100">
                                     {{ $experience['title'] }}
                                 </a>
                                 @if ($experience['author'])
@@ -129,7 +129,7 @@ new class extends Component
                     @continue($section['rows'] === [])
                     <tbody>
                         <tr>
-                            <th scope="colgroup" colspan="{{ count($comparison['experiences']) + 1 }}" class="bg-slate-50 px-3 py-2 text-sm font-bold text-[#6838AA] dark:bg-zinc-900 dark:text-[#C4B5FD]">
+                            <th scope="colgroup" colspan="{{ count($comparison['experiences']) + 1 }}" class="bg-slate-50 px-3 py-2 text-sm font-bold text-beam-700 dark:bg-zinc-900 dark:text-beam-200">
                                 {{ $section['title'] }}
                             </th>
                         </tr>
@@ -142,7 +142,7 @@ new class extends Component
                                     @endif
                                 </th>
                                 @foreach ($row['cells'] as $cell)
-                                    <td class="p-3 align-top text-[#172554] [overflow-wrap:anywhere] dark:text-zinc-100">
+                                    <td class="p-3 align-top text-ink [overflow-wrap:anywhere] dark:text-zinc-100">
                                         @forelse ($cell as $value)
                                             <span class="block">{{ $value }}</span>
                                         @empty

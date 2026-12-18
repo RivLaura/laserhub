@@ -362,7 +362,7 @@ new class extends Component
                     '/\[(E[1-9][0-9]*)\]/',
                     fn (array $match): string => isset($anchors[$match[1]])
                         ? sprintf(
-                            '<a href="#%s" class="font-medium text-[#3156a3] underline decoration-dotted underline-offset-2 hover:decoration-solid dark:text-[#c4b5fd]" data-assistant-citation="%s">[%s]</a>',
+                            '<a href="#%s" class="font-medium text-brand underline decoration-dotted underline-offset-2 hover:decoration-solid dark:text-beam-200" data-assistant-citation="%s">[%s]</a>',
                             e($anchors[$match[1]]), e($match[1]), e($match[1]),
                         )
                         : $match[0],
@@ -441,13 +441,13 @@ new class extends Component
         role="dialog"
         aria-label="Asistente IA"
         id="assistant-panel"
-        class="assistant-panel flex h-[calc(100dvh-7rem)] w-[calc(100vw-2rem)] origin-bottom-right flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white text-[#172554] sm:h-[640px] sm:max-h-[calc(100dvh-8rem)] sm:w-[420px] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
+        class="assistant-panel flex h-[calc(100dvh-7rem)] w-[calc(100vw-2rem)] origin-bottom-right flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white text-ink sm:h-[640px] sm:max-h-[calc(100dvh-8rem)] sm:w-[420px] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
 
         {{-- Cabecera --}}
         <div class="flex shrink-0 items-center gap-3 border-b border-zinc-100 bg-zinc-50 px-4 py-3 dark:border-zinc-700 dark:bg-zinc-800">
             @include('partials.assistant-avatar', ['class' => 'size-9 shrink-0', 'id' => 'header'])
             <div class="min-w-0 flex-1">
-                <h2 class="font-semibold text-[#172554] dark:text-zinc-100">Asistente Láser</h2>
+                <h2 class="font-semibold text-ink dark:text-zinc-100">Asistente Láser</h2>
                 <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">Prioriza experiencias de la comunidad</p>
             </div>
             <button type="button" wire:click="clearChat" wire:loading.attr="disabled" wire:target="clearChat" class="text-sm font-medium text-zinc-500 hover:text-zinc-700 disabled:opacity-50 dark:text-zinc-400 dark:hover:text-zinc-200" data-assistant-clear>Limpiar</button>
@@ -475,13 +475,13 @@ new class extends Component
             x-on:chat-updated.window="setTimeout(() => $el.scrollTop = $el.lastElementChild.offsetTop - 12, 50)">
             {{-- SCRUM-195: bienvenida como primer mensaje del asistente. --}}
             <div class="chat-enter flex justify-start" data-assistant-message="welcome">
-                <div class="max-w-[90%] rounded-2xl rounded-bl-md bg-zinc-100 px-4 py-3 text-[#172554] dark:bg-zinc-800 dark:text-zinc-100">{{ $this->welcome() }}</div>
+                <div class="max-w-[90%] rounded-2xl rounded-bl-md bg-zinc-100 px-4 py-3 text-ink dark:bg-zinc-800 dark:text-zinc-100">{{ $this->welcome() }}</div>
             </div>
 
             @foreach ($messages as $index => $message)
                 @if ($message['role'] === 'user')
                     <div class="chat-enter flex justify-end" wire:key="assistant-message-{{ $index }}" data-assistant-message="user">
-                        <div class="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-[#3156a3] px-4 py-3 text-white">{{ $message['content'] }}</div>
+                        <div class="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand px-4 py-3 text-white">{{ $message['content'] }}</div>
                     </div>
                 @else
                     {{--
@@ -519,7 +519,7 @@ new class extends Component
                         };
                     @endphp
                     <div class="chat-enter flex justify-start" wire:key="assistant-message-{{ $index }}" data-assistant-message="assistant">
-                        <article class="w-full overflow-hidden rounded-2xl rounded-bl-md bg-zinc-100 text-[#172554] dark:bg-zinc-800 dark:text-zinc-100"
+                        <article class="w-full overflow-hidden rounded-2xl rounded-bl-md bg-zinc-100 text-ink dark:bg-zinc-800 dark:text-zinc-100"
                             data-status="{{ $result['status'] }}" data-origin="{{ $result['origin'] }}" @if ($result['degraded']) data-degraded @endif
                             aria-label="Respuesta del asistente">
                             {{-- Banda de estado: título por status + notice del backend, siempre visible y siempre primero. --}}
@@ -560,13 +560,13 @@ new class extends Component
                                 <div class="m-3 space-y-3 rounded-xl border-2 border-indigo-200 bg-white p-3 dark:border-indigo-800/60 dark:bg-zinc-900/60" data-assistant-block="clarification">
                                     @foreach ($clarification['questions'] as $clarificationQuestion)
                                         <div data-assistant-clarification="{{ $clarificationQuestion['slot'] }}">
-                                            <p class="font-medium text-[#172554] dark:text-zinc-100">{{ $clarificationQuestion['text'] }}</p>
+                                            <p class="font-medium text-ink dark:text-zinc-100">{{ $clarificationQuestion['text'] }}</p>
                                             @if ($isLastMessage && $pendingQuestion === null && ($clarificationQuestion['options'] ?? []) !== [])
                                                 <div class="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Opciones de respuesta">
                                                     @foreach ($clarificationQuestion['options'] as $option)
                                                         <button type="button"
                                                             x-on:click="$wire.question = ($wire.question ? $wire.question + ', ' : '') + @js($option); $nextTick(() => $refs.question?.focus())"
-                                                            class="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs text-indigo-900 transition-colors hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050c7] dark:border-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-100 dark:hover:bg-indigo-900/60"
+                                                            class="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs text-indigo-900 transition-colors hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:border-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-100 dark:hover:bg-indigo-900/60"
                                                             data-assistant-option>{{ $option }}</button>
                                                     @endforeach
                                                 </div>
@@ -620,7 +620,7 @@ new class extends Component
                                             <span>{{ $result['orientation_label'] }}</span>
                                         </p>
                                     @endif
-                                    <div class="text-[#172554] dark:text-zinc-100" data-assistant-answer-text>{!! $this->citedAnswerHtml($result['answer'], $sourceAnchors) !!}</div>
+                                    <div class="text-ink dark:text-zinc-100" data-assistant-answer-text>{!! $this->citedAnswerHtml($result['answer'], $sourceAnchors) !!}</div>
                                 </div>
                             @endif
 
@@ -668,11 +668,11 @@ new class extends Component
                                                     };
                                                 @endphp
                                                 <li @if (isset($sourceAnchors[$source['ref']])) id="{{ $sourceAnchors[$source['ref']] }}" @endif
-                                                    class="scroll-mt-2 rounded-lg border border-zinc-200 bg-white p-3 text-sm target:ring-2 target:ring-[#3156a3] dark:border-zinc-700 dark:bg-zinc-900/60 dark:target:ring-[#8050c7]"
+                                                    class="scroll-mt-2 rounded-lg border border-zinc-200 bg-white p-3 text-sm target:ring-2 target:ring-brand dark:border-zinc-700 dark:bg-zinc-900/60 dark:target:ring-beam"
                                                     wire:key="assistant-source-{{ $index }}-{{ $source['ref'] }}"
                                                     data-assistant-source="{{ $source['ref'] }}">
                                                     <a href="{{ route('community.experiences.show', $source['experience_id']) }}" wire:navigate
-                                                        class="font-medium text-[#3156a3] hover:underline dark:text-[#c4b5fd]">[{{ $source['ref'] }}] {{ $source['title'] }}</a>
+                                                        class="font-medium text-brand hover:underline dark:text-beam-200">[{{ $source['ref'] }}] {{ $source['title'] }}</a>
                                                     @if ($sourceDetails !== [])
                                                         <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{{ implode(' · ', $sourceDetails) }}</p>
                                                     @endif
@@ -722,14 +722,14 @@ new class extends Component
                     @error('question') aria-invalid="true" aria-describedby="assistant-question-error" @enderror
                     maxlength="{{ $this->maxQuestionLength() }}"
                     placeholder="Escribí tu consulta…"
-                    class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-[#172554] placeholder:text-zinc-400 focus:border-[#3156a3] focus:outline-none focus:ring-2 focus:ring-[#3156a3] dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-[#8050c7] dark:focus:ring-[#8050c7]"
+                    class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-ink placeholder:text-zinc-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-beam dark:focus:ring-beam"
                     autocomplete="off"
                     @disabled($pendingQuestion !== null)>
                 <button type="submit"
                     wire:loading.attr="disabled"
                     wire:target="ask"
                     @disabled($pendingQuestion !== null)
-                    class="rounded-lg bg-[#3156a3] px-4 py-2 font-semibold text-white transition-colors hover:bg-[#2a4a8c] disabled:cursor-not-allowed disabled:opacity-50">
+                    class="rounded-lg bg-brand px-4 py-2 font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50">
                     Enviar
                 </button>
             </form>
@@ -743,7 +743,7 @@ new class extends Component
                             wire:click="useSuggestion({{ $index }})"
                             wire:loading.attr="disabled"
                             wire:key="assistant-suggestion-{{ $index }}"
-                            class="rounded-full bg-zinc-100 px-3 py-1 text-left text-xs text-zinc-700 transition-colors hover:bg-[#3156a3]/10 hover:text-[#3156a3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050c7] disabled:opacity-50 dark:bg-zinc-700 dark:text-zinc-200 dark:hover:bg-[#8050c7]/25 dark:hover:text-[#c4b5fd]">{{ $suggestion }}</button>
+                            class="rounded-full bg-zinc-100 px-3 py-1 text-left text-xs text-zinc-700 transition-colors hover:bg-brand/10 hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam disabled:opacity-50 dark:bg-zinc-700 dark:text-zinc-200 dark:hover:bg-beam/25 dark:hover:text-beam-200">{{ $suggestion }}</button>
                     @endforeach
                 </div>
             @endif
@@ -758,7 +758,7 @@ new class extends Component
             x-transition:leave="transition ease-in duration-150"
             x-transition:leave-end="opacity-0"
             id="assistant-greeting"
-            class="assistant-greeting max-w-[15rem] rounded-2xl rounded-br-sm border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-[#172554] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
+            class="assistant-greeting max-w-[15rem] rounded-2xl rounded-br-sm border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-ink dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
             ¡Hola! ¿Te ayudo con tus parámetros?
         </p>
 

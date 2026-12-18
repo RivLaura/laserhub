@@ -7,7 +7,7 @@
 
     <div class="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
         <header class="space-y-2">
-            <h1 class="text-3xl font-bold tracking-tight text-[#172554] sm:text-4xl dark:text-zinc-100">{{ __('administration.panel_title') }}</h1>
+            <h1 class="text-3xl font-bold tracking-tight text-ink sm:text-4xl dark:text-zinc-100">{{ __('administration.panel_title') }}</h1>
             <p class="text-sm text-[#334155] dark:text-zinc-300">{{ __('administration.panel_description') }}</p>
         </header>
 

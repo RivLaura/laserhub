@@ -10,7 +10,7 @@
             square
             data-action="detail"
             :aria-label="__('category-management.detail').' '.$category['name']"
-            class="size-10 border border-slate-300 bg-white text-[#172554] hover:border-[#8050C7] hover:bg-[#F7F4FD] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 dark:focus-visible:outline-[#C4B5FD]"
+            class="size-10 border border-slate-300 bg-white text-ink hover:border-beam hover:bg-[#F7F4FD] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 dark:focus-visible:outline-beam-200"
         />
     </flux:tooltip>
 
@@ -24,7 +24,7 @@
                 wire:loading.attr="disabled"
                 data-action="edit"
                 :aria-label="__('category-management.edit').' '.$category['name']"
-                class="size-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+                class="size-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
             />
         </flux:tooltip>
     @endif

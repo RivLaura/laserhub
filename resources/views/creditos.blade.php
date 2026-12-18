@@ -9,7 +9,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body class="bg-white font-sans text-[#334155] antialiased [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-4 [&_a:focus-visible]:outline-[#8050C7]">
+<body class="bg-white font-sans text-[#334155] antialiased [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-4 [&_a:focus-visible]:outline-beam">
     @php
         $works = [
             [
@@ -141,15 +141,15 @@
         ];
     @endphp
 
-    <a href="#contenido" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-10 focus:bg-white focus:px-4 focus:py-3 focus:text-[#172554]">Saltar al contenido principal</a>
+    <a href="#contenido" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-10 focus:bg-white focus:px-4 focus:py-3 focus:text-ink">Saltar al contenido principal</a>
 
     <header class="border-b border-slate-200 bg-white">
         <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 sm:px-8">
-            <a href="{{ route('home') }}" class="inline-flex min-h-11 items-center gap-2 font-bold text-[#172554]">
+            <a href="{{ route('home') }}" class="inline-flex min-h-11 items-center gap-2 font-bold text-ink">
                 <img src="{{ asset('images/comunidad-laser-simbolo.png') }}" alt="" width="36" height="36" class="size-9 shrink-0 object-contain">
                 Comunidad Láser
             </a>
-            <a href="{{ route('home') }}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#3156A3] px-3 text-sm font-semibold text-[#3156A3] hover:bg-[#F5F3FC] hover:underline">
+            <a href="{{ route('home') }}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand px-3 text-sm font-semibold text-brand hover:bg-beam-50 hover:underline">
                 <svg aria-hidden="true" class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M19 12H5m7-7-7 7 7 7" />
                 </svg>
@@ -159,15 +159,15 @@
     </header>
 
     <main id="contenido" tabindex="-1">
-        <section aria-labelledby="titulo-creditos" class="relative isolate overflow-hidden bg-[#F5F3FC]">
+        <section aria-labelledby="titulo-creditos" class="relative isolate overflow-hidden bg-beam-50">
             <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 bg-linear-to-br from-[#E9E7FA] to-[#DCD1F5] [clip-path:polygon(50%_100%,80%_0,100%_0,100%_100%)]"></div>
 
             <div class="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:py-14">
                 <div class="grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_15rem] lg:grid-cols-[minmax(0,1fr)_20rem]">
                     <div>
-                        <p class="text-sm font-bold tracking-wide text-[#6838AA] uppercase">Reconocimiento y atribución</p>
-                        <h1 id="titulo-creditos" class="mt-3 text-4xl leading-tight font-extrabold tracking-tight text-[#172554] sm:text-5xl">Créditos de imágenes</h1>
-                        <div aria-hidden="true" class="mt-3 h-1 w-14 rounded-full bg-[#8050C7]"></div>
+                        <p class="text-sm font-bold tracking-wide text-beam-700 uppercase">Reconocimiento y atribución</p>
+                        <h1 id="titulo-creditos" class="mt-3 text-4xl leading-tight font-extrabold tracking-tight text-ink sm:text-5xl">Créditos de imágenes</h1>
+                        <div aria-hidden="true" class="mt-3 h-1 w-14 rounded-full bg-beam"></div>
                         <p class="mt-4 max-w-prose text-lg leading-relaxed">Reconocemos el trabajo de los autores y respetamos las licencias de los recursos gráficos utilizados en Comunidad Láser.</p>
                     </div>
 
@@ -187,11 +187,11 @@
                         [count($materials), 'materiales base', 'm12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5m8 4.5v9'],
                     ] as [$count, $label, $icon])
                         <div class="relative flex min-h-16 flex-col justify-center rounded-xl border border-[#DCD2F0] bg-white px-4 py-2 ps-15">
-                            <svg aria-hidden="true" class="absolute start-4 top-1/2 size-7 -translate-y-1/2 text-[#8050C7]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                            <svg aria-hidden="true" class="absolute start-4 top-1/2 size-7 -translate-y-1/2 text-beam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="{{ $icon }}" />
                             </svg>
                             <dt class="order-last text-sm">{{ $label }}</dt>
-                            <dd class="text-2xl font-bold text-[#172554]">{{ $count }}</dd>
+                            <dd class="text-2xl font-bold text-ink">{{ $count }}</dd>
                         </div>
                     @endforeach
                 </dl>
@@ -201,7 +201,7 @@
         @foreach ($galleries as [$section, $title, $description, $images])
             <section aria-labelledby="creditos-{{ $section }}" class="border-b border-slate-200">
                 <div class="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:py-12">
-                    <h2 id="creditos-{{ $section }}" class="text-3xl leading-tight font-extrabold tracking-tight text-[#172554] sm:text-4xl">{{ $title }}</h2>
+                    <h2 id="creditos-{{ $section }}" class="text-3xl leading-tight font-extrabold tracking-tight text-ink sm:text-4xl">{{ $title }}</h2>
                     <p class="mt-2 leading-relaxed">{{ $description }}</p>
 
                     <ul role="list" @class([
@@ -218,20 +218,20 @@
                                     ])>
                                 </div>
                                 <div class="p-4 wrap-anywhere">
-                                    <h3 class="text-xl font-bold text-[#172554]">{{ $label }}</h3>
+                                    <h3 class="text-xl font-bold text-ink">{{ $label }}</h3>
                                     <dl class="mt-3 space-y-3 text-sm leading-relaxed">
                                         <div>
-                                            <dt class="flex items-center gap-2 font-semibold text-[#172554]">
-                                                <svg aria-hidden="true" class="size-4 shrink-0 text-[#6838AA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                                            <dt class="flex items-center gap-2 font-semibold text-ink">
+                                                <svg aria-hidden="true" class="size-4 shrink-0 text-beam-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                                                     <path d="M13 5h6v6m0-6-9 9m7-2v7H5V7h7" />
                                                 </svg>
                                                 Fuente original
                                             </dt>
-                                            <dd><a href="{{ $source }}" aria-label="Fuente original de {{ $label }}: {{ $original }}" class="inline-flex min-h-9 items-center py-1 text-[#3156A3] underline underline-offset-2 hover:text-[#6838AA]">{{ $original }}</a></dd>
+                                            <dd><a href="{{ $source }}" aria-label="Fuente original de {{ $label }}: {{ $original }}" class="inline-flex min-h-9 items-center py-1 text-brand underline underline-offset-2 hover:text-beam-700">{{ $original }}</a></dd>
                                         </div>
                                         <div>
-                                            <dt class="flex items-center gap-2 font-semibold text-[#172554]">
-                                                <svg aria-hidden="true" class="size-4 shrink-0 text-[#6838AA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                                            <dt class="flex items-center gap-2 font-semibold text-ink">
+                                                <svg aria-hidden="true" class="size-4 shrink-0 text-beam-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                                                     <path d="M5 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" />
                                                 </svg>
                                                 Autoría
@@ -239,17 +239,17 @@
                                             <dd>{{ $author }}</dd>
                                         </div>
                                         <div>
-                                            <dt class="flex items-center gap-2 font-semibold text-[#172554]">
-                                                <svg aria-hidden="true" class="size-4 shrink-0 text-[#6838AA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                                            <dt class="flex items-center gap-2 font-semibold text-ink">
+                                                <svg aria-hidden="true" class="size-4 shrink-0 text-beam-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                                                     <path d="M7 3h8l4 4v14H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm8 0v5h4M9 12h6m-6 4h6" />
                                                 </svg>
                                                 Licencia o declaración de derechos
                                             </dt>
-                                            <dd><a href="{{ $rights }}" aria-label="Licencia o derechos de {{ $label }}: {{ $license }}" class="inline-flex min-h-9 items-center py-1 text-[#3156A3] underline underline-offset-2 hover:text-[#6838AA]">{{ $license }}</a></dd>
+                                            <dd><a href="{{ $rights }}" aria-label="Licencia o derechos de {{ $label }}: {{ $license }}" class="inline-flex min-h-9 items-center py-1 text-brand underline underline-offset-2 hover:text-beam-700">{{ $license }}</a></dd>
                                         </div>
                                         <div>
-                                            <dt class="flex items-center gap-2 font-semibold text-[#172554]">
-                                                <svg aria-hidden="true" class="size-4 shrink-0 text-[#6838AA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                                            <dt class="flex items-center gap-2 font-semibold text-ink">
+                                                <svg aria-hidden="true" class="size-4 shrink-0 text-beam-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                                                     <path d="m4 16-1 5 5-1L21 7l-4-4L4 16Zm10-10 4 4" />
                                                 </svg>
                                                 Transformaciones y condiciones
@@ -266,19 +266,19 @@
         @endforeach
 
         <div class="mx-auto max-w-7xl px-5 py-9 sm:px-8">
-            <aside aria-labelledby="nota-creditos" class="rounded-xl border-s-4 border-[#8050C7] bg-[#F0EBFA] px-5 py-4">
-                <h2 id="nota-creditos" class="text-lg font-bold text-[#172554]">Importante</h2>
+            <aside aria-labelledby="nota-creditos" class="rounded-xl border-s-4 border-beam bg-[#F0EBFA] px-5 py-4">
+                <h2 id="nota-creditos" class="text-lg font-bold text-ink">Importante</h2>
                 <p class="mt-2 leading-relaxed">Las imágenes tienen carácter ilustrativo. Su utilización no implica una certificación técnica ni garantiza resultados.</p>
                 <p class="mt-2 leading-relaxed">No corresponden necesariamente a experiencias registradas en Comunidad Láser. La inclusión de un material no implica compatibilidad universal con todas las tecnologías láser.</p>
             </aside>
 
             <section aria-labelledby="recursos-institucionales" class="mt-6">
-                <h2 id="recursos-institucionales" class="text-xl font-bold text-[#172554]">Recursos institucionales originales</h2>
+                <h2 id="recursos-institucionales" class="text-xl font-bold text-ink">Recursos institucionales originales</h2>
                 <p class="mt-2 text-sm leading-relaxed">El registro identifica estos recursos institucionales y deja sin verificar su autoría y licencia externa.</p>
                 <ul role="list" class="mt-3 grid gap-3 text-sm sm:grid-cols-3">
-                    <li class="border-t border-slate-200 pt-2 wrap-anywhere"><span class="block font-semibold text-[#172554]">comunidad-laser-logo.png</span>Logotipo completo conservado · 1448 × 1086 px</li>
-                    <li class="border-t border-slate-200 pt-2 wrap-anywhere"><span class="block font-semibold text-[#172554]">comunidad-laser-simbolo.png</span>Símbolo de encabezado y pie · 613 × 615 px</li>
-                    <li class="border-t border-slate-200 pt-2 wrap-anywhere"><span class="block font-semibold text-[#172554]">maquina-laser-comunidad.png</span>Imagen principal original · 1536 × 1024 px</li>
+                    <li class="border-t border-slate-200 pt-2 wrap-anywhere"><span class="block font-semibold text-ink">comunidad-laser-logo.png</span>Logotipo completo conservado · 1448 × 1086 px</li>
+                    <li class="border-t border-slate-200 pt-2 wrap-anywhere"><span class="block font-semibold text-ink">comunidad-laser-simbolo.png</span>Símbolo de encabezado y pie · 613 × 615 px</li>
+                    <li class="border-t border-slate-200 pt-2 wrap-anywhere"><span class="block font-semibold text-ink">maquina-laser-comunidad.png</span>Imagen principal original · 1536 × 1024 px</li>
                 </ul>
             </section>
         </div>
@@ -286,7 +286,7 @@
 
     <footer class="border-t border-slate-200 bg-white">
         <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 px-5 py-5 sm:px-8">
-            <a href="{{ route('home') }}" class="inline-flex min-h-11 items-center gap-2 font-bold text-[#172554]">
+            <a href="{{ route('home') }}" class="inline-flex min-h-11 items-center gap-2 font-bold text-ink">
                 <img src="{{ asset('images/comunidad-laser-simbolo.png') }}" alt="" width="36" height="36" class="size-9 shrink-0 object-contain">
                 Comunidad Láser
             </a>

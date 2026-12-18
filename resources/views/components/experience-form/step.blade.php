@@ -30,7 +30,7 @@
 
 <section
     {{ $attributes->merge(['class' => 'min-w-0 overflow-hidden rounded-xl border bg-white shadow-sm transition-colors dark:bg-zinc-800']) }}
-    x-bind:class="step === '{{ $key }}' ? 'border-[#8050C7]/60 dark:border-[#C4B5FD]/50' : 'border-slate-200 dark:border-zinc-700'"
+    x-bind:class="step === '{{ $key }}' ? 'border-beam/60 dark:border-beam-200/50' : 'border-slate-200 dark:border-zinc-700'"
     data-step="{{ $key }}" data-step-state="{{ $state }}"
 >
     <h2>
@@ -39,11 +39,11 @@
             x-on:click="step = step === '{{ $key }}' ? null : '{{ $key }}'"
             x-bind:aria-expanded="(step === '{{ $key }}').toString()"
             aria-controls="step-panel-{{ $key }}"
-            class="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#8050C7] sm:px-5 dark:focus-visible:outline-[#C4B5FD]"
+            class="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-beam sm:px-5 dark:focus-visible:outline-beam-200"
         >
             <span class="grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold {{ $badge }}" aria-hidden="true">{{ $number }}</span>
             <span class="min-w-0 flex-1">
-                <span class="block text-base font-bold text-[#172554] dark:text-zinc-100">{{ $title }}</span>
+                <span class="block text-base font-bold text-ink dark:text-zinc-100">{{ $title }}</span>
                 @if (filled($summary))
                     <span x-show="step !== '{{ $key }}'" class="block truncate text-sm font-normal text-[#475569] dark:text-zinc-400">{{ $summary }}</span>
                 @endif

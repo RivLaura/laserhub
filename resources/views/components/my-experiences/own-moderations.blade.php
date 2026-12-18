@@ -19,8 +19,8 @@
 @endphp
 
 <section {{ $attributes->class('min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-800') }} aria-labelledby="my-experience-moderations">
-    <h2 id="my-experience-moderations" class="flex items-center gap-2 text-xl font-semibold text-[#172554] dark:text-zinc-100">
-        <flux:icon.shield-check class="size-5 shrink-0 text-[#6838AA] dark:text-[#C4B5FD]" aria-hidden="true" />
+    <h2 id="my-experience-moderations" class="flex items-center gap-2 text-xl font-semibold text-ink dark:text-zinc-100">
+        <flux:icon.shield-check class="size-5 shrink-0 text-beam-700 dark:text-beam-200" aria-hidden="true" />
         {{ __('Moderación de esta versión') }}
     </h2>
 
@@ -40,7 +40,7 @@
                         'border-slate-200 bg-white dark:border-zinc-700 dark:bg-zinc-800' => ! in_array($moderation['decision'], ['approved', 'rejected'], true),
                     ])
                 >
-                    <span class="font-semibold text-[#172554] dark:text-zinc-100">
+                    <span class="font-semibold text-ink dark:text-zinc-100">
                         {{ $decisionLabels[$moderation['decision']] ?? $moderation['decision'] }}
                     </span>
 
@@ -54,14 +54,14 @@
                         <dl class="mt-2 w-full min-w-0 space-y-3">
                             @if (filled($moderation['reason'] ?? null))
                                 <div data-rejection-reason>
-                                    <dt class="font-semibold text-[#172554] dark:text-zinc-100">{{ __('Motivo del rechazo') }}</dt>
+                                    <dt class="font-semibold text-ink dark:text-zinc-100">{{ __('Motivo del rechazo') }}</dt>
                                     <dd class="whitespace-pre-wrap text-[#334155] dark:text-zinc-300">{{ $moderation['reason'] }}</dd>
                                 </div>
                             @endif
 
                             @if (filled($moderation['observation'] ?? null))
                                 <div data-rejection-observation>
-                                    <dt class="font-semibold text-[#172554] dark:text-zinc-100">{{ __('Observaciones de moderación') }}</dt>
+                                    <dt class="font-semibold text-ink dark:text-zinc-100">{{ __('Observaciones de moderación') }}</dt>
                                     <dd class="whitespace-pre-wrap text-[#334155] dark:text-zinc-300">{{ $moderation['observation'] }}</dd>
                                 </div>
                             @endif

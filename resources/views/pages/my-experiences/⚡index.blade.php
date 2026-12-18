@@ -90,7 +90,7 @@ new #[Title('Mis experiencias')] class extends Component
 
     <header class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div class="min-w-0 space-y-2">
-            <h1 class="text-[1.75rem] font-bold leading-tight tracking-tight text-[#172554] sm:text-[2rem] dark:text-zinc-100">
+            <h1 class="text-[1.75rem] font-bold leading-tight tracking-tight text-ink sm:text-[2rem] dark:text-zinc-100">
                 {{ __('Mis experiencias') }}
             </h1>
             <p class="text-base leading-relaxed text-[#334155] dark:text-zinc-300">
@@ -104,7 +104,7 @@ new #[Title('Mis experiencias')] class extends Component
                 wire:navigate
                 icon="plus"
                 variant="primary"
-                class="min-h-11 w-full shrink-0 sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+                class="min-h-11 w-full shrink-0 sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
             >
                 {{ __('Publicar experiencia') }}
             </flux:button>
@@ -145,9 +145,9 @@ new #[Title('Mis experiencias')] class extends Component
                         aria-pressed="{{ $selected ? 'true' : 'false' }}"
                         data-status-tab="{{ $value === '' ? 'all' : $value }}"
                         @class([
-                            'inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]',
-                            'border-[#8050C7] bg-[#EDE7FA] text-[#4C2889] dark:border-[#C4B5FD]/60 dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]' => $selected,
-                            'border-slate-200 bg-white text-[#334155] hover:border-[#8050C7]/50 hover:bg-[#F7F4FD] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700' => ! $selected,
+                            'inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200',
+                            'border-beam bg-beam-100 text-beam-800 dark:border-beam-200/60 dark:bg-beam/25 dark:text-beam-200' => $selected,
+                            'border-slate-200 bg-white text-[#334155] hover:border-beam/50 hover:bg-[#F7F4FD] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700' => ! $selected,
                         ])
                     >
                         {{ $label }}
@@ -232,7 +232,7 @@ new #[Title('Mis experiencias')] class extends Component
                             </div>
 
                             <div class="min-w-0 space-y-2">
-                                <h2 class="text-lg font-bold leading-snug text-[#172554] [overflow-wrap:anywhere] dark:text-zinc-100">
+                                <h2 class="text-lg font-bold leading-snug text-ink [overflow-wrap:anywhere] dark:text-zinc-100">
                                     {{ $title }}
                                 </h2>
 
@@ -271,7 +271,7 @@ new #[Title('Mis experiencias')] class extends Component
                                 @endif
 
                                 @if ($experience['status'] === \App\Models\Experience::STATUS_REJECTED && $experience['can_edit'] && $rejection !== null && $revision !== null && $rejection['revision_id'] !== $revision['id'])
-                                    <p data-correction-in-progress class="text-sm font-semibold text-[#172554] dark:text-zinc-100">
+                                    <p data-correction-in-progress class="text-sm font-semibold text-ink dark:text-zinc-100">
                                         {{ __('Corrección en preparación') }}
                                     </p>
                                 @endif
@@ -279,7 +279,7 @@ new #[Title('Mis experiencias')] class extends Component
                                 @if ($rejection !== null)
                                     <div data-rejected-revision="{{ $rejection['revision_id'] }}" data-decision="{{ $rejection['decision'] }}" class="space-y-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-950 [overflow-wrap:anywhere] dark:border-red-800/60 dark:bg-red-950/30 dark:text-red-100">
                                         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                            <a href="{{ $rejectionUrl }}" class="inline-flex min-h-11 items-center font-semibold text-[#3156A3] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd]">
+                                            <a href="{{ $rejectionUrl }}" class="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-brand-300">
                                                 {{ __('Versión :version rechazada', ['version' => $rejection['version_number']]) }}
                                             </a>
                                             <time datetime="{{ $isoDate($rejection['reviewed_at']) }}">{{ $formatDate($rejection['reviewed_at']) }}</time>
@@ -315,7 +315,7 @@ new #[Title('Mis experiencias')] class extends Component
                                         square
                                         data-action="view"
                                         :aria-label="__('Ver').': '.$title"
-                                        class="size-10 border border-slate-300 bg-white text-[#172554] hover:border-[#8050C7] hover:bg-[#F7F4FD] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 dark:focus-visible:outline-[#C4B5FD]"
+                                        class="size-10 border border-slate-300 bg-white text-ink hover:border-beam hover:bg-[#F7F4FD] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 dark:focus-visible:outline-beam-200"
                                     />
                                 </flux:tooltip>
 
@@ -329,7 +329,7 @@ new #[Title('Mis experiencias')] class extends Component
                                             square
                                             data-action="edit"
                                             :aria-label="__('Editar').': '.$title"
-                                            class="size-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+                                            class="size-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
                                         />
                                     </flux:tooltip>
                                 @endif
@@ -343,7 +343,7 @@ new #[Title('Mis experiencias')] class extends Component
                                             square
                                             data-action="correct"
                                             :aria-label="__('Corregir').': '.$title"
-                                            class="size-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+                                            class="size-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
                                         />
                                     </flux:tooltip>
                                 @endif
@@ -358,7 +358,7 @@ new #[Title('Mis experiencias')] class extends Component
                                             square
                                             data-action="version"
                                             :aria-label="__('Nueva versión').': '.$title"
-                                            class="size-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+                                            class="size-10 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
                                         />
                                     </flux:tooltip>
                                 @endif

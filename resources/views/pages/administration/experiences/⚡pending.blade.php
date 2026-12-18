@@ -114,7 +114,7 @@ new class extends Component
     @include('pages.administration.experiences.navigation-and-totals', ['activeRoute' => 'administration.experiences.pending'])
 
     @if ($notice = session('moderation-review-notice'))
-        <p role="status" class="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm font-medium text-[#172554] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
+        <p role="status" class="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm font-medium text-ink dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
             {{ $notice }}
         </p>
     @endif
@@ -155,13 +155,13 @@ new class extends Component
                         </div>
 
                         <div class="min-w-0 space-y-1.5 [overflow-wrap:anywhere]">
-                            <h2 class="text-lg font-semibold text-[#172554] dark:text-zinc-100">{{ $row['title'] }}</h2>
+                            <h2 class="text-lg font-semibold text-ink dark:text-zinc-100">{{ $row['title'] }}</h2>
                             <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#475569] dark:text-zinc-400">
-                                <span class="inline-flex items-center gap-1.5 font-medium text-[#172554] dark:text-zinc-100">
+                                <span class="inline-flex items-center gap-1.5 font-medium text-ink dark:text-zinc-100">
                                     @if ($row['author_avatar'] !== null)
                                         <img src="{{ $row['author_avatar'] }}" alt="" loading="lazy" class="size-6 shrink-0 rounded-full object-cover">
                                     @else
-                                        <span aria-hidden="true" class="grid size-6 shrink-0 place-items-center rounded-full bg-[#EDE7FA] text-[0.65rem] font-bold text-[#4C2889] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]">{{ $row['author_initials'] }}</span>
+                                        <span aria-hidden="true" class="grid size-6 shrink-0 place-items-center rounded-full bg-beam-100 text-[0.65rem] font-bold text-beam-800 dark:bg-beam/25 dark:text-beam-200">{{ $row['author_initials'] }}</span>
                                     @endif
                                     <span class="sr-only">{{ __('administration.experiences.author') }}:</span>
                                     {{ $row['author_full_name'] }}
@@ -171,7 +171,7 @@ new class extends Component
                                     <span>{{ collect([$row['material'], $row['work_type']])->filter()->implode(' · ') }}</span>
                                 @endif
                                 <span aria-hidden="true">·</span>
-                                <span data-version="{{ $row['version'] }}" class="rounded-full bg-[#EDE7FA] px-2 py-0.5 text-xs font-semibold text-[#4C2889] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]">
+                                <span data-version="{{ $row['version'] }}" class="rounded-full bg-beam-100 px-2 py-0.5 text-xs font-semibold text-beam-800 dark:bg-beam/25 dark:text-beam-200">
                                     {{ __('administration.experiences.review_queue.version_label', ['version' => $row['version']]) }}@if ($row['version_kind'] !== null) · {{ __('administration.experiences.review_queue.'.$row['version_kind']) }}@endif
                                 </span>
                                 <span aria-hidden="true">·</span>
@@ -195,7 +195,7 @@ new class extends Component
                                 :href="route('administration.experiences.review', ['experience' => $row['experience_id'], 'revision' => $row['revision_id']])"
                                 wire:navigate
                                 variant="primary"
-                                class="min-h-11 w-full [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] @min-[52rem]:w-auto dark:focus-visible:outline-[#C4B5FD]"
+                                class="min-h-11 w-full [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam @min-[52rem]:w-auto dark:focus-visible:outline-beam-200"
                             >
                                 {{ __('administration.experiences.review.action') }}
                             </flux:button>

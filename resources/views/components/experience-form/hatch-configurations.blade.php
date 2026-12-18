@@ -30,7 +30,7 @@
             @if ($reorderable) id="version-collection-row-{{ $configuration['uid'] }}" @endif
             class="min-w-0 rounded-xl border border-slate-300 p-4 sm:p-5 dark:border-zinc-600"
         >
-            <legend class="px-1 text-base font-semibold text-[#172554] dark:text-zinc-100">
+            <legend class="px-1 text-base font-semibold text-ink dark:text-zinc-100">
                 {{ __('Configuración') }} {{ $loop->iteration }}
             </legend>
 

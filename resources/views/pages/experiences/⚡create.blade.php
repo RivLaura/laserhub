@@ -167,7 +167,7 @@ new #[Title('Publicar experiencia')] class extends Component
 
 <div class="w-full min-w-0">
     <header class="mb-6 space-y-2">
-        <h1 class="text-[1.75rem] font-bold leading-tight tracking-tight text-[#172554] sm:text-[2rem] dark:text-zinc-100">
+        <h1 class="text-[1.75rem] font-bold leading-tight tracking-tight text-ink sm:text-[2rem] dark:text-zinc-100">
             {{ __('Publicar experiencia') }}
         </h1>
 
@@ -196,7 +196,7 @@ new #[Title('Publicar experiencia')] class extends Component
                     wire:navigate
                     data-saved-edit-link
                     variant="primary"
-                    class="min-h-11 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]"
+                    class="min-h-11 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200"
                 >
                     {{ __('Completar la experiencia') }}
                 </flux:button>
@@ -235,7 +235,7 @@ new #[Title('Publicar experiencia')] class extends Component
                         id="experience-form-errors"
                         tabindex="-1"
                         role="alert"
-                        class="scroll-mt-6 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)] rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 focus:outline-2 focus:outline-offset-2 focus:outline-[#8050C7] dark:border-red-700/60 dark:bg-red-950/40 dark:text-red-200"
+                        class="scroll-mt-6 xl:scroll-mt-[calc(var(--app-header-height)_+_1.5rem)] rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 focus:outline-2 focus:outline-offset-2 focus:outline-beam dark:border-red-700/60 dark:bg-red-950/40 dark:text-red-200"
                     >
                         {{ __('No pudimos guardar el borrador. Revisá los campos marcados.') }}
                     </div>
@@ -247,7 +247,7 @@ new #[Title('Publicar experiencia')] class extends Component
             {{-- Panel lateral (fijo en escritorio, debajo del formulario en pantallas angostas): pasos,
                  lo que se habilita después de guardar y la acción principal. --}}
             <aside aria-labelledby="create-next-steps-heading" class="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:sticky xl:top-6 dark:border-zinc-700 dark:bg-zinc-800">
-                <h2 id="create-next-steps-heading" class="text-lg font-bold leading-snug text-[#172554] dark:text-zinc-100">
+                <h2 id="create-next-steps-heading" class="text-lg font-bold leading-snug text-ink dark:text-zinc-100">
                     {{ __('Cómo se publica') }}
                 </h2>
 
@@ -255,12 +255,12 @@ new #[Title('Publicar experiencia')] class extends Component
                     @foreach ([__('Guardar borrador'), __('Parámetros y fotografías'), __('Enviar a revisión')] as $step)
                         <li @class([
                             'flex items-center gap-3',
-                            'font-semibold text-[#4C2889] dark:text-[#C4B5FD]' => $loop->first,
+                            'font-semibold text-beam-800 dark:text-beam-200' => $loop->first,
                             'text-[#334155] dark:text-zinc-300' => ! $loop->first,
                         ]) @if ($loop->first) aria-current="step" @endif>
                             <span aria-hidden="true" @class([
                                 'grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold',
-                                'bg-[#EDE7FA] text-[#6838AA] dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]' => $loop->first,
+                                'bg-beam-100 text-beam-700 dark:bg-beam/25 dark:text-beam-200' => $loop->first,
                                 'border border-slate-300 text-[#64748b] dark:border-zinc-600 dark:text-zinc-400' => ! $loop->first,
                             ])>{{ $loop->iteration }}</span>
                             <span>{{ $step }}</span>
@@ -270,8 +270,8 @@ new #[Title('Publicar experiencia')] class extends Component
 
                 <div class="mt-5 grid gap-4 border-t border-slate-200 pt-4 dark:border-zinc-700">
                     <section aria-labelledby="create-parameters-heading">
-                        <h3 id="create-parameters-heading" class="flex items-center gap-2 text-sm font-semibold text-[#172554] dark:text-zinc-100">
-                            <flux:icon.lock-closed class="size-4 shrink-0 text-[#7140BD] dark:text-[#C4B5FD]" aria-hidden="true" />
+                        <h3 id="create-parameters-heading" class="flex items-center gap-2 text-sm font-semibold text-ink dark:text-zinc-100">
+                            <flux:icon.lock-closed class="size-4 shrink-0 text-[#7140BD] dark:text-beam-200" aria-hidden="true" />
                             {{ __('Parámetros técnicos') }}
                         </h3>
                         <p class="mt-1 text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
@@ -280,8 +280,8 @@ new #[Title('Publicar experiencia')] class extends Component
                     </section>
 
                     <section aria-labelledby="create-photos-heading">
-                        <h3 id="create-photos-heading" class="flex items-center gap-2 text-sm font-semibold text-[#172554] dark:text-zinc-100">
-                            <flux:icon.lock-closed class="size-4 shrink-0 text-[#7140BD] dark:text-[#C4B5FD]" aria-hidden="true" />
+                        <h3 id="create-photos-heading" class="flex items-center gap-2 text-sm font-semibold text-ink dark:text-zinc-100">
+                            <flux:icon.lock-closed class="size-4 shrink-0 text-[#7140BD] dark:text-beam-200" aria-hidden="true" />
                             {{ __('Fotografías') }}
                         </h3>
                         <p class="mt-1 text-sm leading-relaxed text-[#334155] dark:text-zinc-300">
@@ -292,7 +292,7 @@ new #[Title('Publicar experiencia')] class extends Component
 
                 {{-- SCRUM-216: el envío a revisión se hace desde la edición (las fotos se cargan después de guardar). --}}
                 <div class="mt-5 border-t border-slate-200 pt-4 dark:border-zinc-700" data-create-actions>
-                    <flux:button type="submit" variant="primary" class="min-h-11 w-full [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]">
+                    <flux:button type="submit" variant="primary" class="min-h-11 w-full [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
                         {{ __('Guardar borrador') }}
                     </flux:button>
                 </div>

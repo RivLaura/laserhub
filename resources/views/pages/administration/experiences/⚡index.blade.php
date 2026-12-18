@@ -187,9 +187,9 @@ new class extends Component
                         aria-pressed="{{ $activeState === $state ? 'true' : 'false' }}"
                         data-state-filter="{{ $state }}"
                         @class([
-                            'inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]',
-                            'border-[#8050C7] bg-[#EDE7FA] text-[#4C2889] dark:border-[#C4B5FD]/60 dark:bg-[#8050C7]/25 dark:text-[#C4B5FD]' => $activeState === $state,
-                            'border-slate-200 bg-white text-[#334155] hover:border-[#8050C7]/50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' => $activeState !== $state,
+                            'inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200',
+                            'border-beam bg-beam-100 text-beam-800 dark:border-beam-200/60 dark:bg-beam/25 dark:text-beam-200' => $activeState === $state,
+                            'border-slate-200 bg-white text-[#334155] hover:border-beam/50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' => $activeState !== $state,
                         ])
                     >{{ __('administration.experiences.states.'.$label) }}</button>
                 @endforeach
@@ -275,18 +275,18 @@ new class extends Component
                     ];
                 });
 
-                $iconButton = 'inline-grid size-10 place-items-center rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]';
+                $iconButton = 'inline-grid size-10 place-items-center rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200';
             @endphp
 
             <div class="hidden min-w-0 overflow-x-auto lg:block">
                 <table class="w-full text-left text-sm">
                     <caption class="sr-only">{{ __('administration.experiences.title') }}</caption>
-                    <thead class="border-b border-slate-200 text-[#172554] dark:border-zinc-700 dark:text-zinc-100">
+                    <thead class="border-b border-slate-200 text-ink dark:border-zinc-700 dark:text-zinc-100">
                         <tr>
                             <th scope="col" class="px-2 pb-3 align-middle"
                                 @if ($sortColumn === 'id') aria-sort="{{ $sortDirection === 'asc' ? 'ascending' : 'descending' }}" @endif
                             >
-                                <button type="button" wire:click="sortBy('id')" wire:loading.attr="disabled" aria-label="{{ __('administration.sort_column', ['column' => __('administration.id')]) }}" class="inline-flex min-h-11 items-center gap-1 rounded-sm hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:hover:text-blue-200 dark:focus-visible:outline-[#C4B5FD]">
+                                <button type="button" wire:click="sortBy('id')" wire:loading.attr="disabled" aria-label="{{ __('administration.sort_column', ['column' => __('administration.id')]) }}" class="inline-flex min-h-11 items-center gap-1 rounded-sm hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:hover:text-blue-200 dark:focus-visible:outline-beam-200">
                                     {{ __('administration.experiences.experience') }}
                                     <flux:icon :name="$sortColumn === 'id' ? ($sortDirection === 'asc' ? 'chevron-up' : 'chevron-down') : 'arrows-up-down'" class="size-4 shrink-0 text-[#475569] dark:text-zinc-300" aria-hidden="true" />
                                 </button>
@@ -297,7 +297,7 @@ new class extends Component
                             <th scope="col" class="px-2 pb-3 align-middle"
                                 @if ($sortColumn === 'updated_at') aria-sort="{{ $sortDirection === 'asc' ? 'ascending' : 'descending' }}" @endif
                             >
-                                <button type="button" wire:click="sortBy('updated_at')" wire:loading.attr="disabled" aria-label="{{ __('administration.sort_column', ['column' => __('administration.experiences.updated_at')]) }}" class="inline-flex min-h-11 items-center gap-1 rounded-sm hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:hover:text-blue-200 dark:focus-visible:outline-[#C4B5FD]">
+                                <button type="button" wire:click="sortBy('updated_at')" wire:loading.attr="disabled" aria-label="{{ __('administration.sort_column', ['column' => __('administration.experiences.updated_at')]) }}" class="inline-flex min-h-11 items-center gap-1 rounded-sm hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:hover:text-blue-200 dark:focus-visible:outline-beam-200">
                                     {{ __('administration.experiences.updated') }}
                                     <flux:icon :name="$sortColumn === 'updated_at' ? ($sortDirection === 'asc' ? 'chevron-up' : 'chevron-down') : 'arrows-up-down'" class="size-4 shrink-0 text-[#475569] dark:text-zinc-300" aria-hidden="true" />
                                 </button>

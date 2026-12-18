@@ -244,13 +244,13 @@ new #[Title('Editar experiencia')] class extends Component
             href="{{ route('my-experiences.show', ['experience' => $experienceId, 'revision' => $revisionId]) }}"
             wire:navigate
             data-back-to-experience
-            class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-[#3156A3] hover:text-[#8050C7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:text-[#93c5fd] dark:hover:text-[#c4b5fd]"
+            class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand hover:text-beam focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-brand-300 dark:hover:text-beam-200"
         >
             <flux:icon.arrow-left class="size-4" aria-hidden="true" />
             {{ __('Volver a la experiencia') }}
         </a>
 
-        <h1 class="text-[1.75rem] font-bold leading-tight tracking-tight text-[#172554] sm:text-[2rem] dark:text-zinc-100">
+        <h1 class="text-[1.75rem] font-bold leading-tight tracking-tight text-ink sm:text-[2rem] dark:text-zinc-100">
             {{ $isCorrection ? __('Corregir experiencia') : __('Editar experiencia') }}
         </h1>
 
@@ -316,7 +316,7 @@ new #[Title('Editar experiencia')] class extends Component
 
             @if ($canSubmit)
                 <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="submission-panel-heading" data-submission-panel>
-                    <h2 id="submission-panel-heading" class="font-bold text-[#172554] dark:text-zinc-100">
+                    <h2 id="submission-panel-heading" class="font-bold text-ink dark:text-zinc-100">
                         {{ $isCorrection ? __('Para reenviar') : __('Para enviar') }}
                     </h2>
                     <ul class="mt-2 space-y-1.5 text-sm" data-submission-checklist>
@@ -406,7 +406,7 @@ new #[Title('Editar experiencia')] class extends Component
                     />
 
                     <div class="flex justify-end">
-                        <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]">
+                        <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
                             {{ __('Guardar parámetros') }}
                         </flux:button>
                     </div>
@@ -417,7 +417,7 @@ new #[Title('Editar experiencia')] class extends Component
                 <dl class="grid gap-2 text-sm">
                     @foreach ($parameters as $parameter)
                         <div class="flex min-w-0 flex-wrap gap-x-2 [overflow-wrap:anywhere]">
-                            <dt class="font-semibold text-[#172554] dark:text-zinc-100">{{ $parameter['name'] }}:</dt>
+                            <dt class="font-semibold text-ink dark:text-zinc-100">{{ $parameter['name'] }}:</dt>
                             <dd class="text-[#334155] dark:text-zinc-300">
                                 @if ($parameter['value_type'] === 'boolean')
                                     {{ $parameter['value'] === '1' ? __('Sí') : __('No') }}
@@ -461,7 +461,7 @@ new #[Title('Editar experiencia')] class extends Component
                     />
 
                     <div class="flex justify-end">
-                        <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]">
+                        <flux:button type="submit" variant="primary" class="min-h-11 w-full sm:w-auto [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200">
                             {{ __('Guardar configuraciones Hatch') }}
                         </flux:button>
                     </div>
@@ -473,7 +473,7 @@ new #[Title('Editar experiencia')] class extends Component
                     @foreach ($configurations as $configuration)
                         <section class="min-w-0 rounded-lg border border-slate-200 p-4 [overflow-wrap:anywhere] dark:border-zinc-700">
                             {{-- h2: la página solo tiene el h1 y el título de la sección es un <legend>. --}}
-                            <h2 class="text-sm font-semibold text-[#172554] dark:text-zinc-100">
+                            <h2 class="text-sm font-semibold text-ink dark:text-zinc-100">
                                 {{ $configuration['name'] !== '' ? $configuration['name'] : __('Configuración').' '.$loop->iteration }}
                             </h2>
 
@@ -487,7 +487,7 @@ new #[Title('Editar experiencia')] class extends Component
                                 <dl class="mt-2 grid gap-2 text-sm">
                                     @foreach ($configuration['parameters'] as $parameter)
                                         <div class="flex min-w-0 flex-wrap gap-x-2 [overflow-wrap:anywhere]">
-                                            <dt class="font-semibold text-[#172554] dark:text-zinc-100">{{ $parameter['name'] }}:</dt>
+                                            <dt class="font-semibold text-ink dark:text-zinc-100">{{ $parameter['name'] }}:</dt>
                                             <dd class="text-[#334155] dark:text-zinc-300">
                                                 @if ($parameter['value_type'] === 'boolean')
                                                     {{ $parameter['value'] === '1' ? __('Sí') : __('No') }}

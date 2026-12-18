@@ -287,11 +287,11 @@ new class extends Component
 <div class="w-full min-w-0 space-y-6">
     <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-            <h1 class="text-3xl font-bold tracking-tight text-[#172554] sm:text-4xl dark:text-zinc-100">{{ __('category-management.title') }}</h1>
+            <h1 class="text-3xl font-bold tracking-tight text-ink sm:text-4xl dark:text-zinc-100">{{ __('category-management.title') }}</h1>
             <p class="mt-2 text-base text-[#334155] dark:text-zinc-300">{{ __('category-management.intro') }}</p>
         </div>
         @can('create', \App\Models\Category::class)
-            <flux:button variant="primary" icon="plus" wire:click="openCreate" class="min-h-11 w-full shrink-0 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7] sm:w-auto dark:focus-visible:outline-[#C4B5FD]">
+            <flux:button variant="primary" icon="plus" wire:click="openCreate" class="min-h-11 w-full shrink-0 [--color-accent:#3156A3] [--color-accent-foreground:white] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam sm:w-auto dark:focus-visible:outline-beam-200">
                 {{ __('category-management.new') }}
             </flux:button>
         @endcan
@@ -313,7 +313,7 @@ new class extends Component
     @if ($totals !== null)
         <dl aria-label="{{ __('category-management.totals') }}" class="grid gap-4 sm:grid-cols-3">
             @foreach ([
-                'total' => ['total_categories', 'tag', 'bg-blue-50 text-[#3156A3] dark:bg-blue-950 dark:text-blue-200'],
+                'total' => ['total_categories', 'tag', 'bg-blue-50 text-brand dark:bg-blue-950 dark:text-blue-200'],
                 'active' => ['active_filter', 'check', 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'],
                 'inactive' => ['inactive_filter', 'minus-circle', 'bg-violet-50 text-[#5B3293] dark:bg-violet-950 dark:text-violet-200'],
             ] as $key => [$label, $icon, $colors])
@@ -337,9 +337,9 @@ new class extends Component
                 wire:click="$set('filterType', '{{ $value }}')"
                 aria-pressed="{{ $filterType === $value ? 'true' : 'false' }}"
                 @class([
-                    'inline-flex min-h-11 items-center border-b-2 px-2 py-2 text-sm focus-visible:outline-2 focus-visible:outline-[#8050C7] dark:focus-visible:outline-[#C4B5FD]',
-                    'border-[#8050C7] font-bold text-[#172554] dark:border-[#C4B5FD] dark:text-zinc-100' => $filterType === $value,
-                    'border-transparent font-medium text-[#475569] hover:text-[#3156A3] dark:text-zinc-300 dark:hover:text-blue-200' => $filterType !== $value,
+                    'inline-flex min-h-11 items-center border-b-2 px-2 py-2 text-sm focus-visible:outline-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200',
+                    'border-beam font-bold text-ink dark:border-beam-200 dark:text-zinc-100' => $filterType === $value,
+                    'border-transparent font-medium text-[#475569] hover:text-brand dark:text-zinc-300 dark:hover:text-blue-200' => $filterType !== $value,
                 ])
             >{{ __('category-management.'.$label) }}</button>
         @endforeach
@@ -375,7 +375,7 @@ new class extends Component
             @endif
         @else
             <table class="hidden w-full table-fixed text-left text-sm lg:table">
-                <thead class="text-[#172554] dark:text-zinc-100">
+                <thead class="text-ink dark:text-zinc-100">
                     <tr>
                         <th scope="col" class="w-1/5 pb-3">{{ __('category-management.name') }}</th>
                         <th scope="col" class="w-1/3 pb-3">{{ __('category-management.description') }}</th>
@@ -430,7 +430,7 @@ new class extends Component
     <flux:modal name="create-category" aria-labelledby="create-category-title" class="w-full max-w-md">
         <form wire:submit="createCategory" novalidate class="space-y-4">
             <flux:heading id="create-category-title" size="lg" class="flex items-center gap-2">
-                <flux:icon.tag class="size-5 text-[#6838AA] dark:text-[#C4B5FD]" aria-hidden="true" />
+                <flux:icon.tag class="size-5 text-beam-700 dark:text-beam-200" aria-hidden="true" />
                 {{ __('category-management.new') }}
             </flux:heading>
             <x-categories.form-fields creating />

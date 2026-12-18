@@ -1,7 +1,7 @@
 <x-layouts::app :title="__('Inicio de la comunidad')">
     <div class="mx-auto w-full max-w-[100rem] space-y-5 px-3 py-5 sm:px-6 sm:py-6">
-        <div class="flex items-start gap-3 rounded-lg bg-[#E5EDFB] px-4 py-3 dark:bg-[#3156A3]/25">
-            <flux:icon.user-group class="mt-0.5 size-6 shrink-0 text-[#3156A3] dark:text-blue-200" aria-hidden="true" />
+        <div class="flex items-start gap-3 rounded-lg bg-[#E5EDFB] px-4 py-3 dark:bg-brand/25">
+            <flux:icon.user-group class="mt-0.5 size-6 shrink-0 text-brand dark:text-blue-200" aria-hidden="true" />
             <div>
                 <p class="text-lg font-bold">¡Bienvenido a Comunidad Láser!</p>
                 <p class="text-sm text-[#334155] dark:text-zinc-200">Explorá, compartí y consultá experiencias junto a la comunidad.</p>
@@ -23,7 +23,7 @@
 
                     <button
                         type="submit"
-                        class="rounded-lg bg-[#3156A3] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#2a4a8c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]"
+                        class="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam"
                     >
                         Reenviar correo de verificación
                     </button>

@@ -39,7 +39,7 @@
 
 <div aria-live="polite">
     @if ($selectedMachine || $historicalMachine)
-        <div class="rounded-lg bg-[#E8F2FC] px-4 py-3 text-sm text-[#172554] dark:bg-[#3156A3]/20 dark:text-zinc-100">
+        <div class="rounded-lg bg-[#E8F2FC] px-4 py-3 text-sm text-ink dark:bg-brand/20 dark:text-zinc-100">
             {{ __('Tecnología láser de la máquina:') }}
             <strong>{{ $historicalMachine['technology'] ?? $selectedMachine?->laserTechnology?->name }}</strong>
         </div>

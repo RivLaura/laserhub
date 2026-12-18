@@ -3,7 +3,7 @@
 
         <!-- Icono decorativo -->
         <span aria-hidden="true"
-            class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[#3156A3]/10 text-[#3156A3]">
+            class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-xl bg-brand/10 text-brand">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round" class="h-6 w-6">
                 <rect x="2" y="4" width="20" height="16" rx="2" />
@@ -12,7 +12,7 @@
         </span>
 
         <div class="flex w-full flex-col">
-            <h1 class="text-2xl font-bold text-[#172554] sm:text-3xl">
+            <h1 class="text-2xl font-bold text-ink sm:text-3xl">
                 {{ __('Verificá tu dirección de correo electrónico') }}
             </h1>
 
@@ -42,7 +42,7 @@
                 @csrf
                 <button
                     type="submit"
-                    class="w-full rounded-lg bg-[linear-gradient(100deg,#3156A3_0%,#8050C7_100%)] px-7 py-3 font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                    class="w-full rounded-md bg-ink! hover:bg-brand! px-7 py-3 font-semibold text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam">
                     {{ __('Reenviar correo de verificación') }}
                 </button>
             </form>
@@ -52,7 +52,7 @@
                 <button
                     type="submit"
                     data-test="logout-button"
-                    class="w-full rounded-lg border border-slate-300 px-7 py-3 font-medium text-[#172554] transition hover:border-[#3156A3] hover:text-[#3156A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8050C7]">
+                    class="w-full rounded-lg border border-slate-300 px-7 py-3 font-medium text-ink transition hover:border-brand hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam">
                     {{ __('Cerrar sesión') }}
                 </button>
             </form>
