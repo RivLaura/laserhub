@@ -80,7 +80,7 @@
         <li>
             <a
                 href="{{ route('home') }}"
-                class="flex min-h-11 items-center gap-2.5 rounded-md border-s-2 border-transparent px-2.5 py-2 text-sm font-medium text-[#334155] hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-zinc-300 dark:hover:bg-zinc-800 dark:focus-visible:outline-beam-200"
+                class="flex min-h-11 items-center gap-2.5 rounded-[var(--radius-control)] border-s-2 border-transparent px-2.5 py-2 text-sm font-medium text-muted hover:bg-white hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:text-zinc-300 dark:hover:bg-zinc-800 dark:focus-visible:outline-beam-200"
             >
                 <flux:icon name="home" class="size-5 shrink-0" aria-hidden="true" />
                 <span>{{ __('Inicio') }}</span>
@@ -102,9 +102,9 @@
                             wire:navigate
                             @if ($link['current'] !== null) aria-current="{{ $link['current'] }}" @endif
                             @class([
-                                'flex min-h-11 items-center gap-2.5 rounded-md border-s-2 px-2.5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200',
-                                'border-beam bg-paper font-semibold text-ink dark:bg-zinc-800 dark:text-zinc-100' => $link['current'] !== null,
-                                'border-transparent font-medium text-[#334155] hover:bg-paper dark:text-zinc-300 dark:hover:bg-zinc-800' => $link['current'] === null,
+                                'flex min-h-11 items-center gap-2.5 rounded-[var(--radius-control)] border-s-2 px-2.5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam dark:focus-visible:outline-beam-200',
+                                'border-beam bg-white font-semibold text-ink shadow-[0_1px_2px_rgb(19_31_74/0.06)] ring-1 ring-rule dark:bg-zinc-800 dark:text-zinc-100 dark:ring-zinc-700' => $link['current'] !== null,
+                                'border-transparent font-medium text-muted hover:bg-white hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800' => $link['current'] === null,
                             ])
                         >
                             <flux:icon :name="$link['icon']" class="size-5 shrink-0" aria-hidden="true" />

@@ -250,7 +250,7 @@ new #[Title('Editar experiencia')] class extends Component
             {{ __('Volver a la experiencia') }}
         </a>
 
-        <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-[2.75rem] dark:text-zinc-100">
+        <h1 class="font-display text-4xl leading-none font-semibold tracking-[-0.03em] text-ink sm:text-[2.75rem] dark:text-zinc-100">
             {{ $isCorrection ? __('Corregir experiencia') : __('Editar experiencia') }}
         </h1>
 

@@ -287,7 +287,7 @@ new class extends Component
 <div class="w-full min-w-0 space-y-6">
     <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-            <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-5xl dark:text-zinc-100">{{ __('category-management.title') }}</h1>
+            <h1 class="font-display text-4xl leading-none font-semibold tracking-[-0.03em] text-ink sm:text-5xl dark:text-zinc-100">{{ __('category-management.title') }}</h1>
             <p class="mt-2 text-base text-[#334155] dark:text-zinc-300">{{ __('category-management.intro') }}</p>
         </div>
         @can('create', \App\Models\Category::class)

@@ -341,11 +341,11 @@ new class extends Component
 <section class="mx-auto w-full max-w-[100rem] space-y-5 {{ $embedded ? '' : 'px-3 py-5 sm:px-6 sm:py-6' }}" aria-labelledby="community-experiences-heading">
     {{-- El título queda como hijo directo del encabezado: los tests ubican la sección por esa ruta. --}}
     <header class="grid items-end gap-x-6 gap-y-3 pt-2 pb-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:pt-6 sm:pb-6">
-        <h1 id="community-experiences-heading" class="font-display text-[clamp(2.25rem,5vw,4rem)] leading-[0.95] font-extrabold tracking-[-0.03em] text-night sm:col-span-2 [font-stretch:75%]! dark:text-zinc-100">
+        <h1 id="community-experiences-heading" class="font-display text-[clamp(2.25rem,5vw,4rem)] leading-[0.95] font-semibold tracking-[-0.03em] text-ink sm:col-span-2 dark:text-zinc-100">
             Explorador de experiencias
         </h1>
         <p class="text-base text-slate-600 sm:text-lg dark:text-zinc-300">
-            Consultá experiencias compartidas por la comunidad.
+            Parámetros de corte, grabado y marcado probados por la comunidad.
         </p>
 
         @if ($experiences !== null && $experiences->total() > 0)
@@ -409,7 +409,7 @@ new class extends Component
                 aria-labelledby="community-filter-heading"
                 x-bind:class="showFilters ? '' : 'max-lg:hidden'"
                 x-cloak
-                class="min-w-0 rounded-2xl bg-paper p-5 max-lg:[&[x-cloak]]:hidden lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1 dark:bg-zinc-800"
+                class="min-w-0 rounded-[var(--radius-panel)] border border-rule bg-paper p-5 max-lg:[&[x-cloak]]:hidden lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1 dark:bg-zinc-800"
             >
                 <h2 id="community-filter-heading" class="flex items-center gap-2 text-base font-semibold text-ink dark:text-zinc-100">
                     <flux:icon.funnel class="size-5 shrink-0 text-slate-500 dark:text-zinc-400" aria-hidden="true" />

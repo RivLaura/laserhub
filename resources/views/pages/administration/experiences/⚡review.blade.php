@@ -256,7 +256,7 @@ new class extends Component
 
         <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="min-w-0 space-y-2">
-                <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-5xl dark:text-zinc-100">{{ $revision['title'] }}</h1>
+                <h1 class="font-display text-4xl leading-none font-semibold tracking-[-0.03em] text-ink sm:text-5xl dark:text-zinc-100">{{ $revision['title'] }}</h1>
 
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[#475569] dark:text-zinc-400">
                     <span class="inline-flex items-center gap-2 font-semibold text-ink dark:text-zinc-100">

@@ -117,7 +117,7 @@ new class extends Component
 
 <div class="w-full min-w-0 space-y-6">
     <header class="space-y-2">
-        <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-5xl dark:text-zinc-100">{{ __('administration.users') }}</h1>
+        <h1 class="font-display text-4xl leading-none font-semibold tracking-[-0.03em] text-ink sm:text-5xl dark:text-zinc-100">{{ __('administration.users') }}</h1>
         <p class="text-base text-[#334155] dark:text-zinc-300">{{ __('administration.users_description') }}</p>
     </header>
 

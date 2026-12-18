@@ -9,10 +9,10 @@
 ])
 
 {{-- Ficha de experiencia: foto sin marco, título y una línea con material y tipo de trabajo. Toda la ficha es clicable. --}}
-<article {{ $attributes->class('group relative flex min-w-0 flex-col rounded-2xl has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-4 has-[a:focus-visible]:outline-beam') }}>
+<article {{ $attributes->class('group relative flex min-w-0 flex-col rounded-[var(--radius-control)] has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-4 has-[a:focus-visible]:outline-beam') }}>
     <div
         x-data="{ unavailable: false }"
-        class="relative grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-2xl bg-paper ring-1 ring-night/5 ring-inset dark:bg-zinc-800 dark:ring-white/5"
+        class="relative grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-[var(--radius-control)] bg-paper ring-1 ring-ink/5 ring-inset dark:bg-zinc-800 dark:ring-white/5"
     >
         @if ($image)
             <img
@@ -38,7 +38,7 @@
     </div>
 
     <div class="flex flex-1 flex-col">
-        <h2 class="font-display pt-4 text-lg font-semibold leading-snug text-night transition-colors group-hover:text-brand dark:text-zinc-100 dark:group-hover:text-brand-300">
+        <h2 class="font-display pt-4 text-lg font-medium leading-snug text-ink transition-colors group-hover:text-brand dark:text-zinc-100 dark:group-hover:text-brand-300">
             <a href="{{ $href }}" wire:navigate class="[overflow-wrap:anywhere] outline-none after:absolute after:inset-0 after:content-['']">
                 {{ $title }}
             </a>
@@ -48,16 +48,16 @@
         @if ($material || $workType)
             <dl class="mt-2 flex flex-wrap gap-1.5 text-sm">
                 @if ($material)
-                    <div class="min-w-0 rounded-full bg-paper px-3 py-1 dark:bg-zinc-800">
+                    <div class="min-w-0 rounded-full border border-rule px-2.5 py-0.5 dark:border-zinc-700">
                         <dt class="sr-only">Material base</dt>
-                        <dd class="truncate text-slate-700 dark:text-zinc-200" title="{{ $material }}">{{ $material }}</dd>
+                        <dd class="truncate text-muted dark:text-zinc-200" title="{{ $material }}">{{ $material }}</dd>
                     </div>
                 @endif
 
                 @if ($workType)
-                    <div class="min-w-0 rounded-full bg-paper px-3 py-1 dark:bg-zinc-800">
+                    <div class="min-w-0 rounded-full border border-rule px-2.5 py-0.5 dark:border-zinc-700">
                         <dt class="sr-only">Tipo de trabajo</dt>
-                        <dd class="truncate text-slate-700 dark:text-zinc-200" title="{{ $workType }}">{{ $workType }}</dd>
+                        <dd class="truncate text-muted dark:text-zinc-200" title="{{ $workType }}">{{ $workType }}</dd>
                     </div>
                 @endif
             </dl>
@@ -65,11 +65,11 @@
 
         {{-- v1.2: parámetros reconocidos (potencia, velocidad…), en su unidad canónica. --}}
         @if ($parameters !== [])
-            <dl class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
+            <dl class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-px overflow-hidden rounded-[var(--radius-control)] border border-rule bg-rule text-sm tabular-nums dark:border-zinc-700 dark:bg-zinc-700">
                 @foreach ($parameters as $parameter)
-                    <div class="text-slate-500 dark:text-zinc-400">
-                        <dt class="inline">{{ $parameter['label'] }}:</dt>
-                        <dd class="inline font-semibold text-ink dark:text-zinc-100">{{ $parameter['value'] }}</dd>
+                    <div class="bg-white px-3 py-2 dark:bg-zinc-900">
+                        <dt class="text-xs text-muted dark:text-zinc-400">{{ $parameter['label'] }}</dt>
+                        <dd class="font-semibold text-ink dark:text-zinc-100">{{ $parameter['value'] }}</dd>
                     </div>
                 @endforeach
             </dl>

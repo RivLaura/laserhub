@@ -12,7 +12,7 @@
         </span>
 
         <div class="flex w-full flex-col">
-            <h1 class="font-display text-[2.5rem] leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]!">
+            <h1 class="font-display text-[2.5rem] leading-none font-semibold tracking-[-0.03em] text-ink">
                 {{ __('Verificá tu dirección de correo electrónico') }}
             </h1>
 
@@ -42,7 +42,7 @@
                 @csrf
                 <button
                     type="submit"
-                    class="w-full rounded-full bg-night! hover:bg-brand! px-7 py-3 font-semibold text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam">
+                    class="w-full rounded-[var(--radius-control)] bg-ink! hover:bg-brand! px-7 py-3 font-semibold text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beam">
                     {{ __('Reenviar correo de verificación') }}
                 </button>
             </form>

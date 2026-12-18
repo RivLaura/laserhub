@@ -90,7 +90,7 @@ new #[Title('Mis experiencias')] class extends Component
 
     <header class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div class="min-w-0 space-y-2">
-            <h1 class="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-night [font-stretch:75%]! sm:text-[2.75rem] dark:text-zinc-100">
+            <h1 class="font-display text-4xl leading-none font-semibold tracking-[-0.03em] text-ink sm:text-[2.75rem] dark:text-zinc-100">
                 {{ __('Mis experiencias') }}
             </h1>
             <p class="text-base leading-relaxed text-[#334155] dark:text-zinc-300">

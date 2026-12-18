@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import '../../vendor/livewire/flux/dist/flux.css';
 @import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/funnel-display';
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -11,31 +12,37 @@
 
 @theme {
     /*
-     * Identidad visual (rediseño "hoja de parámetros"): una sola familia, Archivo, en dos anchos.
-     * Los títulos van en ancho semicondensado, como las leyendas de un panel de máquina; el texto
-     * corrido en ancho normal. Los valores numéricos usan cifras tabulares.
+     * Identidad visual v4 ("ficha técnica"): pensada para lanzar Comunidad Láser como producto.
+     * - Funnel Display, de formas amplias y redondas como la palabra del logo, para títulos y para
+     *   las cifras grandes de los parámetros. Archivo para la interfaz y el texto, con cifras tabulares.
+     * - Fondo claro y frío. El azul y el violeta salen del logo; el degradé completo del logo
+     *   (celeste, azul, violeta, magenta) se reserva para el haz: una sola línea por pantalla.
      */
     --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: 'Funnel Display Variable', 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
 
     /* Paleta de marca. Los nombres describen el papel del color, no su tono. */
-    --color-ink: #172554;        /* tinta: títulos y texto fuerte */
-    --color-brand: #3156A3;      /* azul del logo: acciones y enlaces */
-    --color-brand-700: #263F7A;  /* azul oscuro: hover de acciones */
-    --color-brand-50: #EEF2FB;
-    --color-brand-300: #93C5FD;  /* enlaces en modo oscuro */
-    --color-beam: #8050C7;       /* haz: foco del teclado y el único acento */
-    --color-beam-50: #F7F5FD;
-    --color-beam-100: #EDE7FA;
-    --color-beam-200: #C4B5FD;
-    --color-beam-700: #6838AA;
-    --color-beam-800: #4C2889;
-    --color-paper: #F5F6F9;      /* fondo de página: gris frío, sin tinte lavanda */
-    --color-night: #0C1430;      /* noche: fondo de la portada y del encabezado público, el azul de la tinta llevado a oscuro */
-    --color-night-800: #141D3F;  /* superficies sobre la noche */
-    --color-beam-300: #B69CFF;   /* haz encendido: brillo del láser sobre fondo oscuro */
-    --color-rule: #DCE0E8;       /* filetes y bordes */
+    --color-ink: #131F4A;        /* tinta: la palabra "Comunidad" del logo; títulos y texto fuerte */
+    --color-brand: #1F5FD8;      /* azul del logo: acciones y enlaces */
+    --color-brand-700: #1747A6;  /* hover de acciones */
+    --color-brand-50: #EEF3FD;
+    --color-brand-300: #8DB3FF;  /* enlaces en modo oscuro */
+    --color-beam: #7E2BD6;       /* haz: el violeta del logo; foco del teclado y lo que está activo */
+    --color-beam-50: #F7F2FE;
+    --color-beam-100: #EFE5FC;
+    --color-beam-200: #D3BCF7;
+    --color-beam-300: #C39BFF;   /* haz sobre fondo oscuro */
+    --color-beam-700: #6620B3;
+    --color-beam-800: #4F188C;
+    --color-spark: #D61FD6;      /* magenta del destello del logo: solo dentro del degradé del haz */
+    --color-cyan: #12B5EA;       /* celeste del logo: solo dentro del degradé del haz */
+    --color-paper: #F2F4F8;      /* fondo de página: chapa clara y fría */
+    --color-night: #0D1733;      /* visor: el panel de parámetros de la portada y el pie */
+    --color-night-800: #17224A;  /* superficies sobre el visor */
+    --color-rule: #DCE1EB;       /* filetes y bordes */
+    --color-muted: #55607E;      /* texto secundario sobre claro (7:1 sobre blanco) */
 
-    /* Tonos de quemado sobre madera: solo para la matriz de prueba de la portada. */
+    /* Tonos de quemado sobre madera: muestras de material y matrices de prueba. */
     --color-burn-0: #EADBC2;
     --color-burn-1: #D9BF97;
     --color-burn-2: #B98C5E;
@@ -55,9 +62,13 @@
     --color-zinc-950: #0a0a0a;
 
     /* Flux usa el acento para botones primarios, casillas y anillos de foco. */
-    --color-accent: var(--color-night);
+    --color-accent: var(--color-ink);
     --color-accent-content: var(--color-brand);
     --color-accent-foreground: var(--color-white);
+
+    /* Radios con jerarquía: controles chicos, paneles medianos; las etiquetas son píldoras. */
+    --radius-control: 0.625rem;
+    --radius-panel: 1rem;
 }
 
 @layer theme {
@@ -83,19 +94,23 @@
     @apply grid gap-2;
 }
 
-/* Títulos: Archivo semicondensado y algo más apretado que el texto. */
+/* Títulos: Funnel Display, apenas más apretada que su interletrado de fábrica. */
 @utility font-display {
-    font-family: var(--font-sans);
-    font-stretch: 87.5%;
-    letter-spacing: -0.015em;
-    /* Con el interletrado negativo de los títulos grandes, el espacio entre palabras se achica de más. */
-    word-spacing: 0.08em;
+    font-family: var(--font-display);
+    font-stretch: normal;
+    letter-spacing: -0.02em;
+    font-feature-settings: 'tnum' 0;
 }
 
 @layer base {
     h1, h2, h3 {
-        font-family: var(--font-sans);
-        font-stretch: 87.5%;
+        font-family: var(--font-display);
+        letter-spacing: -0.015em;
+        text-wrap: balance;
+    }
+
+    p {
+        text-wrap: pretty;
     }
 }
 
@@ -121,13 +136,13 @@ select:focus[data-flux-control] {
  */
 
 :root {
-    --brand-blue: #3156a3;
-    --brand-violet: #8050c7;
+    --brand-blue: #1f5fd8;
+    --brand-violet: #7e2bd6;
     /* Alias que usa el avatar: el degradé del anillo es el mismo #3156A3 → #8050C7 de la marca. */
     --brand-cyan: var(--brand-blue);
     --brand-indigo: #5953b5;
     --brand-magenta: var(--brand-violet);
-    --assistant-shadow: 0 24px 60px -18px rgb(23 37 84 / 0.35);
+    --assistant-shadow: 0 24px 60px -18px rgb(19 31 74 / 0.3);
 }
 
 .dark {
@@ -326,123 +341,66 @@ select:focus[data-flux-control] {
 
 /* ====================== Fin SCRUM-162 · Asistente ====================== */
 
-/* ======================== Rediseño v3 · Movimiento ========================
- * Un solo momento orquestado al cargar la portada: el título se graba con un haz láser línea por
- * línea y, cuando termina, la matriz de prueba se quema celda por celda. El resto del movimiento
- * responde al scroll (aparición de bloques y filetes que se dibujan) o a la persona (abrir una
- * pregunta, pasar sobre una imagen). Con movimiento reducido todo queda quieto y visible.
+/* ======================== Rediseño v4 · Haz ========================
+ * El degradé del logo convertido en un haz: una línea fina que se enciende una vez al cargar la
+ * portada y marca, en el resto de la app, la pieza activa. Es el único uso del degradé completo.
  */
-
 :root {
     interpolate-size: allow-keywords;
     --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --beam-gradient: linear-gradient(90deg, var(--color-cyan), var(--color-brand) 35%, var(--color-beam) 70%, var(--color-spark));
 }
 
-/* Título grabado: cada línea se descubre de izquierda a derecha detrás de un punto de luz. */
-.engrave-line {
-    position: relative;
-    display: block;
-    width: fit-content;
+.beam-line {
+    height: 2px;
+    background: var(--beam-gradient);
+    transform-origin: left;
 }
 
-.engrave-text {
-    display: block;
-    clip-path: inset(-0.2em 100% -0.2em 0);
-    animation:
-        engrave 0.85s cubic-bezier(0.55, 0, 0.45, 1) forwards,
-        engrave-cool 1.6s ease-out forwards;
-    animation-delay: calc(var(--i, 0) * 0.7s + 0.25s);
+.beam-line-ignite {
+    animation: beam-ignite 1.1s var(--ease-out-expo) 0.2s both;
 }
 
-.engrave-line::after {
-    content: '';
+@keyframes beam-ignite {
+    from { transform: scaleX(0); }
+}
+
+/* ======================== Rediseño v4 · Visor de parámetros ========================
+ * El momento central de la portada: elegís un material y el visor muestra los parámetros de una
+ * experiencia de ejemplo. Las cifras cambian con un corrimiento corto que acompaña la elección.
+ */
+.visor-value {
+    display: inline-block;
+}
+
+.visor[data-changing] .visor-value {
+    animation: visor-swap 0.45s var(--ease-out-expo);
+}
+
+@keyframes visor-swap {
+    from { opacity: 0; transform: translateY(0.35em); filter: blur(2px); }
+}
+
+/* Punto de luz que recorre la muestra mientras se "graba" el cambio de material. */
+.visor-spot {
     position: absolute;
-    top: 12%;
-    bottom: 8%;
-    left: 0;
-    width: 3px;
-    border-radius: 2px;
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
     background: #fff;
-    box-shadow: 0 0 10px 3px var(--color-beam-300), 0 0 42px 12px rgb(128 80 199 / 0.65);
+    box-shadow: 0 0 8px 3px var(--color-beam-300), 0 0 30px 10px rgb(214 31 214 / 0.45);
     opacity: 0;
     pointer-events: none;
-    animation: beam-sweep 0.85s cubic-bezier(0.55, 0, 0.45, 1) forwards;
-    animation-delay: calc(var(--i, 0) * 0.7s + 0.25s);
 }
 
-@keyframes engrave {
-    to { clip-path: inset(-0.2em 0 -0.2em 0); }
+.visor[data-changing] .visor-spot {
+    animation: visor-spot 0.7s ease-in-out;
 }
 
-@keyframes engrave-cool {
-    from { color: var(--color-beam-300); text-shadow: 0 0 24px rgb(182 156 255 / 0.8); }
-    to { color: inherit; text-shadow: 0 0 0 transparent; }
-}
-
-@keyframes beam-sweep {
-    0% { left: 0; opacity: 1; }
-    92% { opacity: 1; }
-    100% { left: 100%; opacity: 0; }
-}
-
-/* Entradas de la portada que siguen al grabado. */
-.hero-rise {
-    animation: hero-rise 0.9s var(--ease-out-expo) both;
-    animation-delay: var(--delay, 1.9s);
-}
-
-@keyframes hero-rise {
-    from { opacity: 0; transform: translateY(14px); }
-}
-
-/* Matriz de prueba: cada celda pasa de material sin tocar a su tono de quemado. */
-.burn-cell {
-    animation: burn 0.5s ease-out both;
-    animation-delay: calc(var(--d, 0) * 70ms + 2.3s);
-}
-
-@keyframes burn {
-    0% { background-color: rgb(255 255 255 / 0.08); box-shadow: none; }
-    45% { box-shadow: 0 0 0 1px #fff, 0 0 16px 4px var(--color-beam-300); }
-    100% { box-shadow: none; }
-}
-
-/* Haz que recorre un filete: se usa en el cierre de la portada. */
-.beam-rule {
-    position: relative;
-    height: 1px;
-    overflow: hidden;
-    background: rgb(255 255 255 / 0.12);
-}
-
-.beam-rule::after {
-    content: '';
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 28%;
-    background: linear-gradient(90deg, transparent, var(--color-beam-300), #fff, transparent);
-    animation: beam-travel 5s ease-in-out infinite;
-}
-
-@keyframes beam-travel {
-    from { transform: translateX(-100%); }
-    to { transform: translateX(360%); }
-}
-
-/* Cinta de materiales: se desplaza sola, se detiene al pasar el cursor o con el botón. */
-.marquee {
-    display: flex;
-    width: max-content;
-    animation: marquee 70s linear infinite;
-}
-
-.marquee-host:hover .marquee,
-.marquee-host[data-paused] .marquee {
-    animation-play-state: paused;
-}
-
-@keyframes marquee {
-    to { transform: translateX(-50%); }
+@keyframes visor-spot {
+    0% { opacity: 1; left: 12%; top: 30%; }
+    50% { opacity: 1; left: 82%; top: 46%; }
+    100% { opacity: 0; left: 30%; top: 70%; }
 }
 
 /* Preguntas frecuentes: la respuesta se despliega en lugar de aparecer de golpe. */
@@ -456,122 +414,37 @@ select:focus[data-flux-control] {
     block-size: auto;
 }
 
-/* Aparición al hacer scroll, solo donde el navegador sabe atarla al scroll (sin JavaScript). */
-@supports (animation-timeline: view()) {
-    .reveal {
-        animation: reveal linear both;
-        animation-timeline: view();
-        animation-range: entry 5% cover 28%;
-    }
-
-    .draw-rule {
-        transform-origin: left;
-        animation: draw-rule linear both;
-        animation-timeline: view();
-        animation-range: entry 10% cover 40%;
-    }
-}
-
-@keyframes reveal {
-    from { opacity: 0; transform: translateY(28px); }
-}
-
-@keyframes draw-rule {
-    from { transform: scaleX(0); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .engrave-text,
-    .engrave-line::after,
-    .hero-rise,
-    .burn-cell,
-    .beam-rule::after,
-    .reveal,
-    .draw-rule,
-    .marquee {
+    .beam-line-ignite,
+    .visor[data-changing] .visor-value,
+    .visor[data-changing] .visor-spot {
         animation: none !important;
     }
 
-    .engrave-text { clip-path: none; }
-    .engrave-line::after,
-    .beam-rule::after { display: none; }
-    .marquee-copy { display: none; }
-    .marquee { width: auto; flex-wrap: wrap; }
-    .marquee-control { display: none; }
     .faq::details-content { transition: none; }
 }
 
-/* ======================== Rediseño v3 · Controles ========================
- * Botones en forma de píldora y campos con esquinas amplias en toda la app (incluidos los de Flux).
- * Van fuera de las capas de Tailwind para imponerse a los redondeos que trae cada componente.
+/* ======================== Rediseño v4 · Controles ========================
+ * Radios con jerarquía en toda la app (incluidos los componentes de Flux): botones y campos de 10 px,
+ * paneles de 16 px. Van fuera de las capas de Tailwind para imponerse a los redondeos de cada componente.
  */
 [data-flux-button]:not([data-flux-group] [data-flux-button]) {
-    border-radius: 9999px;
+    border-radius: var(--radius-control);
 }
 
 input[data-flux-control]:not([type='checkbox'], [type='radio']),
 select[data-flux-control],
 textarea[data-flux-control],
 ui-select > button[data-flux-control] {
-    border-radius: 0.75rem;
+    border-radius: var(--radius-control);
 }
 
 [data-flux-card] {
-    border-radius: 1.25rem;
+    border-radius: var(--radius-panel);
+    border-color: var(--color-rule);
 }
 
-/* ======================== Rediseño v3 · Barra lateral ========================
- * La barra lateral de escritorio va sobre la noche de la marca. La navegación es la misma que en el
- * menú desplegable del móvil (fondo claro), así que el cambio de tono se hace acá y no en sus clases.
- */
-.nav-on-night nav a {
-    color: rgb(255 255 255 / 0.68);
-    border-color: transparent;
-    border-radius: 0.75rem;
-    transition: background-color 0.2s, color 0.2s;
-}
-
-.nav-on-night nav a:hover {
-    background-color: rgb(255 255 255 / 0.06);
-    color: #fff;
-}
-
-.nav-on-night nav a[aria-current] {
-    background-color: rgb(255 255 255 / 0.1);
-    color: #fff;
-    border-color: var(--color-beam-300);
-}
-
-.nav-on-night nav a[aria-current] svg {
-    color: var(--color-beam-300);
-}
-
-.nav-on-night nav p {
-    color: rgb(255 255 255 / 0.45);
-}
-
-.nav-on-night nav .border-t {
-    border-color: rgb(255 255 255 / 0.1);
-}
-
-.nav-on-night [data-test='sidebar-menu-button'] {
-    border-color: rgb(255 255 255 / 0.1);
-    border-radius: 0.875rem;
-}
-
-.nav-on-night [data-test='sidebar-menu-button']:hover {
-    background-color: rgb(255 255 255 / 0.06);
-}
-
-.nav-on-night [data-test='sidebar-menu-button'] > span:nth-of-type(2) > span:first-child {
-    color: #fff;
-}
-
-.nav-on-night [data-test='sidebar-menu-button'] > span:nth-of-type(2) > span + span,
-.nav-on-night [data-test='sidebar-menu-button'] > svg {
-    color: rgb(255 255 255 / 0.55);
-}
-
-.nav-on-night [data-test='sidebar-menu-button'] > span:first-child:not(img) {
-    background: linear-gradient(135deg, var(--color-brand), var(--color-beam));
+/* Cifras de parámetros: siempre tabulares para que las columnas no bailen. */
+.tabular {
+    font-variant-numeric: tabular-nums;
 }
