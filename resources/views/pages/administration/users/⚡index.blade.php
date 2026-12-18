@@ -122,20 +122,20 @@ new class extends Component
     </header>
 
     @if ($totals !== null)
-        <dl aria-label="{{ __('administration.users_totals') }}" class="grid gap-4 sm:grid-cols-3">
+        <dl aria-label="{{ __('administration.users_totals') }}" class="stat-strip grid overflow-hidden rounded-3xl bg-night text-white max-sm:divide-y max-sm:divide-white/10 sm:grid-cols-3 sm:divide-x sm:divide-white/10">
             @foreach ([
                 'registered' => ['users_registered', 'users', 'bg-blue-50 text-brand dark:bg-blue-950 dark:text-blue-200'],
                 'verified' => ['verified_filter', 'check', 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'],
                 'unverified' => ['unverified', 'envelope', 'bg-violet-50 text-[#5B3293] dark:bg-violet-950 dark:text-violet-200'],
             ] as $key => [$label, $icon, $colors])
-                <div class="flex min-w-0 items-center gap-4 rounded-2xl border border-night/[0.07] bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800">
-                    <span class="grid size-12 shrink-0 place-items-center rounded-lg {{ $colors }}">
-                        <flux:icon :name="$icon" class="size-6" aria-hidden="true" />
-                    </span>
-                    <div class="min-w-0 [overflow-wrap:anywhere]">
-                        <dt class="text-sm font-semibold">{{ __('administration.'.$label) }}</dt>
-                        <dd data-user-total="{{ $key }}" class="text-3xl font-bold tabular-nums">{{ $totals[$key] }}</dd>
-                    </div>
+                <div class="flex min-w-0 flex-col gap-4 p-6 sm:p-7">
+                    <dt class="flex min-w-0 items-center gap-3 text-sm text-white/65 [overflow-wrap:anywhere]">
+                <span class="grid size-9 shrink-0 place-items-center rounded-full bg-white/10 text-beam-300">
+                    <flux:icon :name="$icon" class="size-4.5" aria-hidden="true" />
+                </span>
+                {{ __('administration.'.$label) }}
+            </dt>
+                    <dd data-user-total="{{ $key }}" class="font-display text-5xl leading-none font-extrabold tabular-nums [font-stretch:75%]!">{{ $totals[$key] }}</dd>
                 </div>
             @endforeach
         </dl>

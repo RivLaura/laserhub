@@ -246,7 +246,7 @@ new #[Title('Publicar experiencia')] class extends Component
 
             {{-- Panel lateral (fijo en escritorio, debajo del formulario en pantallas angostas): pasos,
                  lo que se habilita después de guardar y la acción principal. --}}
-            <aside aria-labelledby="create-next-steps-heading" class="min-w-0 rounded-2xl border border-night/[0.07] bg-white p-5 shadow-sm xl:sticky xl:top-6 dark:border-zinc-700 dark:bg-zinc-800">
+            <aside aria-labelledby="create-next-steps-heading" class="min-w-0 rounded-3xl bg-paper p-5 xl:sticky xl:top-6 dark:border-zinc-700 dark:bg-zinc-800">
                 <h2 id="create-next-steps-heading" class="text-lg font-bold leading-snug text-ink dark:text-zinc-100">
                     {{ __('Cómo se publica') }}
                 </h2>

@@ -276,7 +276,7 @@ new class extends Component
     @if ($category)
         @php
             $canUpdate = \Illuminate\Support\Facades\Gate::allows('updateAny', \App\Models\Category::class);
-            $card = 'min-w-0 space-y-4 rounded-2xl border border-night/[0.07] bg-white p-4 shadow-sm sm:p-5 dark:border-zinc-700 dark:bg-zinc-800';
+            $card = 'min-w-0 space-y-4 rounded-3xl bg-paper p-4 sm:p-5 dark:border-zinc-700 dark:bg-zinc-800';
         @endphp
 
         <header class="space-y-2">

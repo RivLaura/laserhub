@@ -516,8 +516,15 @@ ui-select > button[data-flux-control] {
     border-radius: 0.75rem;
 }
 
+/* Tarjetas de Flux sin borde, sobre el gris papel: el contenido se separa por tono y no por filetes. */
 [data-flux-card] {
-    border-radius: 1.25rem;
+    border-radius: 1.5rem;
+    border-color: transparent;
+    background-color: var(--color-paper);
+}
+
+.dark [data-flux-card] {
+    background-color: var(--color-zinc-800);
 }
 
 /* ======================== Rediseño v3 · Barra lateral ========================
@@ -574,4 +581,54 @@ ui-select > button[data-flux-control] {
 
 .nav-on-night [data-test='sidebar-menu-button'] > span:first-child:not(img) {
     background: linear-gradient(135deg, var(--color-brand), var(--color-beam));
+}
+
+/* ======================== Rediseño v3 · Vistas internas ========================
+ * Entrada suave del contenido en cada navegación (wire:navigate reemplaza la página, así que la
+ * animación se repite al cambiar de vista), filas de tabla que aparecen en cascada y se marcan al
+ * pasar el cursor, y la franja oscura de totales de administración.
+ */
+.app-content > * {
+    animation: page-enter 0.55s var(--ease-out-expo) both;
+}
+
+@keyframes page-enter {
+    from { opacity: 0; transform: translateY(10px); }
+}
+
+.app-content tbody tr {
+    transition: background-color 0.15s;
+    animation: row-enter 0.45s var(--ease-out-expo) both;
+}
+
+.app-content tbody tr:hover {
+    background-color: rgb(12 20 48 / 0.035);
+}
+
+.dark .app-content tbody tr:hover {
+    background-color: rgb(255 255 255 / 0.03);
+}
+
+.app-content tbody tr:nth-child(2) { animation-delay: 30ms; }
+.app-content tbody tr:nth-child(3) { animation-delay: 60ms; }
+.app-content tbody tr:nth-child(4) { animation-delay: 90ms; }
+.app-content tbody tr:nth-child(5) { animation-delay: 120ms; }
+.app-content tbody tr:nth-child(6) { animation-delay: 150ms; }
+.app-content tbody tr:nth-child(7) { animation-delay: 180ms; }
+.app-content tbody tr:nth-child(8) { animation-delay: 210ms; }
+.app-content tbody tr:nth-child(n + 9) { animation-delay: 240ms; }
+
+@keyframes row-enter {
+    from { opacity: 0; transform: translateY(6px); }
+}
+
+.stat-strip {
+    background-image: radial-gradient(48rem 16rem at 100% 0%, rgb(128 80 199 / 0.35), transparent 70%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-content > *,
+    .app-content tbody tr {
+        animation: none !important;
+    }
 }

@@ -4,20 +4,20 @@
 </header>
 
 @if ($totals !== null)
-    <dl aria-label="{{ __('administration.experiences.totals') }}" class="grid gap-4 sm:grid-cols-3">
+    <dl aria-label="{{ __('administration.experiences.totals') }}" class="stat-strip grid overflow-hidden rounded-3xl bg-night text-white max-sm:divide-y max-sm:divide-white/10 sm:grid-cols-3 sm:divide-x sm:divide-white/10">
         @foreach ([
             'pending' => ['to_moderate', 'clock', 'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200'],
             'approved' => ['approved_total', 'check', 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'],
             'rejected' => ['rejected_total', 'x-mark', 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-200'],
         ] as $key => [$label, $icon, $colors])
-            <div class="flex min-w-0 items-center gap-4 rounded-2xl border border-night/[0.07] bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800">
-                <span class="grid size-12 shrink-0 place-items-center rounded-lg {{ $colors }}">
-                    <flux:icon :name="$icon" class="size-6" aria-hidden="true" />
+            <div class="flex min-w-0 flex-col gap-4 p-6 sm:p-7">
+                <dt class="flex min-w-0 items-center gap-3 text-sm text-white/65 [overflow-wrap:anywhere]">
+                <span class="grid size-9 shrink-0 place-items-center rounded-full bg-white/10 text-beam-300">
+                    <flux:icon :name="$icon" class="size-4.5" aria-hidden="true" />
                 </span>
-                <div class="min-w-0 [overflow-wrap:anywhere]">
-                    <dt class="text-sm font-semibold">{{ __('administration.experiences.'.$label) }}</dt>
-                    <dd data-experience-total="{{ $key }}" class="text-3xl font-bold tabular-nums">{{ $totals[$key] }}</dd>
-                </div>
+                {{ __('administration.experiences.'.$label) }}
+            </dt>
+                    <dd data-experience-total="{{ $key }}" class="font-display text-5xl leading-none font-extrabold tabular-nums [font-stretch:75%]!">{{ $totals[$key] }}</dd>
             </div>
         @endforeach
     </dl>

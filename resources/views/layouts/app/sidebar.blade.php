@@ -61,7 +61,7 @@
             </aside>
 
             {{-- Flux assigns a grid and the body area to the direct parent of flux:main. --}}
-            <div @class(['block! [grid-area:auto]! min-w-0', 'pb-24' => $showAssistant])>
+            <div @class(['app-content block! [grid-area:auto]! min-w-0', 'pb-24' => $showAssistant])>
                 {{ $slot }}
             </div>
         </div>
