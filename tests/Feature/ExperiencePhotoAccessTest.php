@@ -89,12 +89,12 @@ test('another user cannot view a pending experience photo', function () {
         ->assertForbidden();
 });
 
-test('guest cannot access private photo endpoint', function () {
+test('guest cannot access a photo from a pending revision', function () {
     [$owner, $experience, $revision, $photo] =
         createPhotoAccessFixture();
 
     $this->get(route('experience-photos.show', $photo))
-        ->assertRedirect(route('login'));
+        ->assertForbidden();
 });
 
 test('verified administrator can view pending photo', function () {

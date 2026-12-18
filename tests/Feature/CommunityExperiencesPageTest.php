@@ -69,8 +69,8 @@ function communityPageSnapshot(string $html): string
     return $dom->getElementById('community-experiences-heading')->parentNode->parentNode->getAttribute('wire:snapshot');
 }
 
-test('redirects a guest to login', function () {
-    $this->get(route('community.experiences.index'))->assertRedirect(route('login'));
+test('lets a guest open the public catalog', function () {
+    $this->get(route('community.experiences.index'))->assertOk()->assertSee('Explorador de experiencias');
 });
 
 test('allows every authenticated member to browse the community', function (string $member) {
@@ -245,7 +245,7 @@ test('preserves criteria and retries after filter options fail to load', functio
         ->assertDontSee(__('experiences.community_filter_options_failed'));
 });
 
-test('rejects a Livewire update after the session is lost', function () {
+test('keeps the public catalog working after the session is lost', function () {
     $user = User::factory()->create();
     $html = $this->actingAs($user)->get(route('community.experiences.index'))->assertOk()->getContent();
 
@@ -255,15 +255,15 @@ test('rejects a Livewire update after the session is lost', function () {
     Auth::guard()->logout();
     Auth::forgetGuards();
     $this->flushSession();
-    $this->mock(ListApprovedExperiences::class)->shouldNotReceive('execute');
 
+    // v1.1: el catálogo es público, así que perder la sesión no corta la navegación.
     $this->postJson(Livewire::getUpdateUri(), [
         'components' => [[
             'snapshot' => $snapshot,
             'updates' => ['page' => 2],
             'calls' => [],
         ]],
-    ], ['X-Livewire' => 'true'])->assertUnauthorized();
+    ], ['X-Livewire' => 'true'])->assertOk();
 });
 
 test('shows only the exact current publishable revision and its public card data', function () {

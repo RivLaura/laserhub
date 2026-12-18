@@ -180,7 +180,13 @@ new class extends Component
                 'work_type_id' => $workTypeId,
                 'from' => $this->embedded ? 'dashboard' : null,
             ], static fn (mixed $value): bool => $value !== null),
-        ])->title('Explorador de experiencias');
+        ])
+            ->title('Explorador de experiencias')
+            ->layoutData(['seo' => [
+                'description' => 'Parámetros y resultados de trabajos láser (corte, grabado y marcado) compartidos por la comunidad y revisados antes de publicarse. Filtrá por material y tipo de trabajo.',
+                // Las búsquedas y filtros no son páginas distintas para los buscadores.
+                'canonical' => route('community.experiences.index'),
+            ]]);
     }
 };
 ?>

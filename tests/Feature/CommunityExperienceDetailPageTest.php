@@ -63,9 +63,8 @@ function detailPageUpdate(string $snapshot): array
     ]]];
 }
 
-test('redirects a guest to login', function () {
-    $this->mock(GetApprovedExperienceDetail::class)->shouldNotReceive('execute');
-    $this->get(route('community.experiences.show', 1))->assertRedirect(route('login'));
+test('returns not found to a guest when the experience is not public', function () {
+    $this->get(route('community.experiences.show', 1))->assertNotFound();
 });
 
 test('allows every authenticated member to read a publishable experience', function (string $member) {
@@ -102,7 +101,7 @@ test('reauthorizes Livewire updates before reading the detail', function () {
         ->assertStatus(200)->call('$refresh')->assertForbidden();
 });
 
-test('rejects a Livewire update after logout before reading the detail', function () {
+test('keeps the public detail working after logout', function () {
     $experience = detailPageExperience();
     detailPageRevision($experience);
 
@@ -114,9 +113,11 @@ test('rejects a Livewire update after logout before reading the detail', functio
     Auth::guard()->logout();
     Auth::forgetGuards();
     $this->flushSession();
-    $this->mock(GetApprovedExperienceDetail::class)->shouldNotReceive('execute');
 
-    $this->postJson(Livewire::getUpdateUri(), detailPageUpdate($snapshot), ['X-Livewire' => 'true'])->assertUnauthorized();
+    // v1.1: la página de la experiencia es pública, así que perder la sesión no la corta.
+    $this->postJson(Livewire::getUpdateUri(), detailPageUpdate($snapshot), ['X-Livewire' => 'true'])
+        ->assertOk()
+        ->assertSee('Grabado comunitario');
 });
 
 test('rejects invalid identifiers without invoking the action', function (string $id) {

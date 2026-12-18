@@ -20,6 +20,7 @@ use App\Http\Controllers\OwnExperiencePhotoReplaceController;
 use App\Http\Controllers\OwnExperiencePhotoUploadController;
 use App\Http\Controllers\OwnExperienceTechnicalInformationController;
 use App\Http\Controllers\OwnExperienceTechnicalParametersController;
+use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\UserPhotoController;
 use App\Models\Category;
 use App\Models\Experience;
@@ -29,15 +30,20 @@ use Illuminate\Support\Facades\Route;
 Route::view('/', 'welcome')->name('home');
 Route::view('/creditos', 'creditos')->name('creditos');
 
+// v1.1: catálogo público. Cualquier visitante puede explorar las experiencias aprobadas y abrir su
+// página. Solo se muestra lo publicable (PublishableExperiences); publicar, editar, moderar y usar el
+// asistente siguen pidiendo sesión. El layout cambia según haya sesión o no (layouts/app.blade.php).
+Route::livewire('/experiencias', 'pages::experiences.index')->name('community.experiences.index');
+
+Route::livewire('/experiencias/{experience}', 'pages::experiences.show')
+    ->where('experience', '[1-9][0-9]*')
+    ->name('community.experiences.show');
+
+Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
+
 // RF04: el dashboard exige autenticación, no verificación.
 Route::middleware(['auth'])->group(function () {
     Route::view('dashboard', 'dashboard')->name('dashboard');
-
-    Route::livewire('/experiencias', 'pages::experiences.index')->name('community.experiences.index');
-
-    Route::livewire('/experiencias/{experience}', 'pages::experiences.show')
-        ->where('experience', '[1-9][0-9]*')
-        ->name('community.experiences.show');
 
     Route::get('/experiences', [CommunityExperienceController::class, 'index'])
         ->name('experiences.index');
@@ -258,8 +264,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('moderation.revisions.reject');
 });
 
-Route::middleware('auth')
-    ->get('/experience-photos/{photo}', ExperiencePhotoController::class)
+// v1.1: las fotos de experiencias publicables son públicas (catálogo y vista previa en redes).
+// El resto sigue protegido por ExperienceRevisionPolicy::view().
+Route::get('/experience-photos/{photo}', ExperiencePhotoController::class)
     ->name('experience-photos.show');
 
 Route::middleware('auth')
